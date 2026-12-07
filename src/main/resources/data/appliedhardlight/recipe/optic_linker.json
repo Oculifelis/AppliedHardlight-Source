@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " GF",
+    " IP",
+    "I  "
+  ],
+  "key": {
+    "F": "ae2:fluix_crystal",
+    "G": "ae2:quartz_glass",
+    "P": "ae2:calculation_processor",
+    "I": "#c:ingots/iron"
+  },
+  "result": {
+    "id": "appliedhardlight:optic_linker",
+    "count": 1
+  }
+}

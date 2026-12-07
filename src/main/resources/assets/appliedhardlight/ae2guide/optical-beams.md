@@ -1,0 +1,41 @@
+---
+navigation:
+  parent: appliedhardlight:appliedhardlight-index.md
+  title: Optical Beams & Mirrors
+  icon: appliedhardlight:hardlight_emitter
+  position: 10
+item_ids:
+- appliedhardlight:hardlight_emitter
+- appliedhardlight:fluix_mirror
+- appliedhardlight:optic_linker
+- appliedhardlight:flux_conduit_lens
+---
+
+# Optical Beams & Mirrors
+
+<BlockImage id="appliedhardlight:hardlight_emitter" scale="6" />
+
+The **Hardlight Optical Emitter** bridges two ME networks across open air using a visible light beam. Open the emitter and install an AE2 **Capacity Card** in its upgrade slot to increase its capacity from 8 to 32 channels.
+
+<GameScene zoom="3" interactive={true}>
+  <ImportStructure src="assets/scenes/optical_link.snbt" />
+  <IsometricCamera yaw="195" pitch="30" />
+</GameScene>
+
+Use the **Optic Linker** to wire optical links:
+1. Sneak-right-click a source Emitter or Fluix Mirror to bind it.
+2. Right-click a target Emitter or Fluix Mirror within beam range to connect them.
+
+The Optic Linker also copies colors. Bind any Applied Hardlight block, such as a Holo-Core or Bridge Projector, then right-click another Applied Hardlight block to give it the same color theme. Copying a color has no range limit.
+
+Chain **Fluix Relay Mirrors** around corners and through skylights at zero channel cost. Place a **ME Flux Conduit Lens** along the network to pulse a ring of light whenever the contents of ME storage change.
+
+<GameScene zoom="4" interactive={true}>
+  <ImportStructure src="assets/scenes/conduit_lens.snbt" />
+  <IsometricCamera yaw="195" pitch="30" />
+</GameScene>
+
+<RecipeFor id="appliedhardlight:optic_linker" />
+<RecipeFor id="appliedhardlight:hardlight_emitter" />
+<RecipeFor id="appliedhardlight:fluix_mirror" />
+<RecipeFor id="appliedhardlight:flux_conduit_lens" />

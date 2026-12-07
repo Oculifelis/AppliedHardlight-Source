@@ -1,0 +1,30 @@
+package dev.oculifelis.appliedhardlight.gametest;
+
+import appeng.api.crafting.IPatternDetails;
+import appeng.api.crafting.PatternDetailsHelper;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.CraftingRecipe;
+import net.minecraft.world.item.crafting.RecipeHolder;
+
+/** Version-specific helpers for the GameTests. */
+final class HardlightTestCompat {
+    private HardlightTestCompat() {}
+
+    @SuppressWarnings("unchecked")
+    static IPatternDetails oakPlanksPattern(ServerLevel level) {
+        RecipeHolder<?> holder = level.recipeAccess()
+                .byKey(ResourceKey.create(Registries.RECIPE, Identifier.withDefaultNamespace("oak_planks"))).orElse(null);
+        if (holder == null || !(holder.value() instanceof CraftingRecipe)) return null;
+        ItemStack[] in = new ItemStack[9];
+        java.util.Arrays.fill(in, ItemStack.EMPTY);
+        in[0] = new ItemStack(Items.OAK_LOG);
+        ItemStack encoded = PatternDetailsHelper.encodeCraftingPattern((RecipeHolder<CraftingRecipe>) holder, in,
+                new ItemStack(Items.OAK_PLANKS, 4), false, false);
+        return PatternDetailsHelper.decodePattern(encoded, level);
+    }
+}

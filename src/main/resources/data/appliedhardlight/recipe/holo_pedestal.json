@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " G ",
+    "APF",
+    "SSS"
+  ],
+  "key": {
+    "S": "ae2:smooth_sky_stone_block",
+    "G": "ae2:quartz_glass",
+    "A": "ae2:annihilation_core",
+    "F": "ae2:formation_core",
+    "P": "ae2:calculation_processor"
+  },
+  "result": {
+    "id": "appliedhardlight:holo_pedestal",
+    "count": 1
+  }
+}

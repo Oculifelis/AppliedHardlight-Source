@@ -1,0 +1,29 @@
+{
+  "display": {
+    "icon": {
+      "id": "appliedhardlight:hardlight_emitter"
+    },
+    "title": {
+      "translate": "advancement.appliedhardlight.optical_bridge.title"
+    },
+    "description": {
+      "translate": "advancement.appliedhardlight.optical_bridge.desc"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": false
+  },
+  "criteria": {
+    "has_item": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "appliedhardlight:hardlight_emitter"
+          }
+        ]
+      }
+    }
+  },
+  "parent": "appliedhardlight:root"
+}

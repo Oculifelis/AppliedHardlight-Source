@@ -1,0 +1,469 @@
+package dev.oculifelis.appliedhardlight.gametest;
+
+import appeng.api.config.CpuSelectionMode;
+import appeng.api.networking.crafting.CraftingJobStatus;
+import appeng.api.networking.crafting.ICraftingCPU;
+import appeng.api.stacks.AEItemKey;
+import appeng.api.stacks.GenericStack;
+import net.minecraft.network.chat.Component;
+import appeng.api.networking.IGrid;
+import appeng.api.networking.GridFlags;
+import appeng.core.definitions.AEBlocks;
+import appeng.core.definitions.AEItems;
+import dev.oculifelis.appliedhardlight.AppliedHardlightMod;
+import dev.oculifelis.appliedhardlight.block.BridgeProjectorBlock;
+import dev.oculifelis.appliedhardlight.block.HardlightTileBlock;
+import dev.oculifelis.appliedhardlight.block.entity.BridgeProjectorBlockEntity;
+import dev.oculifelis.appliedhardlight.block.entity.FluixMirrorBlockEntity;
+import dev.oculifelis.appliedhardlight.block.entity.GridHolotableBlockEntity;
+import dev.oculifelis.appliedhardlight.block.entity.HardlightEmitterBlockEntity;
+import dev.oculifelis.appliedhardlight.block.entity.HoloCoreBlockEntity;
+import dev.oculifelis.appliedhardlight.block.entity.HoloPedestalBlockEntity;
+import dev.oculifelis.appliedhardlight.data.AHDataReload;
+import dev.oculifelis.appliedhardlight.data.CraftOverride;
+import dev.oculifelis.appliedhardlight.data.HardlightTheme;
+import dev.oculifelis.appliedhardlight.network.AHNetwork;
+import dev.oculifelis.appliedhardlight.registry.AHBlocks;
+import io.netty.buffer.ByteBuf;
+import io.netty.buffer.Unpooled;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.gametest.framework.FunctionGameTestInstance;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.TestData;
+import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import net.neoforged.neoforge.registries.DeferredRegister;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
+
+public final class AppliedHardlightGameTests {
+    private static final DeferredRegister<Consumer<GameTestHelper>> FUNCTIONS =
+            DeferredRegister.create(Registries.TEST_FUNCTION, AppliedHardlightMod.MOD_ID);
+    private static final Map<String, Consumer<GameTestHelper>> TESTS = new LinkedHashMap<>();
+
+    static {
+        TESTS.put("optical_emitter_multi_hop_mirror_bridge", AppliedHardlightGameTests::opticalEmitterMultiHopMirrorBridge);
+        TESTS.put("bridge_wide_projects_and_retracts_cleanly", AppliedHardlightGameTests::bridgeWideProjectsAndRetractsCleanly);
+        TESTS.put("bridge_holds_while_grid_boots", AppliedHardlightGameTests::bridgeHoldsWhileGridBoots);
+        TESTS.put("bridge_keeps_tiles_when_grid_changes", AppliedHardlightGameTests::bridgeKeepsTilesWhenGridChanges);
+        TESTS.put("holo_core_showcase_and_pedestal_config", AppliedHardlightGameTests::holoCoreShowcaseAndPedestalConfig);
+        TESTS.put("holo_pedestal_bucket_clicks", AppliedHardlightGameTests::holoPedestalBucketClicks);
+        TESTS.put("holo_core_cancels_only_shown_job", AppliedHardlightGameTests::holoCoreCancelsOnlyShownJob);
+        TESTS.put("datapack_themes_and_craft_overrides_loaded", AppliedHardlightGameTests::datapackThemesAndCraftOverridesLoaded);
+        TESTS.put("data_sync_payload_carries_themes_and_overrides", AppliedHardlightGameTests::dataSyncPayloadCarriesThemesAndOverrides);
+        TESTS.put("all_recipes_loaded", AppliedHardlightGameTests::allRecipesLoaded);
+        TESTS.put("holo_core_acceleration_cards_and_boost", AppliedHardlightGameTests::holoCoreAccelerationCardsAndBoost);
+        TESTS.put("holo_core_crafts_pushed_pattern", AppliedHardlightGameTests::holoCoreCraftsPushedPattern);
+        TESTS.put("optic_linker_syncs_themes_and_links_beams", AppliedHardlightGameTests::opticLinkerSyncsThemesAndLinksBeams);
+    }
+
+    public static void init(IEventBus bus) {
+        TESTS.forEach((name, fn) -> FUNCTIONS.register(name, () -> fn));
+        FUNCTIONS.register(bus);
+        bus.addListener(AppliedHardlightGameTests::onRegister);
+    }
+
+    private static void onRegister(RegisterGameTestsEvent event) {
+        Holder<TestEnvironmentDefinition<?>> env = event.registerEnvironment(
+                AppliedHardlightMod.id("default"), new TestEnvironmentDefinition.AllOf(List.of()));
+        for (String name : TESTS.keySet()) {
+            event.registerTest(AppliedHardlightMod.id(name), new FunctionGameTestInstance(
+                    ResourceKey.create(Registries.TEST_FUNCTION, AppliedHardlightMod.id(name)),
+                    new TestData<>(env, AppliedHardlightMod.id("empty"), 120, 0, true)));
+        }
+    }
+
+    private static void opticalEmitterMultiHopMirrorBridge(GameTestHelper helper) {
+        BlockPos pCtrl = new BlockPos(1, 2, 1);
+        BlockPos pEmitA = new BlockPos(1, 2, 2);
+        BlockPos pMirror = new BlockPos(1, 2, 6);
+        BlockPos pEmitB = new BlockPos(5, 2, 6);
+        BlockPos pTable = new BlockPos(6, 2, 6);
+
+        helper.setBlock(pCtrl, AEBlocks.CREATIVE_ENERGY_CELL.block().defaultBlockState());
+        helper.setBlock(pEmitA, AHBlocks.HARDLIGHT_EMITTER.get().defaultBlockState());
+        helper.setBlock(pMirror, AHBlocks.FLUIX_MIRROR.get().defaultBlockState());
+        helper.setBlock(pEmitB, AHBlocks.HARDLIGHT_EMITTER.get().defaultBlockState());
+        helper.setBlock(pTable, AHBlocks.GRID_HOLOTABLE.get().defaultBlockState());
+
+        helper.runAfterDelay(10, () -> {
+            HardlightEmitterBlockEntity a = helper.getBlockEntity(pEmitA, HardlightEmitterBlockEntity.class);
+            FluixMirrorBlockEntity m = helper.getBlockEntity(pMirror, FluixMirrorBlockEntity.class);
+            m.setNextTargetPos(helper.absolutePos(pEmitB));
+            a.setNextHopPos(helper.absolutePos(pMirror));
+        });
+
+        helper.runAfterDelay(55, () -> {
+            HardlightEmitterBlockEntity a = helper.getBlockEntity(pEmitA, HardlightEmitterBlockEntity.class);
+            GridHolotableBlockEntity table = helper.getBlockEntity(pTable, GridHolotableBlockEntity.class);
+            helper.assertTrue(a.isBeamActive() && a.getResolvedPath().size() == 3,
+                    "Expected 3-point mirror beam path; active=" + a.isBeamActive() + " pts=" + a.getResolvedPath().size());
+            IGrid gA = a.getMainNode().getGrid();
+            IGrid gT = table.getMainNode().getGrid();
+            helper.assertTrue(gA != null && gA == gT,
+                    "Expected Emitter A -> Fluix Mirror -> Emitter B -> Holotable to share one ME grid");
+            helper.assertTrue(a.getUpgrades().insertItem(0, AEItems.CAPACITY_CARD.stack(), false).isEmpty(),
+                    "The emitter should accept a Capacity Card while online");
+            helper.assertTrue(a.getMainNode().getNode().hasFlag(GridFlags.DENSE_CAPACITY),
+                    "The installed card should give the live emitter dense channels");
+            helper.assertTrue(AEItems.CAPACITY_CARD.is(a.getUpgrades().extractItem(0, 1, false)),
+                    "The emitter Capacity Card should be removable");
+            helper.assertTrue(!a.getMainNode().getNode().hasFlag(GridFlags.DENSE_CAPACITY),
+                    "Removing the card should restore standard channels");
+            table.rescanGrid();
+            helper.assertTrue(table.getPackedNodes().length >= 4 && table.getPackedEdges().length >= 3,
+                    "Expected Grid Holotable to scan both nodes and connecting edges");
+            helper.succeed();
+        });
+    }
+
+    private static void bridgeWideProjectsAndRetractsCleanly(GameTestHelper helper) {
+        BlockPos pPower = new BlockPos(5, 2, 1);
+        BlockPos pProj = new BlockPos(5, 2, 2);
+        helper.setBlock(pPower, AEBlocks.CREATIVE_ENERGY_CELL.block().defaultBlockState());
+        helper.setBlock(pProj, AHBlocks.BRIDGE_PROJECTOR.get().defaultBlockState()
+                .setValue(BridgeProjectorBlock.FACING, Direction.SOUTH));
+
+        helper.runAfterDelay(5, () -> {
+            BridgeProjectorBlockEntity be = helper.getBlockEntity(pProj, BridgeProjectorBlockEntity.class);
+            helper.assertTrue(be.getUpgrades().insertItem(0, AEItems.CAPACITY_CARD.stack(), false).isEmpty(),
+                    "The first Capacity Card should fit");
+            helper.assertTrue(be.getUpgrades().insertItem(1, AEItems.CAPACITY_CARD.stack(), false).isEmpty(),
+                    "The second Capacity Card should fit");
+        });
+
+        helper.runAfterDelay(35, () -> {
+            BridgeProjectorBlockEntity be = helper.getBlockEntity(pProj, BridgeProjectorBlockEntity.class);
+            helper.assertTrue(be.getProjectedCount() >= 15,
+                    "Expected 5-wide Hardlight Bridge to extend at least 15 tiles; got " + be.getProjectedCount());
+            helper.assertBlockPresent(AHBlocks.HARDLIGHT_TILE.get(), new BlockPos(5, 2, 3));
+            helper.assertBlockPresent(AHBlocks.HARDLIGHT_TILE.get(), new BlockPos(4, 2, 3));
+            helper.assertBlockPresent(AHBlocks.HARDLIGHT_TILE.get(), new BlockPos(6, 2, 3));
+            helper.assertBlockPresent(AHBlocks.HARDLIGHT_TILE.get(), new BlockPos(3, 2, 3));
+            helper.assertBlockPresent(AHBlocks.HARDLIGHT_TILE.get(), new BlockPos(7, 2, 3));
+            // The bridge stops at the test structure's barrier wall, so a powered projector shows amber here.
+            BridgeProjectorBlockEntity.Status shown = helper.getBlockState(pProj).getValue(BridgeProjectorBlock.STATUS);
+            helper.assertTrue(shown == BridgeProjectorBlockEntity.Status.OBSTRUCTED,
+                    "The powered projector blocked by the test wall should show amber, not " + shown);
+            BlockState mid = helper.getBlockState(new BlockPos(5, 2, 4));
+            BlockState edge = helper.getBlockState(new BlockPos(3, 2, 4));
+            BlockState first = helper.getBlockState(new BlockPos(5, 2, 3));
+            boolean joined = mid.getValue(HardlightTileBlock.NORTH) && mid.getValue(HardlightTileBlock.SOUTH)
+                    && mid.getValue(HardlightTileBlock.EAST) && mid.getValue(HardlightTileBlock.WEST)
+                    && edge.getValue(HardlightTileBlock.EAST) && !edge.getValue(HardlightTileBlock.WEST)
+                    && !first.getValue(HardlightTileBlock.NORTH) && first.getValue(HardlightTileBlock.SOUTH);
+            helper.assertTrue(joined, "Walkway cells did not join: " + mid + " / " + edge + " / " + first);
+            helper.assertTrue(AEItems.CAPACITY_CARD.is(be.getUpgrades().extractItem(1, 1, false)),
+                    "The second Capacity Card should be removable");
+        });
+
+        helper.runAfterDelay(55, () -> {
+            helper.assertBlockPresent(AHBlocks.HARDLIGHT_TILE.get(), new BlockPos(4, 2, 3));
+            helper.assertBlockPresent(AHBlocks.HARDLIGHT_TILE.get(), new BlockPos(6, 2, 3));
+            helper.assertBlockNotPresent(AHBlocks.HARDLIGHT_TILE.get(), new BlockPos(3, 2, 3));
+            helper.assertBlockNotPresent(AHBlocks.HARDLIGHT_TILE.get(), new BlockPos(7, 2, 3));
+            helper.destroyBlock(pProj);
+            helper.assertBlockNotPresent(AHBlocks.HARDLIGHT_TILE.get(), new BlockPos(5, 2, 3));
+            helper.succeed();
+        });
+    }
+
+    private static void bridgeHoldsWhileGridBoots(GameTestHelper helper) {
+        // Rules the projector follows each tick: hold the bridge while the ME grid boots, retract only for real outages.
+        int max = BridgeProjectorBlockEntity.MAX_BOOT_HOLD_TICKS;
+        helper.assertTrue(BridgeProjectorBlockEntity.decideAction(false, true, true, true, 0) == BridgeProjectorBlockEntity.TickAction.RETRACT,
+                "Redstone off should retract");
+        helper.assertTrue(BridgeProjectorBlockEntity.decideAction(true, false, false, false, 0) == BridgeProjectorBlockEntity.TickAction.HOLD,
+                "A node that is not ready yet should hold the bridge");
+        helper.assertTrue(BridgeProjectorBlockEntity.decideAction(true, true, false, false, 10) == BridgeProjectorBlockEntity.TickAction.HOLD,
+                "A booting grid should hold the bridge");
+        helper.assertTrue(BridgeProjectorBlockEntity.decideAction(true, true, false, false, max) == BridgeProjectorBlockEntity.TickAction.RETRACT,
+                "A grid that never finishes booting should retract after the hold limit");
+        helper.assertTrue(BridgeProjectorBlockEntity.decideAction(true, true, true, true, 0) == BridgeProjectorBlockEntity.TickAction.RUN,
+                "A booted, online grid should run");
+        helper.assertTrue(BridgeProjectorBlockEntity.decideAction(true, true, true, false, 0) == BridgeProjectorBlockEntity.TickAction.RETRACT,
+                "A booted grid without power should retract");
+        helper.succeed();
+    }
+
+    private static void bridgeKeepsTilesWhenGridChanges(GameTestHelper helper) {
+        BlockPos pPower = new BlockPos(5, 2, 1);
+        BlockPos pProj = new BlockPos(5, 2, 2);
+        helper.setBlock(pPower, AEBlocks.CREATIVE_ENERGY_CELL.block().defaultBlockState());
+        helper.setBlock(pProj, AHBlocks.BRIDGE_PROJECTOR.get().defaultBlockState()
+                .setValue(BridgeProjectorBlock.FACING, Direction.SOUTH));
+        int[] lowest = {Integer.MAX_VALUE};
+        int[] start = {0};
+
+        helper.runAfterDelay(40, () -> {
+            BridgeProjectorBlockEntity be = helper.getBlockEntity(pProj, BridgeProjectorBlockEntity.class);
+            start[0] = be.getProjectedCount();
+            helper.assertTrue(start[0] > 0, "The bridge should be out before the grid changes");
+            // Adding devices makes the ME grid boot again.
+            helper.setBlock(new BlockPos(4, 2, 1), AEBlocks.ENERGY_CELL.block().defaultBlockState());
+            helper.setBlock(new BlockPos(6, 2, 1), AEBlocks.ENERGY_CELL.block().defaultBlockState());
+        });
+        for (int t = 41; t <= 90; t++) {
+            helper.runAfterDelay(t, () -> {
+                BridgeProjectorBlockEntity be = helper.getBlockEntity(pProj, BridgeProjectorBlockEntity.class);
+                lowest[0] = Math.min(lowest[0], be.getProjectedCount());
+            });
+        }
+        helper.runAfterDelay(95, () -> {
+            helper.assertTrue(lowest[0] >= start[0],
+                    "The bridge dropped from " + start[0] + " to " + lowest[0] + " tiles while the grid rebooted");
+            helper.assertBlockPresent(AHBlocks.HARDLIGHT_TILE.get(), new BlockPos(5, 2, 3));
+            helper.succeed();
+        });
+    }
+
+    private static void holoCoreShowcaseAndPedestalConfig(GameTestHelper helper) {
+        BlockPos pCore = new BlockPos(2, 2, 2);
+        BlockPos pPed = new BlockPos(4, 2, 2);
+        helper.setBlock(pCore, AHBlocks.HOLO_CORE.get().defaultBlockState());
+        helper.setBlock(pPed, AHBlocks.HOLO_PEDESTAL.get().defaultBlockState());
+
+        HoloCoreBlockEntity core = helper.getBlockEntity(pCore, HoloCoreBlockEntity.class);
+        HoloPedestalBlockEntity ped = helper.getBlockEntity(pPed, HoloPedestalBlockEntity.class);
+        core.setShowcaseStackDirect(new ItemStack(Items.NETHER_STAR));
+        ped.setDisplayItemDirect(new ItemStack(Items.DIAMOND));
+
+        helper.assertTrue(core.getShowcaseStack().is(Items.NETHER_STAR), "Expected HoloCore showcase stack to hold Nether Star");
+        helper.assertTrue(ped.getDisplayItem().is(Items.DIAMOND), "Expected HoloPedestal to display Diamond");
+        helper.succeed();
+    }
+
+    private static void holoPedestalBucketClicks(GameTestHelper helper) {
+        BlockPos pPlain = new BlockPos(2, 2, 2);
+        BlockPos pSneak = new BlockPos(4, 2, 2);
+        BlockPos pOther = new BlockPos(6, 2, 2);
+        helper.setBlock(pPlain, AHBlocks.HOLO_PEDESTAL.get().defaultBlockState());
+        helper.setBlock(pSneak, AHBlocks.HOLO_PEDESTAL.get().defaultBlockState());
+        helper.setBlock(pOther, AHBlocks.HOLO_PEDESTAL.get().defaultBlockState());
+        net.minecraft.world.entity.player.Player player = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.WATER_BUCKET));
+
+        // Plain right-click with a water bucket shows the fluid and keeps the bucket full.
+        helper.useBlock(pPlain, player);
+        HoloPedestalBlockEntity plain = helper.getBlockEntity(pPlain, HoloPedestalBlockEntity.class);
+        helper.assertTrue(plain.getDisplayFluid() == net.minecraft.world.level.material.Fluids.WATER,
+                "Plain bucket click should show the water fluid");
+        helper.assertTrue(plain.getDisplayItem().isEmpty(), "Plain bucket click should not show an item");
+        helper.assertTrue(player.getMainHandItem().is(Items.WATER_BUCKET), "Plain bucket click should not pour the bucket");
+
+        // A plain click is left to the block, not taken by the sneak handler.
+        BlockPos absOther = helper.absolutePos(pOther);
+        var plainEvent = new net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock(
+                player, net.minecraft.world.InteractionHand.MAIN_HAND, absOther,
+                new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(absOther), Direction.UP, absOther, false));
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(plainEvent);
+        helper.assertTrue(!plainEvent.isCanceled(), "Plain bucket click should reach the block normally");
+
+        // Sneak right-click: vanilla skips the block, so the pedestal handler shows the bucket item itself.
+        player.setShiftKeyDown(true);
+        BlockPos absSneak = helper.absolutePos(pSneak);
+        var sneakEvent = new net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock(
+                player, net.minecraft.world.InteractionHand.MAIN_HAND, absSneak,
+                new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(absSneak), Direction.UP, absSneak, false));
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(sneakEvent);
+        HoloPedestalBlockEntity sneak = helper.getBlockEntity(pSneak, HoloPedestalBlockEntity.class);
+        helper.assertTrue(sneakEvent.isCanceled(), "Sneak bucket click should be handled by the pedestal");
+        helper.assertTrue(sneak.getDisplayItem().is(Items.WATER_BUCKET), "Sneak bucket click should show the bucket item");
+        helper.assertTrue(sneak.getDisplayFluid() == net.minecraft.world.level.material.Fluids.EMPTY,
+                "Sneak bucket click should not show a fluid");
+        helper.assertTrue(player.getMainHandItem().is(Items.WATER_BUCKET), "Sneak bucket click should not pour the bucket");
+        helper.succeed();
+    }
+
+    private static void datapackThemesAndCraftOverridesLoaded(GameTestHelper helper) {
+        HardlightTheme fluix = AHDataReload.getTheme(AppliedHardlightMod.id("fluix"));
+        HardlightTheme certus = AHDataReload.getTheme(AppliedHardlightMod.id("certus"));
+        helper.assertTrue(fluix.glowColor() != certus.glowColor(), "Expected distinct Fluix and Certus hardlight themes");
+        CraftOverride star = AHDataReload.getCraftOverride(Items.NETHER_STAR);
+        helper.assertTrue(star.scale() > 1.0f, "Expected datapack craft override for minecraft:nether_star with scale > 1.0");
+        helper.succeed();
+    }
+
+    private static void dataSyncPayloadCarriesThemesAndOverrides(GameTestHelper helper) {
+        AHNetwork.DataSync sent = AHNetwork.DataSync.fromServer();
+        ByteBuf buf = Unpooled.buffer();
+        AHNetwork.DataSync.STREAM_CODEC.encode(buf, sent);
+        AHNetwork.DataSync got = AHNetwork.DataSync.STREAM_CODEC.decode(buf);
+        buf.release();
+        helper.assertTrue(got.equals(sent), "Data sync payload changed in transit: " + sent + " -> " + got);
+        helper.assertTrue(got.themes().stream().anyMatch(t -> t.id().equals(AppliedHardlightMod.id("certus"))),
+                "Data sync payload is missing the certus theme");
+        helper.assertTrue(got.overrides().stream().anyMatch(o -> o.itemId().getPath().equals("nether_star") && o.scale() > 1.0f),
+                "Data sync payload is missing the nether_star craft override");
+        // Applying the same data, as a remote client does, must leave lookups unchanged.
+        AHDataReload.applySynced(got.themes(), got.overrides());
+        helper.assertTrue(AHDataReload.getCraftOverride(Items.NETHER_STAR).scale() > 1.0f
+                        && AHDataReload.allThemes().equals(sent.themes()),
+                "Applying the synced data changed theme or override lookups");
+        helper.succeed();
+    }
+
+    private static void allRecipesLoaded(GameTestHelper helper) {
+        String[] expected = {
+                "optic_linker", "prism_dye_card", "hardlight_emitter", "fluix_mirror",
+                "holo_core", "holo_pedestal", "bridge_projector", "grid_holotable", "flux_conduit_lens"
+        };
+        var rm = helper.getLevel().recipeAccess();
+        for (String name : expected) {
+            ResourceKey<net.minecraft.world.item.crafting.Recipe<?>> key =
+                    ResourceKey.create(Registries.RECIPE, AppliedHardlightMod.id(name));
+            helper.assertTrue(rm.byKey(key).isPresent(), "Missing or broken recipe: appliedhardlight:" + name);
+        }
+        helper.succeed();
+    }
+
+    private AppliedHardlightGameTests() {}
+
+    private static void holoCoreCancelsOnlyShownJob(GameTestHelper helper) {
+        BlockPos pCore = new BlockPos(2, 2, 2);
+        helper.setBlock(pCore, AHBlocks.HOLO_CORE.get().defaultBlockState());
+        HoloCoreBlockEntity core = helper.getBlockEntity(pCore, HoloCoreBlockEntity.class);
+
+        StubCpu other = new StubCpu(Items.DIAMOND);
+        StubCpu shown = new StubCpu(Items.NETHER_STAR);
+        helper.assertFalse(core.cancelShownJob(), "Nothing is shown, so nothing may be cancelled");
+
+        core.showJob(other, new ItemStack(Items.NETHER_STAR), 0.5f);
+        helper.assertFalse(core.cancelShownJob(), "A CPU running a different output must not be cancelled");
+        helper.assertFalse(other.cancelled, "Mismatched CPU was cancelled");
+
+        core.showJob(shown, new ItemStack(Items.NETHER_STAR), 0.5f);
+        helper.assertTrue(core.cancelShownJob(), "Shown job should be cancelled");
+        helper.assertTrue(shown.cancelled, "Shown CPU was not cancelled");
+        helper.assertFalse(other.cancelled, "Another busy CPU was cancelled");
+        helper.assertTrue(core.getActiveOutput().isEmpty(), "Display should clear after cancelling");
+        helper.succeed();
+    }
+
+    private static void holoCoreAccelerationCardsAndBoost(GameTestHelper helper) {
+        BlockPos pCore = new BlockPos(2, 2, 2);
+        helper.setBlock(pCore, AHBlocks.HOLO_CORE.get().defaultBlockState());
+        HoloCoreBlockEntity core = helper.getBlockEntity(pCore, HoloCoreBlockEntity.class);
+        helper.assertTrue(core.getUpgrades().size() == HoloCoreBlockEntity.ACCELERATION_SLOTS, "The core should have 4 card slots");
+        ItemStack rest = core.getUpgrades().addItems(AEItems.SPEED_CARD.stack(5));
+        helper.assertTrue(rest.getCount() == 1, "The core should take exactly 4 Acceleration Cards, left " + rest.getCount());
+        helper.assertTrue(core.getAccelerationCards() == 4, "Installed card count should be 4");
+        helper.assertTrue(core.getUpgrades().addItems(AEItems.CAPACITY_CARD.stack()).getCount() == 1,
+                "The core should refuse Capacity Cards");
+        double mult = dev.oculifelis.appliedhardlight.config.AHConfig.CRADLE_SPEED_MULTIPLIER.get();
+        helper.assertTrue(Math.abs(mult - 1.25) < 1e-9, "Default Holo-Core boost should be 1.25x, got " + mult);
+        for (int c = 0; c <= 4; c++) {
+            double expected = HoloCoreBlockEntity.ASSEMBLER_SPEED[c] * 1.25;
+            helper.assertTrue(Math.abs(HoloCoreBlockEntity.craftSpeed(c) - expected) < 1e-9,
+                    "Speed with " + c + " cards should be " + expected + ", got " + HoloCoreBlockEntity.craftSpeed(c));
+        }
+        helper.assertTrue(appeng.api.implementations.blockentities.ICraftingMachine.of(helper.getLevel(), helper.absolutePos(pCore), Direction.NORTH) != null,
+                "The core should expose a crafting machine to Pattern Providers");
+        helper.succeed();
+    }
+
+    private static void holoCoreCraftsPushedPattern(GameTestHelper helper) {
+        BlockPos pCell = new BlockPos(1, 2, 2);
+        BlockPos pCore = new BlockPos(2, 2, 2);
+        BlockPos pChest = new BlockPos(3, 2, 2);
+        helper.setBlock(pCell, AEBlocks.CREATIVE_ENERGY_CELL.block().defaultBlockState());
+        helper.setBlock(pCore, AHBlocks.HOLO_CORE.get().defaultBlockState());
+        helper.setBlock(pChest, net.minecraft.world.level.block.Blocks.CHEST.defaultBlockState());
+
+        helper.runAfterDelay(20, () -> {
+            HoloCoreBlockEntity core = helper.getBlockEntity(pCore, HoloCoreBlockEntity.class);
+            core.getUpgrades().addItems(AEItems.SPEED_CARD.stack(4));
+            appeng.api.crafting.IPatternDetails details = HardlightTestCompat.oakPlanksPattern(helper.getLevel());
+            helper.assertTrue(details != null, "Oak planks pattern should decode");
+            helper.assertTrue(core.acceptsPlans(), "An online idle core should accept a pattern");
+            appeng.api.stacks.KeyCounter[] table = new appeng.api.stacks.KeyCounter[details.getInputs().length];
+            for (int i = 0; i < table.length; i++) {
+                table[i] = new appeng.api.stacks.KeyCounter();
+                var input = details.getInputs()[i];
+                table[i].add(input.getPossibleInputs()[0].what(), input.getMultiplier());
+            }
+            helper.assertTrue(core.pushPattern(details, table, Direction.EAST), "The core should take the pushed pattern");
+            helper.assertFalse(core.acceptsPlans(), "A busy core should refuse a second pattern");
+        });
+
+        helper.runAfterDelay(40, () -> {
+            HoloCoreBlockEntity core = helper.getBlockEntity(pCore, HoloCoreBlockEntity.class);
+            var chest = helper.getBlockEntity(pChest, net.minecraft.world.level.block.entity.ChestBlockEntity.class);
+            int planks = 0;
+            for (int i = 0; i < chest.getContainerSize(); i++) {
+                if (chest.getItem(i).is(Items.OAK_PLANKS)) planks += chest.getItem(i).getCount();
+            }
+            helper.assertTrue(planks == 4, "Expected 4 oak planks pushed into the chest, got " + planks);
+            helper.assertFalse(core.isCrafting(), "The core should be idle after the craft");
+            helper.succeed();
+        });
+    }
+
+    private static void opticLinkerSyncsThemesAndLinksBeams(GameTestHelper helper) {
+        BlockPos pCore = new BlockPos(1, 2, 1);
+        BlockPos pProj = new BlockPos(3, 2, 1);
+        BlockPos pEmit = new BlockPos(1, 2, 4);
+        BlockPos pMirror = new BlockPos(5, 2, 4);
+        BlockPos pStone = new BlockPos(6, 2, 6);
+        helper.setBlock(pCore, AHBlocks.HOLO_CORE.get().defaultBlockState());
+        helper.setBlock(pProj, AHBlocks.BRIDGE_PROJECTOR.get().defaultBlockState());
+        helper.setBlock(pEmit, AHBlocks.HARDLIGHT_EMITTER.get().defaultBlockState());
+        helper.setBlock(pMirror, AHBlocks.FLUIX_MIRROR.get().defaultBlockState());
+        helper.setBlock(pStone, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+        var level = helper.getLevel();
+        var theme = AppliedHardlightMod.id("linker_test_theme");
+        HoloCoreBlockEntity core = helper.getBlockEntity(pCore, HoloCoreBlockEntity.class);
+        BridgeProjectorBlockEntity proj = helper.getBlockEntity(pProj, BridgeProjectorBlockEntity.class);
+        HardlightEmitterBlockEntity emit = helper.getBlockEntity(pEmit, HardlightEmitterBlockEntity.class);
+        FluixMirrorBlockEntity mirror = helper.getBlockEntity(pMirror, FluixMirrorBlockEntity.class);
+        core.setThemeId(theme);
+
+        var r1 = dev.oculifelis.appliedhardlight.item.OpticLinkerItem.applyLink(level, helper.absolutePos(pCore), helper.absolutePos(pProj));
+        helper.assertTrue(r1 == dev.oculifelis.appliedhardlight.item.OpticLinkerItem.LinkResult.THEME_SYNCED, "Core to Projector should sync the theme, got " + r1);
+        helper.assertTrue(theme.equals(proj.getThemeId()), "Projector should take the core theme");
+
+        var r2 = dev.oculifelis.appliedhardlight.item.OpticLinkerItem.applyLink(level, helper.absolutePos(pProj), helper.absolutePos(pMirror));
+        helper.assertTrue(r2 == dev.oculifelis.appliedhardlight.item.OpticLinkerItem.LinkResult.THEME_SYNCED, "Projector to Mirror should sync the theme, got " + r2);
+        helper.assertTrue(theme.equals(mirror.getThemeId()), "Mirror should take the projector theme");
+
+        var r3 = dev.oculifelis.appliedhardlight.item.OpticLinkerItem.applyLink(level, helper.absolutePos(pEmit), helper.absolutePos(pMirror));
+        helper.assertTrue(r3 == dev.oculifelis.appliedhardlight.item.OpticLinkerItem.LinkResult.LINKED, "Emitter to Mirror should link a beam, got " + r3);
+        helper.assertTrue(helper.absolutePos(pMirror).equals(emit.getNextHopPos()), "Emitter next hop should be the mirror");
+
+        var r4 = dev.oculifelis.appliedhardlight.item.OpticLinkerItem.applyLink(level, helper.absolutePos(pEmit), helper.absolutePos(pCore));
+        helper.assertTrue(r4 == dev.oculifelis.appliedhardlight.item.OpticLinkerItem.LinkResult.THEME_SYNCED, "Emitter to Core should sync the theme, got " + r4);
+        helper.assertTrue(HardlightTheme.DEFAULT_ID.equals(core.getThemeId()), "Core should take the emitter theme");
+
+        var r5 = dev.oculifelis.appliedhardlight.item.OpticLinkerItem.applyLink(level, helper.absolutePos(pCore), helper.absolutePos(pStone));
+        helper.assertTrue(r5 == dev.oculifelis.appliedhardlight.item.OpticLinkerItem.LinkResult.NO_TARGET, "Core to stone should do nothing, got " + r5);
+        helper.succeed();
+    }
+
+    private static final class StubCpu implements ICraftingCPU {
+        private final net.minecraft.world.item.Item output;
+        boolean cancelled;
+
+        StubCpu(net.minecraft.world.item.Item output) { this.output = output; }
+
+        @Override public boolean isBusy() { return !cancelled; }
+        @Override public CraftingJobStatus getJobStatus() {
+            return cancelled ? null : new CraftingJobStatus(new GenericStack(AEItemKey.of(output), 1), 4, 2, 0);
+        }
+        @Override public void cancelJob() { cancelled = true; }
+        @Override public long getAvailableStorage() { return 1024; }
+        @Override public int getCoProcessors() { return 0; }
+        @Override public Component getName() { return Component.literal("stub"); }
+        @Override public CpuSelectionMode getSelectionMode() { return CpuSelectionMode.ANY; }
+    }
+}

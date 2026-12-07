@@ -1,0 +1,48 @@
+{
+  "render_type": "minecraft:translucent",
+  "textures": {
+    "rim": "appliedhardlight:block/hardlight_tile_rim",
+    "particle": "appliedhardlight:block/hardlight_tile"
+  },
+  "elements": [
+    {
+      "from": [
+        -0.01,
+        -0.01,
+        -0.01
+      ],
+      "to": [
+        1,
+        16.01,
+        1
+      ],
+      "shade": false,
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            1,
+            16
+          ],
+          "texture": "#rim",
+          "cullface": "north"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            1,
+            16
+          ],
+          "texture": "#rim",
+          "cullface": "west"
+        }
+      },
+      "light_emission": 15,
+      "neoforge_data": {
+        "ambient_occlusion": false
+      }
+    }
+  ]
+}

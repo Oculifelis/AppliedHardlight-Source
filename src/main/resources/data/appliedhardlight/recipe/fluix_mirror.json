@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "GGG",
+    "CPC",
+    "SSS"
+  ],
+  "key": {
+    "S": "ae2:smooth_sky_stone_block",
+    "G": "ae2:quartz_glass",
+    "C": "ae2:certus_quartz_crystal",
+    "P": "ae2:logic_processor"
+  },
+  "result": {
+    "id": "appliedhardlight:fluix_mirror",
+    "count": 2
+  }
+}

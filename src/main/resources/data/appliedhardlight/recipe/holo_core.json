@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "SVS",
+    "FMF",
+    "SPS"
+  ],
+  "key": {
+    "S": "ae2:smooth_sky_stone_block",
+    "V": "ae2:quartz_vibrant_glass",
+    "F": "ae2:fluix_crystal",
+    "M": "ae2:molecular_assembler",
+    "P": "ae2:engineering_processor"
+  },
+  "result": {
+    "id": "appliedhardlight:holo_core",
+    "count": 1
+  }
+}

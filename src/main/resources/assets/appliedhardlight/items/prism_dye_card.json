@@ -1,0 +1,15 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "appliedhardlight:item/prism_dye_card",
+    "tints": [
+      {
+        "type": "minecraft:constant",
+        "value": -1
+      },
+      {
+        "type": "appliedhardlight:prism_theme"
+      }
+    ]
+  }
+}
