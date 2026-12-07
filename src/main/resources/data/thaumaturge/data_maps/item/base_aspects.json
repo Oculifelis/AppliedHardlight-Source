@@ -1,0 +1,231 @@
+{
+  "replace": false,
+  "values": {
+    "appliedhardlight:hardlight_emitter": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:mod_loaded",
+          "modid": "thaumaturge"
+        }
+      ],
+      "value": [
+        {
+          "aspect": "thaumaturge:lux",
+          "amount": 10
+        },
+        {
+          "aspect": "thaumaturge:machina",
+          "amount": 5
+        },
+        {
+          "aspect": "thaumaturge:potentia",
+          "amount": 5
+        },
+        {
+          "aspect": "thaumaturge:vitreus",
+          "amount": 3
+        }
+      ]
+    },
+    "appliedhardlight:fluix_mirror": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:mod_loaded",
+          "modid": "thaumaturge"
+        }
+      ],
+      "value": [
+        {
+          "aspect": "thaumaturge:vitreus",
+          "amount": 8
+        },
+        {
+          "aspect": "thaumaturge:lux",
+          "amount": 5
+        },
+        {
+          "aspect": "thaumaturge:potentia",
+          "amount": 3
+        },
+        {
+          "aspect": "thaumaturge:motus",
+          "amount": 2
+        }
+      ]
+    },
+    "appliedhardlight:holo_core": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:mod_loaded",
+          "modid": "thaumaturge"
+        }
+      ],
+      "value": [
+        {
+          "aspect": "thaumaturge:machina",
+          "amount": 8
+        },
+        {
+          "aspect": "thaumaturge:lux",
+          "amount": 5
+        },
+        {
+          "aspect": "thaumaturge:sensus",
+          "amount": 5
+        },
+        {
+          "aspect": "thaumaturge:potentia",
+          "amount": 3
+        }
+      ]
+    },
+    "appliedhardlight:holo_pedestal": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:mod_loaded",
+          "modid": "thaumaturge"
+        }
+      ],
+      "value": [
+        {
+          "aspect": "thaumaturge:machina",
+          "amount": 3
+        },
+        {
+          "aspect": "thaumaturge:lux",
+          "amount": 3
+        },
+        {
+          "aspect": "thaumaturge:sensus",
+          "amount": 3
+        },
+        {
+          "aspect": "thaumaturge:ordo",
+          "amount": 2
+        }
+      ]
+    },
+    "appliedhardlight:bridge_projector": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:mod_loaded",
+          "modid": "thaumaturge"
+        }
+      ],
+      "value": [
+        {
+          "aspect": "thaumaturge:lux",
+          "amount": 10
+        },
+        {
+          "aspect": "thaumaturge:machina",
+          "amount": 5
+        },
+        {
+          "aspect": "thaumaturge:potentia",
+          "amount": 5
+        },
+        {
+          "aspect": "thaumaturge:ordo",
+          "amount": 3
+        }
+      ]
+    },
+    "appliedhardlight:grid_holotable": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:mod_loaded",
+          "modid": "thaumaturge"
+        }
+      ],
+      "value": [
+        {
+          "aspect": "thaumaturge:sensus",
+          "amount": 8
+        },
+        {
+          "aspect": "thaumaturge:cognitio",
+          "amount": 5
+        },
+        {
+          "aspect": "thaumaturge:lux",
+          "amount": 5
+        },
+        {
+          "aspect": "thaumaturge:machina",
+          "amount": 5
+        }
+      ]
+    },
+    "appliedhardlight:flux_conduit_lens": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:mod_loaded",
+          "modid": "thaumaturge"
+        }
+      ],
+      "value": [
+        {
+          "aspect": "thaumaturge:potentia",
+          "amount": 10
+        },
+        {
+          "aspect": "thaumaturge:vitreus",
+          "amount": 5
+        },
+        {
+          "aspect": "thaumaturge:permutatio",
+          "amount": 3
+        },
+        {
+          "aspect": "thaumaturge:machina",
+          "amount": 3
+        }
+      ]
+    },
+    "appliedhardlight:optic_linker": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:mod_loaded",
+          "modid": "thaumaturge"
+        }
+      ],
+      "value": [
+        {
+          "aspect": "thaumaturge:instrumentum",
+          "amount": 5
+        },
+        {
+          "aspect": "thaumaturge:vinculum",
+          "amount": 3
+        },
+        {
+          "aspect": "thaumaturge:lux",
+          "amount": 2
+        }
+      ]
+    },
+    "appliedhardlight:prism_dye_card": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:mod_loaded",
+          "modid": "thaumaturge"
+        }
+      ],
+      "value": [
+        {
+          "aspect": "thaumaturge:sensus",
+          "amount": 5
+        },
+        {
+          "aspect": "thaumaturge:lux",
+          "amount": 3
+        },
+        {
+          "aspect": "thaumaturge:permutatio",
+          "amount": 2
+        }
+      ]
+    }
+  }
+}

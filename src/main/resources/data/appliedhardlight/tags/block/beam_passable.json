@@ -1,0 +1,17 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "#c:glass_blocks",
+      "required": false
+    },
+    {
+      "id": "#c:glass_panes",
+      "required": false
+    },
+    "ae2:quartz_glass",
+    "ae2:quartz_vibrant_glass",
+    "appliedhardlight:hardlight_tile",
+    "minecraft:iron_bars"
+  ]
+}

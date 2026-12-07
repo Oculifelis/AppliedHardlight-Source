@@ -1,0 +1,753 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "appliedhardlight:block/holo_core_top",
+    "top": "appliedhardlight:block/holo_core_top",
+    "side": "appliedhardlight:block/holo_core_side",
+    "bottom": "appliedhardlight:block/sky_chassis_top",
+    "wall": "appliedhardlight:block/dark_trim",
+    "dish": "appliedhardlight:block/holo_core_dish",
+    "trim": "appliedhardlight:block/quartz_trim",
+    "steel": "appliedhardlight:block/steel_trim",
+    "crystal": "appliedhardlight:block/hardlight_crystal"
+  },
+  "elements": [
+    {
+      "name": "base",
+      "from": [
+        1,
+        0,
+        1
+      ],
+      "to": [
+        15,
+        3,
+        15
+      ],
+      "faces": {
+        "north": {
+          "texture": "#side"
+        },
+        "south": {
+          "texture": "#side"
+        },
+        "east": {
+          "texture": "#side"
+        },
+        "west": {
+          "texture": "#side"
+        },
+        "up": {
+          "texture": "#top"
+        },
+        "down": {
+          "texture": "#bottom",
+          "cullface": "down"
+        }
+      }
+    },
+    {
+      "name": "deck_north",
+      "from": [
+        2,
+        3,
+        2
+      ],
+      "to": [
+        14,
+        5,
+        5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#side"
+        },
+        "south": {
+          "texture": "#wall"
+        },
+        "east": {
+          "texture": "#side"
+        },
+        "west": {
+          "texture": "#side"
+        },
+        "up": {
+          "texture": "#top"
+        }
+      }
+    },
+    {
+      "name": "deck_south",
+      "from": [
+        2,
+        3,
+        11
+      ],
+      "to": [
+        14,
+        5,
+        14
+      ],
+      "faces": {
+        "north": {
+          "texture": "#wall"
+        },
+        "south": {
+          "texture": "#side"
+        },
+        "east": {
+          "texture": "#side"
+        },
+        "west": {
+          "texture": "#side"
+        },
+        "up": {
+          "texture": "#top"
+        }
+      }
+    },
+    {
+      "name": "deck_west",
+      "from": [
+        2,
+        3,
+        5
+      ],
+      "to": [
+        5,
+        5,
+        11
+      ],
+      "faces": {
+        "east": {
+          "texture": "#wall"
+        },
+        "west": {
+          "texture": "#side"
+        },
+        "up": {
+          "texture": "#top"
+        }
+      }
+    },
+    {
+      "name": "deck_east",
+      "from": [
+        11,
+        3,
+        5
+      ],
+      "to": [
+        14,
+        5,
+        11
+      ],
+      "faces": {
+        "east": {
+          "texture": "#side"
+        },
+        "west": {
+          "texture": "#wall"
+        },
+        "up": {
+          "texture": "#top"
+        }
+      }
+    },
+    {
+      "name": "dish",
+      "from": [
+        5,
+        3,
+        5
+      ],
+      "to": [
+        11,
+        4,
+        11
+      ],
+      "shade": false,
+      "neoforge_data": {
+        "block_light": 15,
+        "sky_light": 15
+      },
+      "faces": {
+        "up": {
+          "texture": "#dish"
+        }
+      }
+    },
+    {
+      "name": "pylon_foot_nw",
+      "from": [
+        1.0,
+        5,
+        1.0
+      ],
+      "to": [
+        4.0,
+        6,
+        4.0
+      ],
+      "faces": {
+        "north": {
+          "texture": "#trim"
+        },
+        "south": {
+          "texture": "#trim"
+        },
+        "east": {
+          "texture": "#trim"
+        },
+        "west": {
+          "texture": "#trim"
+        },
+        "up": {
+          "texture": "#trim"
+        }
+      }
+    },
+    {
+      "name": "pylon_spine_nw",
+      "from": [
+        1.5,
+        6,
+        1.5
+      ],
+      "to": [
+        3.5,
+        8,
+        3.5
+      ],
+      "rotation": {
+        "angle": 45,
+        "axis": "y",
+        "origin": [
+          2.5,
+          7,
+          2.5
+        ]
+      },
+      "faces": {
+        "north": {
+          "texture": "#steel"
+        },
+        "south": {
+          "texture": "#steel"
+        },
+        "east": {
+          "texture": "#steel"
+        },
+        "west": {
+          "texture": "#steel"
+        },
+        "up": {
+          "texture": "#steel"
+        }
+      }
+    },
+    {
+      "name": "pylon_tip_nw",
+      "from": [
+        1.75,
+        8,
+        1.75
+      ],
+      "to": [
+        3.25,
+        10.25,
+        3.25
+      ],
+      "rotation": {
+        "angle": 45,
+        "axis": "y",
+        "origin": [
+          2.5,
+          9,
+          2.5
+        ]
+      },
+      "shade": false,
+      "neoforge_data": {
+        "block_light": 15,
+        "sky_light": 15
+      },
+      "faces": {
+        "north": {
+          "texture": "#crystal",
+          "uv": [
+            1,
+            2,
+            3,
+            6
+          ]
+        },
+        "south": {
+          "texture": "#crystal",
+          "uv": [
+            5,
+            2,
+            7,
+            6
+          ]
+        },
+        "east": {
+          "texture": "#crystal",
+          "uv": [
+            9,
+            2,
+            11,
+            6
+          ]
+        },
+        "west": {
+          "texture": "#crystal",
+          "uv": [
+            13,
+            2,
+            15,
+            6
+          ]
+        },
+        "up": {
+          "texture": "#crystal",
+          "uv": [
+            5,
+            0,
+            7,
+            2
+          ]
+        }
+      }
+    },
+    {
+      "name": "pylon_foot_ne",
+      "from": [
+        12.0,
+        5,
+        1.0
+      ],
+      "to": [
+        15.0,
+        6,
+        4.0
+      ],
+      "faces": {
+        "north": {
+          "texture": "#trim"
+        },
+        "south": {
+          "texture": "#trim"
+        },
+        "east": {
+          "texture": "#trim"
+        },
+        "west": {
+          "texture": "#trim"
+        },
+        "up": {
+          "texture": "#trim"
+        }
+      }
+    },
+    {
+      "name": "pylon_spine_ne",
+      "from": [
+        12.5,
+        6,
+        1.5
+      ],
+      "to": [
+        14.5,
+        8,
+        3.5
+      ],
+      "rotation": {
+        "angle": 45,
+        "axis": "y",
+        "origin": [
+          13.5,
+          7,
+          2.5
+        ]
+      },
+      "faces": {
+        "north": {
+          "texture": "#steel"
+        },
+        "south": {
+          "texture": "#steel"
+        },
+        "east": {
+          "texture": "#steel"
+        },
+        "west": {
+          "texture": "#steel"
+        },
+        "up": {
+          "texture": "#steel"
+        }
+      }
+    },
+    {
+      "name": "pylon_tip_ne",
+      "from": [
+        12.75,
+        8,
+        1.75
+      ],
+      "to": [
+        14.25,
+        10.25,
+        3.25
+      ],
+      "rotation": {
+        "angle": 45,
+        "axis": "y",
+        "origin": [
+          13.5,
+          9,
+          2.5
+        ]
+      },
+      "shade": false,
+      "neoforge_data": {
+        "block_light": 15,
+        "sky_light": 15
+      },
+      "faces": {
+        "north": {
+          "texture": "#crystal",
+          "uv": [
+            1,
+            2,
+            3,
+            6
+          ]
+        },
+        "south": {
+          "texture": "#crystal",
+          "uv": [
+            5,
+            2,
+            7,
+            6
+          ]
+        },
+        "east": {
+          "texture": "#crystal",
+          "uv": [
+            9,
+            2,
+            11,
+            6
+          ]
+        },
+        "west": {
+          "texture": "#crystal",
+          "uv": [
+            13,
+            2,
+            15,
+            6
+          ]
+        },
+        "up": {
+          "texture": "#crystal",
+          "uv": [
+            5,
+            0,
+            7,
+            2
+          ]
+        }
+      }
+    },
+    {
+      "name": "pylon_foot_sw",
+      "from": [
+        1.0,
+        5,
+        12.0
+      ],
+      "to": [
+        4.0,
+        6,
+        15.0
+      ],
+      "faces": {
+        "north": {
+          "texture": "#trim"
+        },
+        "south": {
+          "texture": "#trim"
+        },
+        "east": {
+          "texture": "#trim"
+        },
+        "west": {
+          "texture": "#trim"
+        },
+        "up": {
+          "texture": "#trim"
+        }
+      }
+    },
+    {
+      "name": "pylon_spine_sw",
+      "from": [
+        1.5,
+        6,
+        12.5
+      ],
+      "to": [
+        3.5,
+        8,
+        14.5
+      ],
+      "rotation": {
+        "angle": 45,
+        "axis": "y",
+        "origin": [
+          2.5,
+          7,
+          13.5
+        ]
+      },
+      "faces": {
+        "north": {
+          "texture": "#steel"
+        },
+        "south": {
+          "texture": "#steel"
+        },
+        "east": {
+          "texture": "#steel"
+        },
+        "west": {
+          "texture": "#steel"
+        },
+        "up": {
+          "texture": "#steel"
+        }
+      }
+    },
+    {
+      "name": "pylon_tip_sw",
+      "from": [
+        1.75,
+        8,
+        12.75
+      ],
+      "to": [
+        3.25,
+        10.25,
+        14.25
+      ],
+      "rotation": {
+        "angle": 45,
+        "axis": "y",
+        "origin": [
+          2.5,
+          9,
+          13.5
+        ]
+      },
+      "shade": false,
+      "neoforge_data": {
+        "block_light": 15,
+        "sky_light": 15
+      },
+      "faces": {
+        "north": {
+          "texture": "#crystal",
+          "uv": [
+            1,
+            2,
+            3,
+            6
+          ]
+        },
+        "south": {
+          "texture": "#crystal",
+          "uv": [
+            5,
+            2,
+            7,
+            6
+          ]
+        },
+        "east": {
+          "texture": "#crystal",
+          "uv": [
+            9,
+            2,
+            11,
+            6
+          ]
+        },
+        "west": {
+          "texture": "#crystal",
+          "uv": [
+            13,
+            2,
+            15,
+            6
+          ]
+        },
+        "up": {
+          "texture": "#crystal",
+          "uv": [
+            5,
+            0,
+            7,
+            2
+          ]
+        }
+      }
+    },
+    {
+      "name": "pylon_foot_se",
+      "from": [
+        12.0,
+        5,
+        12.0
+      ],
+      "to": [
+        15.0,
+        6,
+        15.0
+      ],
+      "faces": {
+        "north": {
+          "texture": "#trim"
+        },
+        "south": {
+          "texture": "#trim"
+        },
+        "east": {
+          "texture": "#trim"
+        },
+        "west": {
+          "texture": "#trim"
+        },
+        "up": {
+          "texture": "#trim"
+        }
+      }
+    },
+    {
+      "name": "pylon_spine_se",
+      "from": [
+        12.5,
+        6,
+        12.5
+      ],
+      "to": [
+        14.5,
+        8,
+        14.5
+      ],
+      "rotation": {
+        "angle": 45,
+        "axis": "y",
+        "origin": [
+          13.5,
+          7,
+          13.5
+        ]
+      },
+      "faces": {
+        "north": {
+          "texture": "#steel"
+        },
+        "south": {
+          "texture": "#steel"
+        },
+        "east": {
+          "texture": "#steel"
+        },
+        "west": {
+          "texture": "#steel"
+        },
+        "up": {
+          "texture": "#steel"
+        }
+      }
+    },
+    {
+      "name": "pylon_tip_se",
+      "from": [
+        12.75,
+        8,
+        12.75
+      ],
+      "to": [
+        14.25,
+        10.25,
+        14.25
+      ],
+      "rotation": {
+        "angle": 45,
+        "axis": "y",
+        "origin": [
+          13.5,
+          9,
+          13.5
+        ]
+      },
+      "shade": false,
+      "neoforge_data": {
+        "block_light": 15,
+        "sky_light": 15
+      },
+      "faces": {
+        "north": {
+          "texture": "#crystal",
+          "uv": [
+            1,
+            2,
+            3,
+            6
+          ]
+        },
+        "south": {
+          "texture": "#crystal",
+          "uv": [
+            5,
+            2,
+            7,
+            6
+          ]
+        },
+        "east": {
+          "texture": "#crystal",
+          "uv": [
+            9,
+            2,
+            11,
+            6
+          ]
+        },
+        "west": {
+          "texture": "#crystal",
+          "uv": [
+            13,
+            2,
+            15,
+            6
+          ]
+        },
+        "up": {
+          "texture": "#crystal",
+          "uv": [
+            5,
+            0,
+            7,
+            2
+          ]
+        }
+      }
+    }
+  ]
+}

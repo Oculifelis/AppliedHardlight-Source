@@ -1,0 +1,29 @@
+{
+  "display": {
+    "icon": {
+      "id": "appliedhardlight:holo_core"
+    },
+    "title": {
+      "translate": "advancement.appliedhardlight.holo_core.title"
+    },
+    "description": {
+      "translate": "advancement.appliedhardlight.holo_core.desc"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": false
+  },
+  "criteria": {
+    "has_item": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "appliedhardlight:holo_core"
+          }
+        ]
+      }
+    }
+  },
+  "parent": "appliedhardlight:optical_bridge"
+}

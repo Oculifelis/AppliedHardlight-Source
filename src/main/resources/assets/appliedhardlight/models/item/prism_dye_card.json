@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "appliedhardlight:item/prism_dye_card",
+    "layer1": "appliedhardlight:item/prism_dye_card_overlay"
+  }
+}

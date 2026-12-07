@@ -1,0 +1,29 @@
+{
+  "display": {
+    "icon": {
+      "id": "appliedhardlight:bridge_projector"
+    },
+    "title": {
+      "translate": "advancement.appliedhardlight.hardlight_bridge.title"
+    },
+    "description": {
+      "translate": "advancement.appliedhardlight.hardlight_bridge.desc"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": false
+  },
+  "criteria": {
+    "has_item": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "appliedhardlight:bridge_projector"
+          }
+        ]
+      }
+    }
+  },
+  "parent": "appliedhardlight:optical_bridge"
+}

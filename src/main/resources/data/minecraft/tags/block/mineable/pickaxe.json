@@ -1,0 +1,12 @@
+{
+  "replace": false,
+  "values": [
+    "appliedhardlight:hardlight_emitter",
+    "appliedhardlight:fluix_mirror",
+    "appliedhardlight:holo_core",
+    "appliedhardlight:holo_pedestal",
+    "appliedhardlight:bridge_projector",
+    "appliedhardlight:grid_holotable",
+    "appliedhardlight:flux_conduit_lens"
+  ]
+}

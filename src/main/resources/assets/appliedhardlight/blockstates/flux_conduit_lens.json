@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "axis=y": {
+      "model": "appliedhardlight:block/flux_conduit_lens"
+    },
+    "axis=z": {
+      "model": "appliedhardlight:block/flux_conduit_lens",
+      "x": 90
+    },
+    "axis=x": {
+      "model": "appliedhardlight:block/flux_conduit_lens",
+      "x": 90,
+      "y": 90
+    }
+  }
+}

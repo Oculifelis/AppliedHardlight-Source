@@ -1,0 +1,19 @@
+{
+    DataVersion: 3337,
+    size: [3, 1, 4],
+    data: [
+        {pos: [1, 0, 0], state: "ae2:molecular_assembler{powered:true}", nbt: {id: "ae2:molecular_assembler"}},
+        {pos: [0, 0, 1], state: "ae2:molecular_assembler{powered:true}", nbt: {id: "ae2:molecular_assembler"}},
+        {pos: [1, 0, 1], state: "appliedhardlight:holo_core", nbt: {id: "appliedhardlight:holo_core", ActiveOutput: {id: "ae2:logic_processor", count: 1}, Progress: 0.6f, FlashTick: -100L, AssemblerArcs: [[I; 0, 0, 1], [I; 2, 0, 1], [I; 1, 0, 0]]}},
+        {pos: [2, 0, 1], state: "ae2:molecular_assembler{powered:true}", nbt: {id: "ae2:molecular_assembler"}},
+        {pos: [1, 0, 2], state: "ae2:cable_bus{light_level:0,waterlogged:false}", nbt: {cable: {gn: {g: 1L, k: -1L, p: 0}, id: "ae2:fluix_glass_cable", visual: {channelsNorth: 0, channelsSouth: 0, connections: ["north", "south"], missingChannel: 0b, powered: 1b}}, hasRedstone: 2, id: "ae2:cable_bus", visual: {}}},
+        {pos: [1, 0, 3], state: "ae2:controller{state:online,type:block}", nbt: {id: "ae2:controller", internalCurrentPower: 0.0d, visual: {}}}
+    ],
+    entities: [],
+    palette: [
+        "appliedhardlight:holo_core",
+        "ae2:molecular_assembler{powered:true}",
+        "ae2:cable_bus{light_level:0,waterlogged:false}",
+        "ae2:controller{state:online,type:block}"
+    ]
+}

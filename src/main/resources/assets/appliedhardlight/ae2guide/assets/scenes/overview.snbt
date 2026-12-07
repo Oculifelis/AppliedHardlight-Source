@@ -1,0 +1,25 @@
+{
+    DataVersion: 3337,
+    size: [6, 2, 2],
+    data: [
+        {pos: [2, 0, 0], state: "appliedhardlight:holo_core", nbt: {id: "appliedhardlight:holo_core", ShowcaseStack: {id: "ae2:calculation_processor", count: 1}, FlashTick: -100L}},
+        {pos: [4, 0, 0], state: "appliedhardlight:holo_pedestal", nbt: {id: "appliedhardlight:holo_pedestal", DisplayItem: {id: "ae2:fluix_crystal", count: 1}, DisplayFluid: "minecraft:empty", CachedAmount: 1284L, Craftable: 0b}},
+        {pos: [0, 0, 1], state: "ae2:controller{state:online,type:block}", nbt: {id: "ae2:controller", internalCurrentPower: 0.0d, visual: {}}},
+        {pos: [1, 0, 1], state: "ae2:cable_bus{light_level:0,waterlogged:false}", nbt: {cable: {gn: {g: 1L, k: -1L, p: 0}, id: "ae2:fluix_glass_cable", visual: {channelsWest: 0, channelsEast: 0, connections: ["west", "east"], missingChannel: 0b, powered: 1b}}, hasRedstone: 2, id: "ae2:cable_bus", visual: {}}},
+        {pos: [2, 0, 1], state: "ae2:cable_bus{light_level:0,waterlogged:false}", nbt: {cable: {gn: {g: 1L, k: -1L, p: 0}, id: "ae2:fluix_glass_cable", visual: {channelsWest: 0, channelsEast: 0, channelsNorth: 0, connections: ["west", "east", "north"], missingChannel: 0b, powered: 1b}}, hasRedstone: 2, id: "ae2:cable_bus", visual: {}}},
+        {pos: [3, 0, 1], state: "appliedhardlight:flux_conduit_lens{axis:x}", nbt: {id: "appliedhardlight:flux_conduit_lens"}},
+        {pos: [4, 0, 1], state: "ae2:cable_bus{light_level:0,waterlogged:false}", nbt: {cable: {gn: {g: 1L, k: -1L, p: 0}, id: "ae2:fluix_glass_cable", visual: {channelsWest: 0, channelsEast: 0, channelsNorth: 0, connections: ["west", "east", "north"], missingChannel: 0b, powered: 1b}}, hasRedstone: 2, id: "ae2:cable_bus", visual: {}}},
+        {pos: [5, 0, 1], state: "appliedhardlight:grid_holotable", nbt: {id: "appliedhardlight:grid_holotable"}},
+        {pos: [0, 1, 1], state: "ae2:drive{facing:south,spin:0}", nbt: {id: "ae2:drive", inv: {item0: {Count: 1b, id: "ae2:item_storage_cell_4k", tag: {}}, item1: {Count: 1b, id: "ae2:item_storage_cell_4k", tag: {}}, item2: {Count: 1b, id: "ae2:item_storage_cell_16k", tag: {}}}, visual: {}}}
+    ],
+    entities: [],
+    palette: [
+        "ae2:controller{state:online,type:block}",
+        "ae2:drive{facing:south,spin:0}",
+        "ae2:cable_bus{light_level:0,waterlogged:false}",
+        "appliedhardlight:holo_core",
+        "appliedhardlight:flux_conduit_lens{axis:x}",
+        "appliedhardlight:holo_pedestal",
+        "appliedhardlight:grid_holotable"
+    ]
+}

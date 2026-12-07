@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "SVS",
+    "FCF",
+    "SVS"
+  ],
+  "key": {
+    "S": {
+      "item": "ae2:smooth_sky_stone_block"
+    },
+    "V": {
+      "item": "ae2:quartz_vibrant_glass"
+    },
+    "F": {
+      "item": "ae2:fluix_crystal"
+    },
+    "C": {
+      "item": "ae2:formation_core"
+    }
+  },
+  "result": {
+    "id": "appliedhardlight:bridge_projector",
+    "count": 1
+  }
+}

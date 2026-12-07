@@ -1,0 +1,448 @@
+package dev.oculifelis.appliedhardlight.block.entity;
+
+import appeng.api.config.Actionable;
+import appeng.api.config.PowerMultiplier;
+import appeng.api.crafting.IPatternDetails;
+import appeng.api.crafting.PatternDetailsHelper;
+import appeng.api.implementations.blockentities.ICraftingMachine;
+import appeng.api.implementations.blockentities.PatternContainerGroup;
+import appeng.api.inventories.InternalInventory;
+import appeng.api.inventories.ItemTransfer;
+import appeng.api.stacks.KeyCounter;
+import appeng.api.upgrades.IUpgradeInventory;
+import appeng.api.upgrades.IUpgradeableObject;
+import appeng.api.upgrades.UpgradeInventories;
+import appeng.blockentity.crafting.IMolecularAssemblerSupportedPattern;
+import appeng.core.definitions.AEItems;
+import dev.oculifelis.appliedhardlight.config.AHConfig;
+import net.minecraft.core.Direction;
+import net.minecraft.world.Containers;
+import net.minecraft.world.item.crafting.CraftingInput;
+import java.util.Arrays;
+import appeng.api.networking.IGrid;
+import appeng.api.networking.crafting.CraftingJobStatus;
+import appeng.api.networking.crafting.ICraftingCPU;
+import appeng.api.networking.crafting.ICraftingService;
+import appeng.api.networking.security.IActionSource;
+import appeng.api.stacks.AEItemKey;
+import appeng.blockentity.crafting.MolecularAssemblerBlockEntity;
+import dev.oculifelis.appliedhardlight.registry.AHBlockEntities;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtUtils;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+
+import java.util.ArrayList;
+import java.util.List;
+
+public class HoloCoreBlockEntity extends AbstractHardlightGridBE implements IUpgradeableObject, ICraftingMachine {
+    public static final int ACCELERATION_SLOTS = 4;
+    /** Molecular Assembler progress per tick for 0-4 Acceleration Cards; a craft finishes at 100. */
+    public static final int[] ASSEMBLER_SPEED = {10, 13, 17, 20, 25};
+    /** Molecular Assembler power tax for 0-4 Acceleration Cards. */
+    public static final double[] ASSEMBLER_TAX = {1.0, 1.3, 1.7, 2.0, 2.5};
+
+    private final IUpgradeInventory upgrades;
+    private boolean readingUpgrades;
+    // Pattern crafting for adjacent Pattern Providers.
+    private ItemStack planStack = ItemStack.EMPTY;
+    private IMolecularAssemblerSupportedPattern plan;
+    private final ItemStack[] craftGrid = new ItemStack[9];
+    private float craftProgress = 0.0f;
+    private Direction pushDirection = Direction.UP;
+    private final List<ItemStack> heldOutputs = new ArrayList<>();
+
+    private ItemStack activeOutput = ItemStack.EMPTY;
+    private float progress = 0.0f;
+    private ItemStack stasisStack = ItemStack.EMPTY;
+    private ItemStack showcaseStack = ItemStack.EMPTY;
+    private final List<BlockPos> assemblerArcs = new ArrayList<>();
+    // The CPU whose job this core is showing; server only, rebuilt by the tick.
+    private ICraftingCPU shownCpu;
+    private long completionFlashTick = -100;
+    private int tickCounter = 0;
+
+    public HoloCoreBlockEntity(BlockPos pos, BlockState state) {
+        super(AHBlockEntities.HOLO_CORE.get(), pos, state, 8.0, true);
+        Arrays.fill(craftGrid, ItemStack.EMPTY);
+        this.upgrades = UpgradeInventories.forMachine(state.getBlock().asItem(), ACCELERATION_SLOTS, this::onUpgradesChanged);
+    }
+
+    @Override
+    public IUpgradeInventory getUpgrades() {
+        return upgrades;
+    }
+
+    private void onUpgradesChanged() {
+        if (!readingUpgrades && level != null && !level.isClientSide) {
+            setChanged();
+        }
+    }
+
+    /** Crafting progress gained per tick with full power, after the Holo-Core boost. */
+    public static double craftSpeed(int cards) {
+        int c = Math.max(0, Math.min(ACCELERATION_SLOTS, cards));
+        return ASSEMBLER_SPEED[c] * AHConfig.CRADLE_SPEED_MULTIPLIER.get();
+    }
+
+    public int getAccelerationCards() {
+        return Math.min(ACCELERATION_SLOTS, upgrades.getInstalledUpgrades(AEItems.SPEED_CARD));
+    }
+
+    public boolean isCrafting() {
+        return plan != null || !planStack.isEmpty() || !heldOutputs.isEmpty();
+    }
+
+    public float getCraftProgress() { return craftProgress; }
+
+    @Override
+    public PatternContainerGroup getCraftingMachineInfo() {
+        return new PatternContainerGroup(AEItemKey.of(getBlockState().getBlock()), getBlockState().getBlock().getName(), List.of());
+    }
+
+    @Override
+    public boolean acceptsPlans() {
+        return !isCrafting() && mainNode.isOnline();
+    }
+
+    @Override
+    public boolean pushPattern(IPatternDetails details, KeyCounter[] table, Direction ejectionDirection) {
+        if (!acceptsPlans() || !(details instanceof IMolecularAssemblerSupportedPattern pattern)) return false;
+        Arrays.fill(craftGrid, ItemStack.EMPTY);
+        pattern.fillCraftingGrid(table, (slot, stack) -> {
+            if (slot >= 0 && slot < craftGrid.length) craftGrid[slot] = stack;
+        });
+        plan = pattern;
+        planStack = details.getDefinition().toStack();
+        pushDirection = ejectionDirection;
+        craftProgress = 0.0f;
+        setChanged();
+        return true;
+    }
+
+    private void tickCrafting(Level level) {
+        if (!heldOutputs.isEmpty()) {
+            pushHeldOutputs(level);
+            return;
+        }
+        if (plan == null && !planStack.isEmpty()) {
+            if (PatternDetailsHelper.decodePattern(planStack, level) instanceof IMolecularAssemblerSupportedPattern decoded) {
+                plan = decoded;
+            } else {
+                // The pattern no longer decodes; hand the inputs back.
+                for (ItemStack s : craftGrid) if (!s.isEmpty()) heldOutputs.add(s);
+                Arrays.fill(craftGrid, ItemStack.EMPTY);
+                planStack = ItemStack.EMPTY;
+                craftProgress = 0.0f;
+                setChanged();
+                return;
+            }
+        }
+        if (plan == null) return;
+        IGrid grid = mainNode.getGrid();
+        if (grid == null || !mainNode.isOnline()) return;
+        int cards = getAccelerationCards();
+        double tax = ASSEMBLER_TAX[cards];
+        double used = grid.getEnergyService().extractAEPower(ASSEMBLER_SPEED[cards] * tax, Actionable.MODULATE, PowerMultiplier.CONFIG);
+        if (used <= 0) return;
+        craftProgress += (float) (used / tax * AHConfig.CRADLE_SPEED_MULTIPLIER.get());
+        if (craftProgress >= 100.0f) finishCraft(level);
+        setChanged();
+    }
+
+    private void finishCraft(Level level) {
+        CraftingInput input = CraftingInput.of(3, 3, Arrays.asList(craftGrid.clone()));
+        ItemStack out = plan.assemble(input, level);
+        if (!out.isEmpty()) {
+            out.onCraftedBySystem(level);
+            heldOutputs.add(out);
+            for (ItemStack rest : plan.getRemainingItems(input)) {
+                if (!rest.isEmpty()) heldOutputs.add(rest.copy());
+            }
+        } else {
+            for (ItemStack s : craftGrid) if (!s.isEmpty()) heldOutputs.add(s);
+        }
+        Arrays.fill(craftGrid, ItemStack.EMPTY);
+        plan = null;
+        planStack = ItemStack.EMPTY;
+        craftProgress = 0.0f;
+        pushHeldOutputs(level);
+    }
+
+    private void pushHeldOutputs(Level level) {
+        List<Direction> sides = new ArrayList<>();
+        sides.add(pushDirection);
+        for (Direction d : Direction.values()) if (d != pushDirection) sides.add(d);
+        for (Direction side : sides) {
+            if (heldOutputs.isEmpty()) break;
+            ItemTransfer target = InternalInventory.wrapExternal(level, worldPosition.relative(side), side.getOpposite());
+            if (target == null) continue;
+            for (int i = 0; i < heldOutputs.size(); i++) {
+                ItemStack left = target.addItems(heldOutputs.get(i));
+                heldOutputs.set(i, left);
+            }
+            heldOutputs.removeIf(ItemStack::isEmpty);
+        }
+        setChanged();
+    }
+
+    /** Drops cards, unfinished inputs and outputs still waiting for room. */
+    public void dropContents(Level level, BlockPos pos) {
+        if (level.isClientSide) return;
+        Containers.dropContents(level, pos, upgrades.toContainer());
+        for (ItemStack s : craftGrid) if (!s.isEmpty()) Containers.dropItemStack(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, s);
+        for (ItemStack s : heldOutputs) if (!s.isEmpty()) Containers.dropItemStack(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, s);
+        Arrays.fill(craftGrid, ItemStack.EMPTY);
+        heldOutputs.clear();
+        plan = null;
+        planStack = ItemStack.EMPTY;
+    }
+
+    public static void serverTick(Level level, BlockPos pos, BlockState state, HoloCoreBlockEntity be) {
+        if (level.isClientSide) return;
+        be.tickCrafting(level);
+        be.tickCounter++;
+        if (be.tickCounter % 5 != 0) return;
+
+        IGrid grid = be.mainNode.getGrid();
+        if (grid == null || !be.mainNode.isOnline()) {
+            be.shownCpu = null;
+            if (!be.activeOutput.isEmpty()) {
+                be.activeOutput = ItemStack.EMPTY;
+                be.progress = 0.0f;
+                be.assemblerArcs.clear();
+                be.syncToClient();
+            }
+            return;
+        }
+
+        ICraftingService crafting = grid.getCraftingService();
+        ItemStack foundOutput = ItemStack.EMPTY;
+        float foundProgress = 0.0f;
+        ICraftingCPU foundCpu = null;
+
+        for (ICraftingCPU cpu : crafting.getCpus()) {
+            if (!cpu.isBusy()) continue;
+            CraftingJobStatus status = cpu.getJobStatus();
+            if (status != null && status.crafting() != null && status.crafting().what() instanceof AEItemKey itemKey) {
+                foundOutput = itemKey.toStack(1);
+                long total = Math.max(1L, status.totalItems());
+                foundProgress = Math.min(1.0f, Math.max(0.0f, (float) status.progress() / (float) total));
+                foundCpu = cpu;
+                break;
+            }
+        }
+
+        List<BlockPos> busyAssemblers = new ArrayList<>();
+        if (!foundOutput.isEmpty()) {
+            for (MolecularAssemblerBlockEntity asm : grid.getMachines(MolecularAssemblerBlockEntity.class)) {
+                if (asm.getBlockPos().distSqr(pos) <= 256.0 && (asm.getCraftingProgress() > 0 || asm.getCurrentPattern() != null)) {
+                    busyAssemblers.add(asm.getBlockPos());
+                    if (busyAssemblers.size() >= 8) break;
+                }
+            }
+        }
+
+        if (!be.activeOutput.isEmpty() && foundOutput.isEmpty()) {
+            be.stasisStack = be.activeOutput.copy();
+            be.completionFlashTick = level.getGameTime();
+            level.playSound(null, pos, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 0.7f, 1.55f);
+        }
+
+        boolean changed = !ItemStack.isSameItemSameComponents(be.activeOutput, foundOutput)
+                || Math.abs(be.progress - foundProgress) > 0.015f
+                || !be.assemblerArcs.equals(busyAssemblers);
+
+        be.activeOutput = foundOutput;
+        be.shownCpu = foundCpu;
+        be.progress = foundProgress;
+        be.assemblerArcs.clear();
+        be.assemblerArcs.addAll(busyAssemblers);
+        be.mainNode.setIdlePowerUsage(foundOutput.isEmpty() ? 8.0 : 40.0);
+
+        if (changed) {
+            be.syncToClient();
+        }
+    }
+
+    /** Same branches as {@link #handleInteract}, without side effects. */
+    public boolean wouldHandle(ItemStack held, boolean sneaking) {
+        if (sneaking && !activeOutput.isEmpty()) return true;
+        if (!stasisStack.isEmpty() && held.isEmpty()) return true;
+        if (!held.isEmpty() && activeOutput.isEmpty()) return true;
+        return held.isEmpty() && !showcaseStack.isEmpty();
+    }
+
+    public boolean handleInteract(Player player, ItemStack held, boolean sneaking) {
+        if (level == null) return false;
+        // The client only predicts from synced state, so clicks that do nothing here still let the item act.
+        if (level.isClientSide) return wouldHandle(held, sneaking);
+        IGrid grid = mainNode.getGrid();
+        // Sneak + click cancels only the job this core is showing; nothing happens when none is shown.
+        if (sneaking && !activeOutput.isEmpty()) {
+            if (cancelShownJob()) {
+                player.displayClientMessage(Component.translatable("message.appliedhardlight.craft_cancelled"), true);
+            }
+            return true;
+        }
+
+        // Pluck finished autocraft item from stasis beam
+        if (!stasisStack.isEmpty() && held.isEmpty()) {
+            if (grid != null) {
+                AEItemKey key = AEItemKey.of(stasisStack);
+                if (key != null) {
+                    long extracted = grid.getStorageService().getInventory().extract(
+                            key, 1, Actionable.MODULATE, IActionSource.ofPlayer(player, this));
+                    if (extracted > 0) {
+                        ItemStack out = key.toStack((int) extracted);
+                        if (!player.getInventory().add(out)) player.drop(out, false);
+                        level.playSound(null, worldPosition, SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.BLOCKS, 0.6f, 1.4f);
+                    }
+                }
+            }
+            stasisStack = ItemStack.EMPTY;
+            syncToClient();
+            return true;
+        }
+
+        // Showcase hologram mode: click with an item while idle to project a looping 3D laser-print display (does not consume item)
+        if (!held.isEmpty() && activeOutput.isEmpty()) {
+            showcaseStack = held.copyWithCount(1);
+            completionFlashTick = level.getGameTime();
+            syncToClient();
+            level.playSound(null, worldPosition, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 0.55f, 1.45f);
+            player.displayClientMessage(Component.translatable("message.appliedhardlight.showcase_set", showcaseStack.getHoverName()), true);
+            return true;
+        }
+
+        if (held.isEmpty() && !showcaseStack.isEmpty()) {
+            showcaseStack = ItemStack.EMPTY;
+            syncToClient();
+            player.displayClientMessage(Component.translatable("message.appliedhardlight.showcase_cleared"), true);
+            return true;
+        }
+        return false;
+    }
+
+    /** Points the display at a CPU's running job. The server tick calls this with what it finds on the grid. */
+    public void showJob(ICraftingCPU cpu, ItemStack output, float jobProgress) {
+        shownCpu = cpu;
+        activeOutput = output.isEmpty() ? ItemStack.EMPTY : output.copyWithCount(1);
+        progress = jobProgress;
+        syncToClient();
+    }
+
+    /** Cancels the job on the shown CPU if that CPU is still running the shown output. */
+    public boolean cancelShownJob() {
+        ICraftingCPU cpu = shownCpu;
+        if (cpu == null || activeOutput.isEmpty() || !cpu.isBusy()) return false;
+        CraftingJobStatus status = cpu.getJobStatus();
+        if (status == null || status.crafting() == null
+                || !(status.crafting().what() instanceof AEItemKey key) || !key.matches(activeOutput)) {
+            return false;
+        }
+        cpu.cancelJob();
+        shownCpu = null;
+        activeOutput = ItemStack.EMPTY;
+        progress = 0.0f;
+        assemblerArcs.clear();
+        syncToClient();
+        return true;
+    }
+
+    public ItemStack getActiveOutput() { return activeOutput; }
+    public float getProgress() { return progress; }
+    public ItemStack getStasisStack() { return stasisStack; }
+    public ItemStack getShowcaseStack() { return showcaseStack; }
+    public void setShowcaseStackDirect(ItemStack stack) {
+        this.showcaseStack = stack.copyWithCount(1);
+        syncToClient();
+    }
+    public List<BlockPos> getAssemblerArcs() { return assemblerArcs; }
+
+    public float getCompletionFlash(float partialTick) {
+        if (level == null) return 0f;
+        float age = (level.getGameTime() - completionFlashTick) + partialTick;
+        if (age < 0 || age > 16f) return 0f;
+        return 1.0f - (age / 16f);
+    }
+
+    @Override
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.saveAdditional(tag, registries);
+        if (!activeOutput.isEmpty()) tag.put("ActiveOutput", activeOutput.save(registries));
+        tag.putFloat("Progress", progress);
+        if (!stasisStack.isEmpty()) tag.put("StasisStack", stasisStack.save(registries));
+        if (!showcaseStack.isEmpty()) tag.put("ShowcaseStack", showcaseStack.save(registries));
+        tag.putLong("FlashTick", completionFlashTick);
+        ListTag arcs = new ListTag();
+        for (BlockPos p : assemblerArcs) arcs.add(NbtUtils.writeBlockPos(p));
+        tag.put("AssemblerArcs", arcs);
+        upgrades.writeToNBT(tag, "Upgrades", registries);
+        if (!planStack.isEmpty()) tag.put("CraftPattern", planStack.save(registries));
+        ListTag gridTag = new ListTag();
+        for (int i = 0; i < craftGrid.length; i++) {
+            if (craftGrid[i].isEmpty()) continue;
+            CompoundTag slot = new CompoundTag();
+            slot.putInt("Slot", i);
+            slot.put("Item", craftGrid[i].save(registries));
+            gridTag.add(slot);
+        }
+        tag.put("CraftGrid", gridTag);
+        tag.putFloat("CraftProgress", craftProgress);
+        tag.putInt("PushDirection", pushDirection.get3DDataValue());
+        ListTag held = new ListTag();
+        for (ItemStack s : heldOutputs) if (!s.isEmpty()) held.add(s.save(registries));
+        tag.put("HeldOutputs", held);
+    }
+
+    @Override
+    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.loadAdditional(tag, registries);
+        activeOutput = tag.contains("ActiveOutput") ? ItemStack.parseOptional(registries, tag.getCompound("ActiveOutput")) : ItemStack.EMPTY;
+        progress = tag.getFloat("Progress");
+        stasisStack = tag.contains("StasisStack") ? ItemStack.parseOptional(registries, tag.getCompound("StasisStack")) : ItemStack.EMPTY;
+        showcaseStack = tag.contains("ShowcaseStack") ? ItemStack.parseOptional(registries, tag.getCompound("ShowcaseStack")) : ItemStack.EMPTY;
+        completionFlashTick = tag.getLong("FlashTick");
+        assemblerArcs.clear();
+        if (tag.contains("AssemblerArcs", Tag.TAG_LIST)) {
+            ListTag arcs = tag.getList("AssemblerArcs", Tag.TAG_INT_ARRAY);
+            for (int i = 0; i < arcs.size(); i++) {
+                int[] arr = arcs.getIntArray(i);
+                if (arr.length == 3) assemblerArcs.add(new BlockPos(arr[0], arr[1], arr[2]));
+            }
+        }
+        readingUpgrades = true;
+        try {
+            upgrades.readFromNBT(tag, "Upgrades", registries);
+        } finally {
+            readingUpgrades = false;
+        }
+        planStack = tag.contains("CraftPattern") ? ItemStack.parseOptional(registries, tag.getCompound("CraftPattern")) : ItemStack.EMPTY;
+        plan = null;
+        Arrays.fill(craftGrid, ItemStack.EMPTY);
+        ListTag gridTag = tag.getList("CraftGrid", Tag.TAG_COMPOUND);
+        for (int i = 0; i < gridTag.size(); i++) {
+            CompoundTag slot = gridTag.getCompound(i);
+            int idx = slot.getInt("Slot");
+            if (idx >= 0 && idx < craftGrid.length) craftGrid[idx] = ItemStack.parseOptional(registries, slot.getCompound("Item"));
+        }
+        craftProgress = tag.getFloat("CraftProgress");
+        pushDirection = tag.contains("PushDirection") ? Direction.from3DDataValue(tag.getInt("PushDirection")) : Direction.UP;
+        heldOutputs.clear();
+        ListTag held = tag.getList("HeldOutputs", Tag.TAG_COMPOUND);
+        for (int i = 0; i < held.size(); i++) {
+            ItemStack s = ItemStack.parseOptional(registries, held.getCompound(i));
+            if (!s.isEmpty()) heldOutputs.add(s);
+        }
+    }
+}
