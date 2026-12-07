@@ -272,11 +272,18 @@ public class HardlightEmitterBlockEntity extends UpgradableHardlightGridBE {
     }
 
     public static boolean hasClearLineOfSight(Level level, BlockPos from, BlockPos to) {
+        if (from.distSqr(to) < 0.25) return false;
+        return firstBlocker(level, from, to) == null;
+    }
+
+    /** First block between the two block centres that stops a beam, or null when the way is clear. */
+    @Nullable
+    public static BlockPos firstBlocker(Level level, BlockPos from, BlockPos to) {
         Vec3 start = Vec3.atCenterOf(from);
         Vec3 end = Vec3.atCenterOf(to);
         Vec3 diff = end.subtract(start);
         double dist = diff.length();
-        if (dist < 0.5) return false;
+        if (dist < 0.5) return null;
         int steps = Math.max(2, (int) Math.ceil(dist * 3.0));
         BlockPos lastChecked = from;
         for (int i = 1; i < steps; i++) {
@@ -286,10 +293,10 @@ public class HardlightEmitterBlockEntity extends UpgradableHardlightGridBE {
             lastChecked = p;
             BlockState st = level.getBlockState(p);
             if (!st.isAir() && !st.is(AHTags.BEAM_PASSABLE)) {
-                return false;
+                return p;
             }
         }
-        return true;
+        return null;
     }
 
     @Override

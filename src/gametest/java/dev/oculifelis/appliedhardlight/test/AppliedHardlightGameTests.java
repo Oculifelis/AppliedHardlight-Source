@@ -452,6 +452,64 @@ public class AppliedHardlightGameTests {
         helper.succeed();
     }
 
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void opticLinkerPreviewMatchesClickRules(GameTestHelper helper) {
+        BlockPos pCore = new BlockPos(1, 2, 1);
+        BlockPos pEmit = new BlockPos(1, 2, 4);
+        BlockPos pWall = new BlockPos(3, 2, 4);
+        BlockPos pMirror = new BlockPos(5, 2, 4);
+        BlockPos pStone = new BlockPos(6, 2, 6);
+        helper.setBlock(pCore, AHBlocks.HOLO_CORE.get().defaultBlockState());
+        helper.setBlock(pEmit, AHBlocks.HARDLIGHT_EMITTER.get().defaultBlockState());
+        helper.setBlock(pMirror, AHBlocks.FLUIX_MIRROR.get().defaultBlockState());
+        helper.setBlock(pStone, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+        var level = helper.getLevel();
+        BlockPos emit = helper.absolutePos(pEmit);
+        BlockPos mirror = helper.absolutePos(pMirror);
+        BlockPos wall = helper.absolutePos(pWall);
+        BlockPos core = helper.absolutePos(pCore);
+        BlockPos stone = helper.absolutePos(pStone);
+        int range = dev.oculifelis.appliedhardlight.item.OpticLinkerItem.maxBeamRange();
+        BlockPos far = emit.above(range + 2);
+
+        helper.assertTrue(Math.abs(dev.oculifelis.appliedhardlight.item.OpticLinkerItem.linkDistance(emit, mirror) - 4.0) < 1.0e-6, "Emitter to Mirror distance should read 4");
+
+        BlockPos[][] pairs = {
+                {emit, mirror}, {emit, far}, {emit, core}, {core, stone}, {emit, emit}, {stone, core}
+        };
+        dev.oculifelis.appliedhardlight.item.OpticLinkerItem.LinkCheck[] expected = {
+                dev.oculifelis.appliedhardlight.item.OpticLinkerItem.LinkCheck.BEAM_CLEAR,
+                dev.oculifelis.appliedhardlight.item.OpticLinkerItem.LinkCheck.TOO_FAR,
+                dev.oculifelis.appliedhardlight.item.OpticLinkerItem.LinkCheck.THEME,
+                dev.oculifelis.appliedhardlight.item.OpticLinkerItem.LinkCheck.NO_TARGET,
+                dev.oculifelis.appliedhardlight.item.OpticLinkerItem.LinkCheck.SAME_BLOCK,
+                dev.oculifelis.appliedhardlight.item.OpticLinkerItem.LinkCheck.NO_SOURCE
+        };
+        for (int i = 0; i < pairs.length; i++) {
+            var check = dev.oculifelis.appliedhardlight.item.OpticLinkerItem.checkLink(level, pairs[i][0], pairs[i][1]);
+            helper.assertTrue(check == expected[i], "Preview check " + i + " should be " + expected[i] + ", got " + check);
+            var result = dev.oculifelis.appliedhardlight.item.OpticLinkerItem.applyLink(level, pairs[i][0], pairs[i][1]);
+            boolean clickAccepted = result == dev.oculifelis.appliedhardlight.item.OpticLinkerItem.LinkResult.LINKED
+                    || result == dev.oculifelis.appliedhardlight.item.OpticLinkerItem.LinkResult.THEME_SYNCED;
+            helper.assertTrue(check.accepted == clickAccepted, "Preview " + check + " and click " + result + " should agree");
+        }
+
+        helper.setBlock(pWall, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+        var blocked = dev.oculifelis.appliedhardlight.item.OpticLinkerItem.checkLink(level, emit, mirror);
+        helper.assertTrue(blocked == dev.oculifelis.appliedhardlight.item.OpticLinkerItem.LinkCheck.BEAM_BLOCKED, "A wall between should read blocked, got " + blocked);
+        helper.assertTrue(wall.equals(HardlightEmitterBlockEntity.firstBlocker(level, emit, mirror)), "The blocker should be the wall");
+        helper.assertTrue(!HardlightEmitterBlockEntity.hasClearLineOfSight(level, emit, mirror), "Beam line of sight should agree with the preview");
+        var linked = dev.oculifelis.appliedhardlight.item.OpticLinkerItem.applyLink(level, emit, mirror);
+        helper.assertTrue(linked == dev.oculifelis.appliedhardlight.item.OpticLinkerItem.LinkResult.LINKED, "A blocked link is still stored, got " + linked);
+
+        helper.setBlock(pWall, net.minecraft.world.level.block.Blocks.GLASS.defaultBlockState());
+        var glass = dev.oculifelis.appliedhardlight.item.OpticLinkerItem.checkLink(level, emit, mirror);
+        boolean glassPasses = level.getBlockState(wall).is(dev.oculifelis.appliedhardlight.registry.AHTags.BEAM_PASSABLE);
+        helper.assertTrue(glass == (glassPasses ? dev.oculifelis.appliedhardlight.item.OpticLinkerItem.LinkCheck.BEAM_CLEAR
+                : dev.oculifelis.appliedhardlight.item.OpticLinkerItem.LinkCheck.BEAM_BLOCKED), "Glass should follow the beam_passable tag, got " + glass);
+        helper.succeed();
+    }
+
     private static final class StubCpu implements ICraftingCPU {
         private final net.minecraft.world.item.Item output;
         boolean cancelled;
