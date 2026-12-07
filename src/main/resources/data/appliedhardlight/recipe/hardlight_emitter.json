@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "SGS",
+    "FPF",
+    "SGS"
+  ],
+  "key": {
+    "S": "ae2:smooth_sky_stone_block",
+    "G": "ae2:quartz_glass",
+    "F": "ae2:fluix_crystal",
+    "P": "ae2:engineering_processor"
+  },
+  "result": {
+    "id": "appliedhardlight:hardlight_emitter",
+    "count": 2
+  }
+}

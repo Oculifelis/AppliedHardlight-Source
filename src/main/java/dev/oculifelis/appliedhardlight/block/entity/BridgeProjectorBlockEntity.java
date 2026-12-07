@@ -1,0 +1,255 @@
+package dev.oculifelis.appliedhardlight.block.entity;
+
+import appeng.api.config.Actionable;
+import appeng.api.config.PowerMultiplier;
+import appeng.api.networking.IGrid;
+import dev.oculifelis.appliedhardlight.block.BridgeProjectorBlock;
+import dev.oculifelis.appliedhardlight.config.AHConfig;
+import dev.oculifelis.appliedhardlight.data.BridgeClaims;
+import dev.oculifelis.appliedhardlight.registry.AHBlockEntities;
+import dev.oculifelis.appliedhardlight.registry.AHBlocks;
+import dev.oculifelis.appliedhardlight.registry.AHTags;
+import net.minecraft.core.BlockPos;
+import net.minecraft.util.StringRepresentable;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+
+import java.util.ArrayList;
+import java.util.List;
+
+public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE {
+    public enum Status implements StringRepresentable {
+        UNPOWERED("unpowered"), ACTIVE("active"), OBSTRUCTED("obstructed");
+
+        private final String id;
+
+        Status(String id) { this.id = id; }
+
+        @Override
+        public String getSerializedName() { return id; }
+    }
+
+    public static final int CAPACITY_SLOTS = 4;
+    private boolean invertRedstone = false;
+    private Status status = Status.UNPOWERED;
+    private final List<BlockPos> projectedTiles = new ArrayList<>();
+    private int currentSpan = 0;
+    private int bootHoldTicks = 0;
+
+    /** Longest stretch the bridge keeps its tiles while its ME node boots (30 seconds). */
+    public static final int MAX_BOOT_HOLD_TICKS = 600;
+
+    public enum TickAction { RUN, HOLD, RETRACT }
+
+    /**
+     * What one server tick does. A projector that is switched on keeps its tiles while its ME node is
+     * missing or the grid is still booting (chunk load, channel recalculation), up to {@link #MAX_BOOT_HOLD_TICKS}.
+     */
+    public static TickAction decideAction(boolean redstoneEnabled, boolean nodeReady, boolean booted, boolean online,
+                                          int heldTicks) {
+        if (!redstoneEnabled) return TickAction.RETRACT;
+        if ((!nodeReady || !booted) && heldTicks < MAX_BOOT_HOLD_TICKS) return TickAction.HOLD;
+        return online ? TickAction.RUN : TickAction.RETRACT;
+    }
+
+    public BridgeProjectorBlockEntity(BlockPos pos, BlockState state) {
+        super(AHBlockEntities.BRIDGE_PROJECTOR.get(), pos, state, 2.0, CAPACITY_SLOTS, "WideMode");
+    }
+
+    public int getBridgeHalfWidth() { return getCapacityCardCount(); }
+    public boolean isInvertRedstone() { return invertRedstone; }
+    public Status getStatus() { return status; }
+
+    @Override
+    protected void capacityCardsChanged(ServerLevel server) {
+        clearProjectedTiles();
+    }
+
+    public void toggleRedstoneMode(Player player) {
+        invertRedstone = !invertRedstone;
+        syncToClient();
+        player.sendOverlayMessage(Component.translatable(
+                invertRedstone ? "message.appliedhardlight.bridge_redstone_on" : "message.appliedhardlight.bridge_redstone_off"));
+    }
+
+    public int getProjectedCount() { return projectedTiles.size(); }
+
+    public static void serverTick(Level level, BlockPos pos, BlockState state, BridgeProjectorBlockEntity be) {
+        if (!(level instanceof ServerLevel server)) return;
+
+        boolean hasSignal = level.hasNeighborSignal(pos);
+        boolean redstoneEnabled = be.invertRedstone ? hasSignal : !hasSignal;
+        IGrid grid = be.mainNode.getGrid();
+        boolean nodeReady = be.mainNode.getNode() != null && grid != null;
+        boolean booted = nodeReady && be.mainNode.hasGridBooted();
+        TickAction action = decideAction(redstoneEnabled, nodeReady, booted, be.mainNode.isOnline(), be.bootHoldTicks);
+
+        if (action == TickAction.HOLD) {
+            // The ME node is still starting or recalculating channels: keep every tile so nobody falls.
+            be.bootHoldTicks++;
+            return;
+        }
+        if (booted || !redstoneEnabled) be.bootHoldTicks = 0;
+        if (action == TickAction.RETRACT) {
+            be.retractStep(server, 2);
+            be.updateStatus(server, Status.UNPOWERED);
+            return;
+        }
+
+        int maxSpan = AHConfig.MAX_BRIDGE_SPAN.get();
+        double costPerTile = AHConfig.BRIDGE_TILE_POWER.get();
+        double needed = Math.max(1.0, be.projectedTiles.size()) * costPerTile;
+        double available = grid.getEnergyService().extractAEPower(needed, Actionable.SIMULATE, PowerMultiplier.CONFIG);
+        if (available < needed * 0.9) {
+            be.retractStep(server, 2);
+            be.updateStatus(server, Status.UNPOWERED);
+            return;
+        }
+        grid.getEnergyService().extractAEPower(needed, Actionable.MODULATE, PowerMultiplier.CONFIG);
+
+        if (level.getGameTime() % 20L == 0L) {
+            for (BlockPos tile : be.projectedTiles) {
+                if (canOccupy(level, tile)) {
+                    be.ensureTile(server, tile);
+                }
+            }
+        }
+
+        Direction facing = state.getValue(BridgeProjectorBlock.FACING);
+        Direction sideAxis = (facing.getAxis() == Direction.Axis.Y) ? Direction.EAST : facing.getClockWise();
+        int halfWidth = be.getBridgeHalfWidth();
+        boolean blocked = false;
+        boolean extendedNow = false;
+        for (int step = 0; step < 2 && be.currentSpan < maxSpan; step++) {
+            int nextDist = be.currentSpan + 1;
+            BlockPos center = pos.relative(facing, nextDist);
+            if (!level.isLoaded(center)) break;
+            if (!canOccupy(level, center)) { blocked = true; break; }
+
+            be.addTile(server, center);
+            for (int offset = 1; offset <= halfWidth; offset++) {
+                BlockPos left = center.relative(sideAxis, offset);
+                BlockPos right = center.relative(sideAxis, -offset);
+                if (canOccupy(level, left)) be.addTile(server, left);
+                if (canOccupy(level, right)) be.addTile(server, right);
+            }
+            be.currentSpan = nextDist;
+            extendedNow = true;
+            be.setChanged();
+        }
+        if (extendedNow && be.currentSpan == 1) {
+            level.playSound(null, pos, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 0.35f, 1.75f);
+        }
+        be.updateStatus(server, blocked ? Status.OBSTRUCTED : Status.ACTIVE);
+    }
+
+    private void updateStatus(ServerLevel level, Status next) {
+        boolean changed = status != next;
+        status = next;
+        BlockState state = getBlockState();
+        if (state.getValue(BridgeProjectorBlock.STATUS) != next) {
+            level.setBlock(worldPosition, state.setValue(BridgeProjectorBlock.STATUS, next), Block.UPDATE_CLIENTS);
+        }
+        if (changed) {
+            syncToClient();
+        }
+    }
+
+    private static boolean canOccupy(Level level, BlockPos p) {
+        if (!level.isLoaded(p)) return false;
+        BlockState st = level.getBlockState(p);
+        return st.isAir() || st.is(AHTags.BRIDGE_REPLACEABLE) || st.is(AHBlocks.HARDLIGHT_TILE.get());
+    }
+
+    private void addTile(ServerLevel level, BlockPos tile) {
+        if (ensureTile(level, tile) && !projectedTiles.contains(tile)) {
+            projectedTiles.add(tile);
+        }
+    }
+
+    private boolean ensureTile(ServerLevel level, BlockPos tile) {
+        if (!level.getBlockState(tile).is(AHBlocks.HARDLIGHT_TILE.get())
+                && !level.setBlock(tile, AHBlocks.HARDLIGHT_TILE.get().connectedState(level, tile), Block.UPDATE_ALL)) {
+            return false;
+        }
+        BridgeClaims.get(level).claim(worldPosition, tile);
+        return true;
+    }
+
+    private void retractStep(ServerLevel level, int tilesPerTick) {
+        int removed = 0;
+        while (!projectedTiles.isEmpty() && removed < tilesPerTick) {
+            BlockPos last = projectedTiles.remove(projectedTiles.size() - 1);
+            BridgeClaims.get(level).release(level, worldPosition, last);
+            removed++;
+        }
+        if (projectedTiles.isEmpty()) {
+            currentSpan = 0;
+        } else {
+            Direction facing = getBlockState().getValue(BridgeProjectorBlock.FACING);
+            BlockPos end = projectedTiles.getLast();
+            currentSpan = Math.abs(facing.getAxis().choose(end.getX() - worldPosition.getX(),
+                    end.getY() - worldPosition.getY(), end.getZ() - worldPosition.getZ()));
+        }
+        if (removed > 0) setChanged();
+    }
+
+    @Override
+    public void onLoad() {
+        super.onLoad();
+        if (level instanceof ServerLevel server && !projectedTiles.isEmpty()) {
+            BridgeClaims claims = BridgeClaims.get(server);
+            // Older saves carry their tile lists on the projector.
+            for (BlockPos tile : projectedTiles) {
+                claims.claim(worldPosition, tile);
+            }
+        }
+    }
+
+    public void clearProjectedTiles() {
+        if (level instanceof ServerLevel server) {
+            BridgeClaims claims = BridgeClaims.get(server);
+            for (BlockPos tile : projectedTiles) {
+                claims.release(server, worldPosition, tile);
+            }
+        }
+        projectedTiles.clear();
+        currentSpan = 0;
+        setChanged();
+    }
+
+    @Override
+    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        clearProjectedTiles();
+        super.preRemoveSideEffects(pos, state);
+    }
+
+    @Override
+    protected void saveAdditional(ValueOutput output) {
+        super.saveAdditional(output);
+        output.putBoolean("InvertRedstone", invertRedstone);
+        output.putString("Status", status.name());
+        output.putInt("CurrentSpan", currentSpan);
+        output.store("ProjectedTiles", BlockPos.CODEC.listOf(), projectedTiles);
+    }
+
+    @Override
+    protected void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
+        invertRedstone = input.getBooleanOr("InvertRedstone", false);
+        try { status = Status.valueOf(input.getStringOr("Status", "UNPOWERED")); }
+        catch (Exception e) { status = Status.UNPOWERED; }
+        currentSpan = input.getIntOr("CurrentSpan", 0);
+        projectedTiles.clear();
+        input.read("ProjectedTiles", BlockPos.CODEC.listOf()).ifPresent(projectedTiles::addAll);
+    }
+}

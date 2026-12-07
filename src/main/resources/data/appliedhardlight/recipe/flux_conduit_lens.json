@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " G ",
+    "FIF",
+    " G "
+  ],
+  "key": {
+    "G": "ae2:quartz_glass",
+    "F": "ae2:fluix_crystal",
+    "I": "#c:ingots/iron"
+  },
+  "result": {
+    "id": "appliedhardlight:flux_conduit_lens",
+    "count": 4
+  }
+}

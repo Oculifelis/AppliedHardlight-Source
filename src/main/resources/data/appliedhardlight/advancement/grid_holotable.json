@@ -1,0 +1,29 @@
+{
+  "display": {
+    "icon": {
+      "id": "appliedhardlight:grid_holotable"
+    },
+    "title": {
+      "translate": "advancement.appliedhardlight.grid_holotable.title"
+    },
+    "description": {
+      "translate": "advancement.appliedhardlight.grid_holotable.desc"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": false
+  },
+  "criteria": {
+    "has_item": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "appliedhardlight:grid_holotable"
+          }
+        ]
+      }
+    }
+  },
+  "parent": "appliedhardlight:root"
+}
