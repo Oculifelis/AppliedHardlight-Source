@@ -1,0 +1,164 @@
+package dev.oculifelis.appliedhardlight.block.entity;
+
+import appeng.api.networking.GridFlags;
+import appeng.api.networking.GridHelper;
+import appeng.api.networking.IGridNode;
+import appeng.api.networking.IGridNodeListener;
+import appeng.api.networking.IInWorldGridNodeHost;
+import appeng.api.networking.IManagedGridNode;
+import appeng.api.networking.security.IActionHost;
+import appeng.api.util.AECableType;
+import dev.oculifelis.appliedhardlight.data.AHDataReload;
+import dev.oculifelis.appliedhardlight.data.HardlightTheme;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockState;
+import org.jetbrains.annotations.Nullable;
+
+public abstract class AbstractHardlightGridBE extends BlockEntity implements IInWorldGridNodeHost, IActionHost {
+    private static final IGridNodeListener<AbstractHardlightGridBE> LISTENER = new IGridNodeListener<>() {
+        @Override
+        public void onSaveChanges(AbstractHardlightGridBE host, IGridNode node) {
+            host.setChanged();
+        }
+
+        @Override
+        public void onStateChanged(AbstractHardlightGridBE host, IGridNode node, State state) {
+            host.onGridStateChanged(state);
+        }
+    };
+
+    protected IManagedGridNode mainNode;
+    protected ResourceLocation themeId = HardlightTheme.DEFAULT_ID;
+
+    protected AbstractHardlightGridBE(BlockEntityType<?> type, BlockPos pos, BlockState state, double idlePower, boolean requireChannel) {
+        super(type, pos, state);
+        mainNode = createManagedNode(idlePower);
+        if (requireChannel) {
+            mainNode.setFlags(GridFlags.REQUIRE_CHANNEL);
+        }
+    }
+
+    protected final IManagedGridNode createManagedNode(double idlePower) {
+        return GridHelper.createManagedNode(this, LISTENER)
+                .setInWorldNode(true)
+                .setIdlePowerUsage(idlePower)
+                .setVisualRepresentation(getBlockState().getBlock().asItem());
+    }
+
+    protected void onGridStateChanged(IGridNodeListener.State state) {
+        syncToClient();
+    }
+
+    @Override
+    public void onLoad() {
+        super.onLoad();
+        if (level != null && !level.isClientSide) {
+            GridHelper.onFirstTick(this, be -> {
+                if (be.level != null && !be.level.isClientSide && !be.isRemoved() && !be.mainNode.isReady()) {
+                    be.mainNode.create(be.level, be.worldPosition);
+                    be.onGridNodeReady();
+                }
+            });
+        }
+    }
+
+    protected void onGridNodeReady() {
+        syncToClient();
+    }
+
+    @Override
+    public void setRemoved() {
+        super.setRemoved();
+        mainNode.destroy();
+    }
+
+    @Override
+    public void onChunkUnloaded() {
+        super.onChunkUnloaded();
+        mainNode.destroy();
+    }
+
+    @Override
+    @Nullable
+    public IGridNode getGridNode(Direction dir) {
+        return mainNode.getNode();
+    }
+
+    @Override
+    public AECableType getCableConnectionType(Direction dir) {
+        return AECableType.SMART;
+    }
+
+    @Override
+    @Nullable
+    public IGridNode getActionableNode() {
+        return mainNode.getNode();
+    }
+
+    public IManagedGridNode getMainNode() {
+        return mainNode;
+    }
+
+    public ResourceLocation getThemeId() {
+        return themeId;
+    }
+
+    public HardlightTheme getTheme() {
+        return AHDataReload.getTheme(themeId);
+    }
+
+    public void setThemeId(ResourceLocation id) {
+        this.themeId = id != null ? id : HardlightTheme.DEFAULT_ID;
+        setChanged();
+        syncToClient();
+    }
+
+    public void syncToClient() {
+        if (level != null && !level.isClientSide) {
+            setChanged();
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+        }
+    }
+
+    @Override
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.saveAdditional(tag, registries);
+        mainNode.saveToNBT(tag);
+        tag.putString("ThemeId", themeId.toString());
+    }
+
+    @Override
+    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.loadAdditional(tag, registries);
+        mainNode.loadFromNBT(tag);
+        if (tag.contains("ThemeId")) {
+            ResourceLocation parsed = ResourceLocation.tryParse(tag.getString("ThemeId"));
+            if (parsed != null) {
+                themeId = parsed;
+            }
+        }
+    }
+
+    @Override
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        CompoundTag tag = new CompoundTag();
+        saveAdditional(tag, registries);
+        return tag;
+    }
+
+    @Override
+    @Nullable
+    public Packet<ClientGamePacketListener> getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
+    }
+}

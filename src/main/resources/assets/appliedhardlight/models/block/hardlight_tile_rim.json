@@ -1,0 +1,89 @@
+{
+  "render_type": "minecraft:translucent",
+  "textures": {
+    "rim": "appliedhardlight:block/hardlight_tile_rim",
+    "particle": "appliedhardlight:block/hardlight_tile"
+  },
+  "elements": [
+    {
+      "from": [
+        -0.01,
+        15,
+        -0.01
+      ],
+      "to": [
+        16.01,
+        16.01,
+        1
+      ],
+      "shade": false,
+      "faces": {
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            1
+          ],
+          "texture": "#rim",
+          "cullface": "up"
+        },
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            1
+          ],
+          "texture": "#rim",
+          "cullface": "north"
+        }
+      },
+      "neoforge_data": {
+        "block_light": 15,
+        "sky_light": 15,
+        "ambient_occlusion": false
+      }
+    },
+    {
+      "from": [
+        -0.01,
+        -0.01,
+        -0.01
+      ],
+      "to": [
+        16.01,
+        1,
+        1
+      ],
+      "shade": false,
+      "faces": {
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            1
+          ],
+          "texture": "#rim",
+          "cullface": "down"
+        },
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            1
+          ],
+          "texture": "#rim",
+          "cullface": "north"
+        }
+      },
+      "neoforge_data": {
+        "block_light": 15,
+        "sky_light": 15,
+        "ambient_occlusion": false
+      }
+    }
+  ]
+}

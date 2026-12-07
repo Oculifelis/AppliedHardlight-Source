@@ -1,0 +1,145 @@
+package dev.oculifelis.appliedhardlight.client.renderer;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import dev.oculifelis.appliedhardlight.block.BridgeProjectorBlock;
+import dev.oculifelis.appliedhardlight.block.entity.BridgeProjectorBlockEntity;
+import dev.oculifelis.appliedhardlight.client.HardlightSparks;
+import dev.oculifelis.appliedhardlight.client.HardlightVfx;
+import dev.oculifelis.appliedhardlight.data.HardlightTheme;
+import dev.oculifelis.appliedhardlight.registry.AHBlocks;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
+
+public class BridgeProjectorBER implements BlockEntityRenderer<BridgeProjectorBlockEntity> {
+    private static final int MAX_SCAN = 64;
+    /** Ticks without a span change before the bridge counts as stopped. */
+    private static final int SETTLE_TICKS = 3;
+
+    public BridgeProjectorBER(BlockEntityRendererProvider.Context ctx) {}
+
+    @Override
+    public void render(BridgeProjectorBlockEntity be, float partialTick, PoseStack pose, MultiBufferSource buf, int packedLight, int packedOverlay) {
+        Level level = be.getLevel();
+        if (level == null) return;
+        Direction facing = be.getBlockState().getValue(BridgeProjectorBlock.FACING);
+        HardlightTheme theme = be.getTheme();
+        long gameTime = level.getGameTime();
+        double time = (gameTime % 24000L) + partialTick;
+        int halfWidth = be.getBridgeHalfWidth();
+
+        HardlightSparks.Slot slot = HardlightSparks.slot(be);
+        if (HardlightSparks.newTick(slot, gameTime)) {
+            scanSpan(level, be.getBlockPos(), facing, halfWidth, slot, theme);
+        }
+        int span = Math.max(0, slot.span);
+
+        double fx = facing.getStepX(), fy = facing.getStepY(), fz = facing.getStepZ();
+        double frontX = 0.5 + fx * 0.54, frontY = 0.5 + fy * 0.54, frontZ = 0.5 + fz * 0.54;
+        PoseStack.Pose p = pose.last();
+        VertexConsumer vc = buf.getBuffer(HardlightVfx.GLOW);
+
+        BridgeProjectorBlockEntity.Status st = be.getStatus();
+        if (st == BridgeProjectorBlockEntity.Status.ACTIVE && span == 0) {
+            HardlightVfx.beam(p, vc, frontX, frontY, frontZ, frontX + fx * 0.45, frontY + fy * 0.45, frontZ + fz * 0.45,
+                    theme, 0.02f, 0.045f, 0.9f, time * 0.03, 0.0, false);
+        }
+
+        if (span > 0) drawWalkway(p, vc, facing, halfWidth, span, theme, time, sinceMove(slot, gameTime, partialTick));
+    }
+
+    /** Edge rails along the projected walkway, a sweeping frame and an end frame. */
+    private static void drawWalkway(PoseStack.Pose p, VertexConsumer vc, Direction facing, int halfWidth, int span,
+                                    HardlightTheme theme, double time, double sinceMove) {
+        Direction sideDir = facing.getAxis() == Direction.Axis.Y ? Direction.EAST : facing.getClockWise();
+        double fx = facing.getStepX(), fy = facing.getStepY(), fz = facing.getStepZ();
+        double sx = sideDir.getStepX(), sy = sideDir.getStepY(), sz = sideDir.getStepZ();
+        // third axis completes the frame
+        double ux = fy * sz - fz * sy, uy = fz * sx - fx * sz, uz = fx * sy - fy * sx;
+        double out = HardlightVfx.PX * 0.15;
+        double hw = (halfWidth + 0.5) + out;
+        double hu = 0.5 + out;
+        double t = HardlightVfx.PX * 0.35;
+        int rail = HardlightVfx.rgba(HardlightVfx.whiten(theme.glowColor(), 0.4f), 0.85f);
+
+        double startD = 0.5, endD = span + 0.5;
+        double[] corner = {-hw, -hu, hw, -hu, hw, hu, -hw, hu};
+        for (int c = 0; c < 4; c++) {
+            double ow = corner[c * 2], ou = corner[c * 2 + 1];
+            double ox = 0.5 + sx * ow + ux * ou, oy = 0.5 + sy * ow + uy * ou, oz = 0.5 + sz * ow + uz * ou;
+            HardlightVfx.bar(p, vc, ox + fx * startD, oy + fy * startD, oz + fz * startD,
+                    ox + fx * endD, oy + fy * endD, oz + fz * endD, t, rail);
+        }
+
+        // While the bridge extends or retracts the frame waits on the tip; once it stops, the sweep starts again.
+        double sweep = sinceMove < 0 ? endD : startD + ((sinceMove * 0.12 * theme.scanlineSpeed()) % (endD - startD));
+        frame(p, vc, fx, fy, fz, sx, sy, sz, ux, uy, uz, sweep, hw, hu, t,
+                HardlightVfx.rgba(HardlightVfx.whiten(theme.coreColor(), 0.5f), 0.75f));
+        frame(p, vc, fx, fy, fz, sx, sy, sz, ux, uy, uz, endD, hw, hu, t * 1.4,
+                HardlightVfx.rgba(HardlightVfx.whiten(theme.glowColor(), 0.3f), 0.95f));
+    }
+
+    private static void frame(PoseStack.Pose p, VertexConsumer vc, double fx, double fy, double fz,
+                              double sx, double sy, double sz, double ux, double uy, double uz,
+                              double d, double hw, double hu, double t, int col) {
+        double cx = 0.5 + fx * d, cy = 0.5 + fy * d, cz = 0.5 + fz * d;
+        double ax = cx - sx * hw - ux * hu, ay = cy - sy * hw - uy * hu, az = cz - sz * hw - uz * hu;
+        double bx = cx + sx * hw - ux * hu, by = cy + sy * hw - uy * hu, bz = cz + sz * hw - uz * hu;
+        double ex = cx + sx * hw + ux * hu, ey = cy + sy * hw + uy * hu, ez = cz + sz * hw + uz * hu;
+        double gx = cx - sx * hw + ux * hu, gy = cy - sy * hw + uy * hu, gz = cz - sz * hw + uz * hu;
+        HardlightVfx.bar(p, vc, ax, ay, az, bx, by, bz, t, col);
+        HardlightVfx.bar(p, vc, bx, by, bz, ex, ey, ez, t, col);
+        HardlightVfx.bar(p, vc, ex, ey, ez, gx, gy, gz, t, col);
+        HardlightVfx.bar(p, vc, gx, gy, gz, ax, ay, az, t, col);
+    }
+
+    /** Ticks since the bridge stopped moving, or -1 while it still extends or retracts. */
+    private static double sinceMove(HardlightSparks.Slot slot, long gameTime, float partialTick) {
+        if (slot.spanChangedAt == Long.MIN_VALUE) return gameTime + partialTick;
+        long settled = slot.spanChangedAt + SETTLE_TICKS;
+        return gameTime < settled ? -1.0 : (gameTime - settled) + partialTick;
+    }
+
+    /** Counts projected tiles in front of the projector and sparks the ones that just appeared. */
+    private static void scanSpan(Level level, BlockPos pos, Direction facing, int halfWidth,
+                                 HardlightSparks.Slot slot, HardlightTheme theme) {
+        int span = 0;
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        for (int k = 1; k <= MAX_SCAN; k++) {
+            m.setWithOffset(pos, facing.getStepX() * k, facing.getStepY() * k, facing.getStepZ() * k);
+            if (!level.getBlockState(m).is(AHBlocks.HARDLIGHT_TILE.get())) break;
+            span = k;
+        }
+        int before = slot.span;
+        slot.span = span;
+        if (span != before) slot.spanChangedAt = level.getGameTime();
+        if (before < 0 || span <= before) return;
+        int glow = theme.glowColor();
+        for (int k = before + 1; k <= span; k++) {
+            double x = pos.getX() + 0.5 + facing.getStepX() * k;
+            double y = pos.getY() + 0.5 + facing.getStepY() * k;
+            double z = pos.getZ() + 0.5 + facing.getStepZ() * k;
+            HardlightSparks.burst(x, y + 0.5, z, halfWidth > 0 ? 4 : 2, 0.07, glow);
+        }
+    }
+
+    @Override
+    public boolean shouldRenderOffScreen(BridgeProjectorBlockEntity be) {
+        return true;
+    }
+
+    @Override
+    public AABB getRenderBoundingBox(BridgeProjectorBlockEntity be) {
+        BlockPos pos = be.getBlockPos();
+        Direction f = be.getBlockState().getValue(BridgeProjectorBlock.FACING);
+        double ex = f.getStepX() * (MAX_SCAN + 1), ey = f.getStepY() * (MAX_SCAN + 1), ez = f.getStepZ() * (MAX_SCAN + 1);
+        return new AABB(pos.getX() + Math.min(0, ex), pos.getY() + Math.min(0, ey), pos.getZ() + Math.min(0, ez),
+                pos.getX() + 1 + Math.max(0, ex), pos.getY() + 1 + Math.max(0, ey), pos.getZ() + 1 + Math.max(0, ez))
+                .inflate(Math.max(2.0, be.getBridgeHalfWidth() + 1.0));
+    }
+}

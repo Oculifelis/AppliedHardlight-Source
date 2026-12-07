@@ -1,0 +1,10 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="MIT"
+
+[[mods]]
+modId="appliedhardlight_test"
+version="1.0.0"
+displayName="Applied Hardlight Tests"
+authors="Oculifelis"
+description="Automated GameTests for Applied Hardlight."

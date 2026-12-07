@@ -1,0 +1,340 @@
+package dev.oculifelis.appliedhardlight.block.entity;
+
+import appeng.api.networking.GridFlags;
+import appeng.api.networking.GridHelper;
+import appeng.api.networking.IGridConnection;
+import appeng.api.networking.IGridNode;
+import appeng.api.networking.IManagedGridNode;
+import appeng.api.networking.IStackWatcher;
+import appeng.api.networking.storage.IStorageWatcherNode;
+import appeng.api.stacks.AEItemKey;
+import appeng.api.stacks.AEKey;
+import dev.oculifelis.appliedhardlight.config.AHConfig;
+import dev.oculifelis.appliedhardlight.network.AHNetwork;
+import dev.oculifelis.appliedhardlight.registry.AHBlockEntities;
+import dev.oculifelis.appliedhardlight.registry.AHTags;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtUtils;
+import net.minecraft.nbt.Tag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.network.PacketDistributor;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.List;
+
+public class HardlightEmitterBlockEntity extends UpgradableHardlightGridBE {
+    public record FlyingPacket(ItemStack stack, long spawnGameTime, int durationTicks) {}
+
+    @Nullable
+    private BlockPos nextHopPos;
+    public static final int CAPACITY_SLOTS = 1;
+    private boolean beamActive = false;
+    private final List<BlockPos> resolvedPath = new ArrayList<>();
+    @Nullable
+    private IGridConnection opticalConnection;
+    private int tickCounter = 0;
+    private long lastPacketSentTick = 0;
+    private final Deque<FlyingPacket> clientPackets = new ArrayDeque<>();
+
+    public HardlightEmitterBlockEntity(BlockPos pos, BlockState state) {
+        super(AHBlockEntities.HARDLIGHT_EMITTER.get(), pos, state, 4.0, CAPACITY_SLOTS, "DenseMode");
+        configurePacketWatcher(mainNode);
+    }
+
+    private void configurePacketWatcher(IManagedGridNode node) {
+        node.addService(IStorageWatcherNode.class, new IStorageWatcherNode() {
+            @Override
+            public void updateWatcher(IStackWatcher newWatcher) {
+                newWatcher.reset();
+                newWatcher.setWatchAll(true);
+            }
+
+            @Override
+            public void onStackChange(AEKey what, long amount) {
+                onNetworkTraffic(what);
+            }
+        });
+    }
+
+    private void onNetworkTraffic(AEKey what) {
+        if (level instanceof ServerLevel sl && beamActive && !resolvedPath.isEmpty()) {
+            long now = sl.getGameTime();
+            if (now - lastPacketSentTick < 6) return;
+            lastPacketSentTick = now;
+            ItemStack visual = what instanceof AEItemKey itemKey ? itemKey.toStack(1) : ItemStack.EMPTY;
+            PacketDistributor.sendToPlayersTrackingChunk(sl, sl.getChunkAt(worldPosition).getPos(),
+                    new AHNetwork.BeamPacketPulse(worldPosition, visual));
+        }
+    }
+
+    public void spawnClientPacket(ItemStack stack) {
+        if (level == null) return;
+        int cap = AHConfig.MAX_VISIBLE_PACKETS_PER_BEAM.get();
+        while (clientPackets.size() >= cap) {
+            clientPackets.pollFirst();
+        }
+        int totalDist = Math.max(4, estimatePathLength());
+        int duration = Math.max(10, Math.min(60, totalDist * 2));
+        clientPackets.addLast(new FlyingPacket(stack, level.getGameTime(), duration));
+    }
+
+    public Deque<FlyingPacket> getClientPackets() {
+        if (level != null) {
+            long now = level.getGameTime();
+            while (!clientPackets.isEmpty() && now - clientPackets.peekFirst().spawnGameTime() > clientPackets.peekFirst().durationTicks()) {
+                clientPackets.pollFirst();
+            }
+        }
+        return clientPackets;
+    }
+
+    private int estimatePathLength() {
+        if (resolvedPath.size() < 2) return 8;
+        double sum = 0;
+        for (int i = 0; i < resolvedPath.size() - 1; i++) {
+            sum += Math.sqrt(resolvedPath.get(i).distSqr(resolvedPath.get(i + 1)));
+        }
+        return (int) Math.ceil(sum);
+    }
+
+    public void setNextHopPos(@Nullable BlockPos pos) {
+        destroyOpticalConnection();
+        this.nextHopPos = pos;
+        this.beamActive = false;
+        this.resolvedPath.clear();
+        setChanged();
+        refreshOpticalLink();
+        syncToClient();
+    }
+
+    @Nullable
+    public BlockPos getNextHopPos() {
+        return nextHopPos;
+    }
+
+    public boolean isDenseMode() {
+        return getCapacityCardCount() > 0;
+    }
+
+    private void applyCapacityFlags() {
+        if (isDenseMode()) {
+            mainNode.setFlags(GridFlags.REQUIRE_CHANNEL, GridFlags.DENSE_CAPACITY);
+        } else {
+            mainNode.setFlags(GridFlags.REQUIRE_CHANNEL);
+        }
+    }
+
+    @Override
+    protected void capacityCardsChanged(ServerLevel server) {
+        if (!mainNode.isReady()) {
+            applyCapacityFlags();
+            return;
+        }
+
+        // AE2 reads capacity flags when it creates the node.
+        CompoundTag savedNode = new CompoundTag();
+        mainNode.saveToNBT(savedNode);
+        destroyOpticalConnection();
+        mainNode.destroy();
+        mainNode = createManagedNode(AHConfig.EMITTER_BASE_POWER.get());
+        configurePacketWatcher(mainNode);
+        applyCapacityFlags();
+        mainNode.loadFromNBT(savedNode);
+        mainNode.create(server, worldPosition);
+        refreshOpticalLink();
+    }
+
+    public boolean isBeamActive() {
+        return beamActive;
+    }
+
+    public List<BlockPos> getResolvedPath() {
+        return resolvedPath;
+    }
+
+    public static void serverTick(Level level, BlockPos pos, BlockState state, HardlightEmitterBlockEntity be) {
+        if (level.isClientSide) return;
+        be.tickCounter++;
+        if (be.tickCounter % 20 == 0) {
+            be.refreshOpticalLink();
+        }
+    }
+
+    public void refreshOpticalLink() {
+        if (level == null || level.isClientSide || !mainNode.isReady()) return;
+        if (nextHopPos == null) {
+            destroyOpticalConnection();
+            if (beamActive || !resolvedPath.isEmpty()) {
+                beamActive = false;
+                resolvedPath.clear();
+                syncToClient();
+            }
+            return;
+        }
+
+        int maxRange = AHConfig.MAX_BEAM_RANGE.get();
+        int maxHops = AHConfig.MAX_MIRROR_HOPS.get();
+        List<BlockPos> path = new ArrayList<>();
+        path.add(worldPosition);
+
+        BlockPos curr = worldPosition;
+        BlockPos next = nextHopPos;
+        HardlightEmitterBlockEntity targetEmitter = null;
+
+        for (int hop = 0; hop <= maxHops; hop++) {
+            if (next == null || next.equals(curr) || path.contains(next)) break;
+            if (curr.distSqr(next) > (double) maxRange * maxRange) break;
+            if (!level.isLoaded(next)) break;
+            if (!hasClearLineOfSight(level, curr, next)) break;
+
+            path.add(next);
+            var be = level.getBlockEntity(next);
+            if (be instanceof HardlightEmitterBlockEntity other) {
+                targetEmitter = other;
+                break;
+            } else if (be instanceof FluixMirrorBlockEntity mirror) {
+                mirror.setLit(themeId);
+                curr = next;
+                next = mirror.getNextTargetPos();
+            } else {
+                break;
+            }
+        }
+
+        boolean wasActive = beamActive;
+        boolean pathChanged = !path.equals(resolvedPath);
+
+        if (targetEmitter != null && targetEmitter.getMainNode().isReady()) {
+            IGridNode nodeA = mainNode.getNode();
+            IGridNode nodeB = targetEmitter.getMainNode().getNode();
+            if (nodeA != null && nodeB != null && nodeA != nodeB) {
+                if (opticalConnection == null || !isConnectionValid(opticalConnection, nodeA, nodeB)) {
+                    destroyOpticalConnection();
+                    if (!alreadyConnected(nodeA, nodeB)) {
+                        try {
+                            opticalConnection = GridHelper.createConnection(nodeA, nodeB);
+                        } catch (IllegalArgumentException | IllegalStateException ignored) {
+                            opticalConnection = null;
+                        }
+                    }
+                }
+                beamActive = true;
+                resolvedPath.clear();
+                resolvedPath.addAll(path);
+                double len = estimatePathLength();
+                mainNode.setIdlePowerUsage(AHConfig.EMITTER_BASE_POWER.get() + len * AHConfig.EMITTER_POWER_PER_BLOCK.get());
+            } else {
+                destroyOpticalConnection();
+                beamActive = false;
+                resolvedPath.clear();
+            }
+        } else {
+            destroyOpticalConnection();
+            beamActive = false;
+            resolvedPath.clear();
+            mainNode.setIdlePowerUsage(AHConfig.EMITTER_BASE_POWER.get());
+        }
+
+        if (wasActive != beamActive || pathChanged) {
+            syncToClient();
+        }
+    }
+
+    private static boolean alreadyConnected(IGridNode a, IGridNode b) {
+        for (IGridConnection conn : a.getConnections()) {
+            if (conn.getOtherSide(a) == b) return true;
+        }
+        return false;
+    }
+
+    private static boolean isConnectionValid(IGridConnection conn, IGridNode a, IGridNode b) {
+        return (conn.a() == a && conn.b() == b) || (conn.a() == b && conn.b() == a);
+    }
+
+    private void destroyOpticalConnection() {
+        if (opticalConnection != null) {
+            try {
+                opticalConnection.destroy();
+            } catch (Exception ignored) {
+            }
+            opticalConnection = null;
+        }
+    }
+
+    public static boolean hasClearLineOfSight(Level level, BlockPos from, BlockPos to) {
+        Vec3 start = Vec3.atCenterOf(from);
+        Vec3 end = Vec3.atCenterOf(to);
+        Vec3 diff = end.subtract(start);
+        double dist = diff.length();
+        if (dist < 0.5) return false;
+        int steps = Math.max(2, (int) Math.ceil(dist * 3.0));
+        BlockPos lastChecked = from;
+        for (int i = 1; i < steps; i++) {
+            double t = (double) i / steps;
+            BlockPos p = BlockPos.containing(start.add(diff.scale(t)));
+            if (p.equals(from) || p.equals(to) || p.equals(lastChecked)) continue;
+            lastChecked = p;
+            BlockState st = level.getBlockState(p);
+            if (!st.isAir() && !st.is(AHTags.BEAM_PASSABLE)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    @Override
+    public void setRemoved() {
+        destroyOpticalConnection();
+        super.setRemoved();
+    }
+
+    @Override
+    public void onChunkUnloaded() {
+        destroyOpticalConnection();
+        super.onChunkUnloaded();
+    }
+
+    @Override
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.saveAdditional(tag, registries);
+        if (nextHopPos != null) {
+            tag.put("NextHop", NbtUtils.writeBlockPos(nextHopPos));
+        }
+        tag.putBoolean("BeamActive", beamActive);
+        ListTag pathList = new ListTag();
+        for (BlockPos p : resolvedPath) {
+            pathList.add(NbtUtils.writeBlockPos(p));
+        }
+        tag.put("ResolvedPath", pathList);
+    }
+
+    @Override
+    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.loadAdditional(tag, registries);
+        nextHopPos = tag.contains("NextHop") ? NbtUtils.readBlockPos(tag, "NextHop").orElse(null) : null;
+        if (!mainNode.isReady()) {
+            applyCapacityFlags();
+        }
+        beamActive = tag.getBoolean("BeamActive");
+        resolvedPath.clear();
+        if (tag.contains("ResolvedPath", Tag.TAG_LIST)) {
+            ListTag pathList = tag.getList("ResolvedPath", Tag.TAG_INT_ARRAY);
+            for (int i = 0; i < pathList.size(); i++) {
+                int[] arr = pathList.getIntArray(i);
+                if (arr.length == 3) {
+                    resolvedPath.add(new BlockPos(arr[0], arr[1], arr[2]));
+                }
+            }
+        }
+    }
+}
