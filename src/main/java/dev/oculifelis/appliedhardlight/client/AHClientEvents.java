@@ -12,11 +12,13 @@ import dev.oculifelis.appliedhardlight.client.renderer.GridHolotableBER;
 import dev.oculifelis.appliedhardlight.client.renderer.HardlightEmitterBER;
 import dev.oculifelis.appliedhardlight.client.renderer.HoloCoreBER;
 import dev.oculifelis.appliedhardlight.client.renderer.HoloPedestalBER;
+import dev.oculifelis.appliedhardlight.config.AHConfig;
 import dev.oculifelis.appliedhardlight.menu.HardlightUpgradeMenu;
 import dev.oculifelis.appliedhardlight.registry.AHBlockEntities;
 import dev.oculifelis.appliedhardlight.registry.AHDataComponents;
 import dev.oculifelis.appliedhardlight.registry.AHItems;
 import dev.oculifelis.appliedhardlight.registry.AHParticles;
+import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.core.BlockPos;
@@ -24,6 +26,7 @@ import net.minecraft.core.GlobalPos;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -87,23 +90,15 @@ public final class AHClientEvents {
         }
         GlobalPos origin = held.get(AHDataComponents.BOUND_ORIGIN);
         if (origin == null || !origin.dimension().equals(mc.level.dimension())) return;
-        BlockPos bound = origin.pos();
+        if (!AHConfig.SHOW_LINKER_PREVIEW.get()) return;
 
-        Vec3 cam = mc.gameRenderer.getMainCamera().position();
-        Vec3 from = Vec3.atCenterOf(bound).subtract(cam);
-        Vec3 to = (mc.hitResult instanceof BlockHitResult bhr)
-                ? Vec3.atCenterOf(bhr.getBlockPos()).subtract(cam)
-                : player.getEyePosition().add(player.getLookAngle().scale(8.0)).subtract(cam);
-
-        PoseStack pose = event.getPoseStack();
-        MultiBufferSource.BufferSource buf = mc.renderBuffers().bufferSource();
-        VertexConsumer vc = buf.getBuffer(HardlightVfx.GLOW);
-        PoseStack.Pose p = pose.last();
-        HardlightVfx.bar(p, vc, from.x, from.y, from.z, to.x, to.y, to.z, HardlightVfx.PX * 0.3,
-                HardlightVfx.rgba(0x7FEBFF, 0.9f));
-        HardlightVfx.wireCube(p, vc, from.x, from.y, from.z, 0.54, HardlightVfx.PX * 0.4,
-                HardlightVfx.rgba(0xB0A0FF, 0.85f));
-        buf.endBatch(HardlightVfx.GLOW);
+        Camera camera = mc.gameRenderer.getMainCamera();
+        Vec3 cam = camera.position();
+        BlockPos target = (mc.hitResult instanceof BlockHitResult bhr && bhr.getType() == HitResult.Type.BLOCK)
+                ? bhr.getBlockPos() : null;
+        Vec3 free = player.getEyePosition().add(player.getLookAngle().scale(8.0)).subtract(cam);
+        LinkerPreview.render(event.getPoseStack(), mc.renderBuffers().bufferSource(),
+                camera.rotation(), mc.level, origin.pos(), target, free, cam);
     }
 
     private AHClientEvents() {}
