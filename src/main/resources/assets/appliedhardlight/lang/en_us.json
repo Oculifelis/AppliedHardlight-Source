@@ -51,5 +51,14 @@
   "message.appliedhardlight.linker_theme_synced": "Color copied from the bound block",
   "message.appliedhardlight.linker_source_gone": "The bound block is gone. Bind a new source.",
   "message.appliedhardlight.linker_need_themed_target": "Click a hardlight block to copy the color",
-  "gui.appliedhardlight.acceleration_cards": "Acceleration Cards"
+  "gui.appliedhardlight.acceleration_cards": "Acceleration Cards",
+  "hud.appliedhardlight.linker_preview.range": "%s / %s blocks",
+  "hud.appliedhardlight.linker_preview.distance": "%s blocks",
+  "hud.appliedhardlight.linker_preview.beam_clear": "Clear line of sight",
+  "hud.appliedhardlight.linker_preview.beam_blocked": "Path blocked",
+  "hud.appliedhardlight.linker_preview.too_far": "Out of range",
+  "hud.appliedhardlight.linker_preview.theme": "Copies the color",
+  "hud.appliedhardlight.linker_preview.no_target": "Not a hardlight block",
+  "hud.appliedhardlight.linker_preview.same_block": "Bound block",
+  "hud.appliedhardlight.linker_preview.no_source": "The bound block is gone"
 }

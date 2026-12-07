@@ -55,23 +55,65 @@ public class OpticLinkerItem extends Item {
         else if (be instanceof FluixMirrorBlockEntity mirror) mirror.setThemeId(id);
     }
 
+    /**
+     * What a click from a bound source onto a target would do. The server click and the held preview both
+     * use this, so the preview always matches what the click will accept. A blocked beam link is still
+     * accepted: the beam lights as soon as the way is clear.
+     */
+    public enum LinkCheck {
+        BEAM_CLEAR(true), BEAM_BLOCKED(true), THEME(true), TOO_FAR(false), NO_TARGET(false), SAME_BLOCK(false), NO_SOURCE(false);
+
+        public final boolean accepted;
+
+        LinkCheck(boolean accepted) { this.accepted = accepted; }
+    }
+
+    /** Beam range in blocks; the default when the server config has not reached this side yet. */
+    public static int maxBeamRange() {
+        return AHConfig.SERVER_SPEC.isLoaded() ? AHConfig.MAX_BEAM_RANGE.get() : AHConfig.MAX_BEAM_RANGE.getDefault();
+    }
+
+    /** Centre-to-centre distance in blocks, the same measure the range rule uses. */
+    public static double linkDistance(BlockPos source, BlockPos target) {
+        return Math.sqrt(source.distSqr(target));
+    }
+
+    private static boolean isBeamLink(BlockEntity srcBe, @Nullable BlockEntity targetBe) {
+        return isBeamBlock(srcBe) && (targetBe == null || !isThemedBlock(targetBe) || isBeamBlock(targetBe));
+    }
+
+    public static LinkCheck checkLink(Level level, BlockPos source, BlockPos target) {
+        if (source.equals(target)) return LinkCheck.SAME_BLOCK;
+        BlockEntity srcBe = level.getBlockEntity(source);
+        if (!isThemedBlock(srcBe)) return LinkCheck.NO_SOURCE;
+        BlockEntity targetBe = level.getBlockEntity(target);
+        if (isBeamLink(srcBe, targetBe)) {
+            int maxRange = maxBeamRange();
+            if (source.distSqr(target) > (double) maxRange * maxRange) return LinkCheck.TOO_FAR;
+            return HardlightEmitterBlockEntity.hasClearLineOfSight(level, source, target)
+                    ? LinkCheck.BEAM_CLEAR : LinkCheck.BEAM_BLOCKED;
+        }
+        return isThemedBlock(targetBe) ? LinkCheck.THEME : LinkCheck.NO_TARGET;
+    }
+
     /** Server-side link from a bound source to a clicked target in the same level. */
     public static LinkResult applyLink(Level level, BlockPos source, BlockPos target) {
-        if (source.equals(target)) return LinkResult.SAME_BLOCK;
-        BlockEntity srcBe = level.getBlockEntity(source);
-        if (!isThemedBlock(srcBe)) return LinkResult.NO_SOURCE;
-        BlockEntity targetBe = level.getBlockEntity(target);
-        boolean beamLink = isBeamBlock(srcBe) && (targetBe == null || !isThemedBlock(targetBe) || isBeamBlock(targetBe));
-        if (beamLink) {
-            int maxRange = AHConfig.MAX_BEAM_RANGE.get();
-            if (source.distSqr(target) > (double) maxRange * maxRange) return LinkResult.TOO_FAR;
-            if (srcBe instanceof HardlightEmitterBlockEntity emitter) emitter.setNextHopPos(target.immutable());
-            else if (srcBe instanceof FluixMirrorBlockEntity mirror) mirror.setNextTargetPos(target.immutable());
-            return LinkResult.LINKED;
+        switch (checkLink(level, source, target)) {
+            case SAME_BLOCK -> { return LinkResult.SAME_BLOCK; }
+            case NO_SOURCE -> { return LinkResult.NO_SOURCE; }
+            case TOO_FAR -> { return LinkResult.TOO_FAR; }
+            case NO_TARGET -> { return LinkResult.NO_TARGET; }
+            case BEAM_CLEAR, BEAM_BLOCKED -> {
+                BlockEntity srcBe = level.getBlockEntity(source);
+                if (srcBe instanceof HardlightEmitterBlockEntity emitter) emitter.setNextHopPos(target.immutable());
+                else if (srcBe instanceof FluixMirrorBlockEntity mirror) mirror.setNextTargetPos(target.immutable());
+                return LinkResult.LINKED;
+            }
+            default -> {
+                setTheme(level.getBlockEntity(target), themeOf(level.getBlockEntity(source)));
+                return LinkResult.THEME_SYNCED;
+            }
         }
-        if (!isThemedBlock(targetBe)) return LinkResult.NO_TARGET;
-        setTheme(targetBe, themeOf(srcBe));
-        return LinkResult.THEME_SYNCED;
     }
 
     /** Runs before the block's own click handling, so a Holo-Core or Holo-Pedestal does not take the linker as a shown item. */

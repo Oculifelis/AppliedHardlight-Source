@@ -21,6 +21,7 @@ public final class AHConfig {
     public static final ModConfigSpec.DoubleValue PEDESTAL_TEXT_SCALE;
     public static final ModConfigSpec.EnumValue<DisplayEffect> DISPLAY_EFFECT;
     public static final ModConfigSpec.BooleanValue SHOW_HALO_RINGS;
+    public static final ModConfigSpec.BooleanValue SHOW_LINKER_PREVIEW;
 
     static {
         ModConfigSpec.Builder server = new ModConfigSpec.Builder();
@@ -62,6 +63,9 @@ public final class AHConfig {
                 .defineEnum("displayEffect", DisplayEffect.GLOW);
         SHOW_HALO_RINGS = client.comment("Show the floating halo rings around hardlight blocks and the crystal above an idle Holo-Core.")
                 .define("showHaloRings", false);
+        SHOW_LINKER_PREVIEW = client.comment("While a bound Optic Linker is held, show a line to the targeted block",
+                        "with its distance and whether a link there would work.")
+                .define("showLinkerPreview", true);
         client.pop();
         CLIENT_SPEC = client.build();
     }
