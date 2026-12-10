@@ -150,6 +150,160 @@ public class AppliedHardlightGameTests {
         });
     }
 
+    private static net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock clickBlock(
+            GameTestHelper helper, net.minecraft.world.entity.player.Player player, BlockPos rel) {
+        BlockPos abs = helper.absolutePos(rel);
+        var event = new net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock(
+                player, net.minecraft.world.InteractionHand.MAIN_HAND, abs,
+                new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(abs), Direction.UP, abs, false));
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(event);
+        return event;
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 140)
+    public static void bridgeWrenchRotatesAndDismantles(GameTestHelper helper) {
+        BlockPos pPower = new BlockPos(5, 2, 1);
+        BlockPos pProj = new BlockPos(5, 2, 2);
+        helper.setBlock(pPower, AEBlocks.CREATIVE_ENERGY_CELL.block().defaultBlockState());
+        helper.setBlock(pProj, AHBlocks.BRIDGE_PROJECTOR.get().defaultBlockState()
+                .setValue(BridgeProjectorBlock.FACING, Direction.SOUTH));
+        net.minecraft.world.entity.player.Player player = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, AEItems.CERTUS_QUARTZ_WRENCH.stack());
+        net.minecraft.resources.ResourceLocation amber = AppliedHardlightMod.id("amber");
+
+        helper.runAfterDelay(5, () -> {
+            BridgeProjectorBlockEntity be = helper.getBlockEntity(pProj);
+            helper.assertTrue(be.getUpgrades().insertItem(0, AEItems.CAPACITY_CARD.stack(), false).isEmpty(),
+                    "The Capacity Card should fit");
+            be.setThemeId(amber);
+        });
+
+        helper.runAfterDelay(30, () -> {
+            helper.assertBlockPresent(AHBlocks.HARDLIGHT_TILE.get(), new BlockPos(5, 2, 4));
+            IGrid before = ((BridgeProjectorBlockEntity) helper.getBlockEntity(pProj)).getMainNode().getGrid();
+            // South -> west -> up, one wrench click each.
+            var first = clickBlock(helper, player, pProj);
+            helper.assertTrue(first.isCanceled(), "A wrench click should be taken by the projector");
+            helper.assertTrue(helper.getBlockState(pProj).getValue(BridgeProjectorBlock.FACING) == Direction.WEST,
+                    "One wrench click should turn the projector from south to west");
+            helper.assertBlockNotPresent(AHBlocks.HARDLIGHT_TILE.get(), new BlockPos(5, 2, 4));
+            clickBlock(helper, player, pProj);
+            helper.assertTrue(helper.getBlockState(pProj).getValue(BridgeProjectorBlock.FACING) == Direction.UP,
+                    "A second wrench click should turn it from west to up");
+            BridgeProjectorBlockEntity be = helper.getBlockEntity(pProj);
+            helper.assertTrue(AEItems.CAPACITY_CARD.is(be.getUpgrades().getStackInSlot(0)),
+                    "The Capacity Card should stay in the projector after turning");
+            helper.assertTrue(amber.equals(be.getThemeId()), "The theme should stay after turning");
+            helper.assertTrue(be.getMainNode().getGrid() == before && before != null,
+                    "The projector should stay on the same ME grid after turning");
+            helper.assertTrue(be.getWallAxis() == Direction.Axis.Z,
+                    "A west-facing bridge turned up should keep its width along north-south");
+            helper.assertTrue(player.getMainHandItem().is(AEItems.CERTUS_QUARTZ_WRENCH.asItem()), "The wrench should stay in hand");
+        });
+
+        helper.runAfterDelay(70, () -> {
+            helper.assertBlockPresent(AHBlocks.HARDLIGHT_TILE.get(), new BlockPos(5, 3, 2));
+            helper.assertBlockPresent(AHBlocks.HARDLIGHT_TILE.get(), new BlockPos(5, 5, 2));
+            helper.assertBlockPresent(AHBlocks.HARDLIGHT_TILE.get(), new BlockPos(5, 4, 1));
+            helper.assertBlockPresent(AHBlocks.HARDLIGHT_TILE.get(), new BlockPos(5, 4, 3));
+            helper.assertBlockNotPresent(AHBlocks.HARDLIGHT_TILE.get(), new BlockPos(4, 4, 2));
+            // Four more clicks run up -> down -> north -> east -> south: all six facings, back to the start.
+            for (int i = 0; i < 4; i++) clickBlock(helper, player, pProj);
+            helper.assertTrue(helper.getBlockState(pProj).getValue(BridgeProjectorBlock.FACING) == Direction.SOUTH,
+                    "Six wrench clicks should come back to south");
+            helper.assertBlockNotPresent(AHBlocks.HARDLIGHT_TILE.get(), new BlockPos(5, 3, 2));
+        });
+
+        helper.runAfterDelay(100, () -> {
+            helper.assertBlockPresent(AHBlocks.HARDLIGHT_TILE.get(), new BlockPos(5, 2, 4));
+            player.setShiftKeyDown(true);
+            var sneak = clickBlock(helper, player, pProj);
+            helper.assertTrue(sneak.isCanceled(), "A sneak wrench click should be taken by the projector");
+            helper.assertBlockNotPresent(AHBlocks.BRIDGE_PROJECTOR.get(), pProj);
+            helper.assertBlockNotPresent(AHBlocks.HARDLIGHT_TILE.get(), new BlockPos(5, 2, 3));
+            helper.assertTrue(player.getInventory().countItem(AHBlocks.BRIDGE_PROJECTOR.get().asItem()) == 1,
+                    "A sneak wrench click should give the projector back as an item");
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 120)
+    public static void bridgeProjectsUpAndDown(GameTestHelper helper) {
+        BlockPos pUp = new BlockPos(2, 2, 2);
+        BlockPos pDown = new BlockPos(8, 6, 8);
+        helper.setBlock(new BlockPos(1, 2, 2), AEBlocks.CREATIVE_ENERGY_CELL.block().defaultBlockState());
+        helper.setBlock(pUp, AHBlocks.BRIDGE_PROJECTOR.get().defaultBlockState().setValue(BridgeProjectorBlock.FACING, Direction.UP));
+        helper.setBlock(new BlockPos(7, 6, 8), AEBlocks.CREATIVE_ENERGY_CELL.block().defaultBlockState());
+        helper.setBlock(pDown, AHBlocks.BRIDGE_PROJECTOR.get().defaultBlockState().setValue(BridgeProjectorBlock.FACING, Direction.DOWN));
+        helper.setBlock(new BlockPos(8, 1, 8), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+
+        // Placement: looking up at a ceiling hangs it to project down, looking down at a floor makes it project up.
+        net.minecraft.world.entity.player.Player player = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        ItemStack item = new ItemStack(AHBlocks.BRIDGE_PROJECTOR.get());
+        BlockPos abs = helper.absolutePos(new BlockPos(5, 4, 5));
+        var hit = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(abs), Direction.DOWN, abs, false);
+        player.setYRot(0);
+        player.setXRot(-80);
+        BlockState ceiling = AHBlocks.BRIDGE_PROJECTOR.get().getStateForPlacement(
+                new net.minecraft.world.item.context.BlockPlaceContext(player, net.minecraft.world.InteractionHand.MAIN_HAND, item, hit));
+        helper.assertTrue(ceiling.getValue(BridgeProjectorBlock.FACING) == Direction.DOWN, "Looking up should place it projecting down");
+        player.setXRot(80);
+        BlockState floor = AHBlocks.BRIDGE_PROJECTOR.get().getStateForPlacement(
+                new net.minecraft.world.item.context.BlockPlaceContext(player, net.minecraft.world.InteractionHand.MAIN_HAND, item, hit));
+        helper.assertTrue(floor.getValue(BridgeProjectorBlock.FACING) == Direction.UP, "Looking down should place it projecting up");
+        player.setXRot(10);
+        BlockState level = AHBlocks.BRIDGE_PROJECTOR.get().getStateForPlacement(
+                new net.minecraft.world.item.context.BlockPlaceContext(player, net.minecraft.world.InteractionHand.MAIN_HAND, item, hit));
+        helper.assertTrue(level.getValue(BridgeProjectorBlock.FACING) == Direction.NORTH,
+                "Looking ahead (south) should place it projecting back north toward the player");
+
+        helper.runAfterDelay(2, () -> {
+            // The wall of an up or down bridge spreads across the placer's view.
+            player.setYRot(90);
+            AHBlocks.BRIDGE_PROJECTOR.get().setPlacedBy(helper.getLevel(), helper.absolutePos(pDown),
+                    helper.getBlockState(pDown), player, item);
+            BridgeProjectorBlockEntity down = helper.getBlockEntity(pDown);
+            helper.assertTrue(down.getWallAxis() == Direction.Axis.Z, "A player looking west should get a north-south wall");
+            helper.assertTrue(down.getUpgrades().insertItem(0, AEItems.CAPACITY_CARD.stack(), false).isEmpty(),
+                    "The Capacity Card should fit");
+        });
+
+        helper.runAfterDelay(60, () -> {
+            for (int y = 3; y <= 6; y++) helper.assertBlockPresent(AHBlocks.HARDLIGHT_TILE.get(), new BlockPos(2, y, 2));
+            for (int y = 2; y <= 5; y++) {
+                helper.assertBlockPresent(AHBlocks.HARDLIGHT_TILE.get(), new BlockPos(8, y, 8));
+                helper.assertBlockPresent(AHBlocks.HARDLIGHT_TILE.get(), new BlockPos(8, y, 7));
+                helper.assertBlockPresent(AHBlocks.HARDLIGHT_TILE.get(), new BlockPos(8, y, 9));
+            }
+            helper.assertBlockNotPresent(AHBlocks.HARDLIGHT_TILE.get(), new BlockPos(7, 4, 8));
+            helper.assertTrue(helper.getBlockState(pDown).getValue(BridgeProjectorBlock.STATUS) == BridgeProjectorBlockEntity.Status.OBSTRUCTED,
+                    "The down bridge should stop on the stone and show amber");
+            helper.assertTrue(((BridgeProjectorBlockEntity) helper.getBlockEntity(pUp)).getProjectedCount() >= 4,
+                    "The up bridge should stand at least four tiles tall");
+
+            // Up and down bridges are climbable walls; a level walkway is not.
+            net.minecraft.world.level.Level lvl = helper.getLevel();
+            BlockPos wall = helper.absolutePos(new BlockPos(2, 4, 2));
+            helper.assertTrue(dev.oculifelis.appliedhardlight.block.HardlightClimb.isWallTile(lvl, wall), "An up bridge tile should be a wall");
+            net.minecraft.world.phys.AABB beside = new net.minecraft.world.phys.AABB(
+                    wall.getX() + 1.0, wall.getY(), wall.getZ() + 0.2, wall.getX() + 1.6, wall.getY() + 1.8, wall.getZ() + 0.8);
+            helper.assertTrue(dev.oculifelis.appliedhardlight.block.HardlightClimb.touchingWall(lvl, beside),
+                    "A player pressed against the up bridge should be able to climb it");
+            net.minecraft.world.phys.AABB away = beside.move(1.0, 0, 0);
+            helper.assertTrue(!dev.oculifelis.appliedhardlight.block.HardlightClimb.touchingWall(lvl, away),
+                    "A player a block away should not climb");
+            helper.setBlock(new BlockPos(10, 2, 2), AHBlocks.HARDLIGHT_TILE.get().defaultBlockState());
+            helper.assertTrue(!dev.oculifelis.appliedhardlight.block.HardlightClimb.isWallTile(lvl, helper.absolutePos(new BlockPos(10, 2, 2))),
+                    "A lone level walkway tile should not be a wall");
+
+            helper.destroyBlock(pUp);
+            helper.destroyBlock(pDown);
+            helper.assertBlockNotPresent(AHBlocks.HARDLIGHT_TILE.get(), new BlockPos(2, 3, 2));
+            helper.assertBlockNotPresent(AHBlocks.HARDLIGHT_TILE.get(), new BlockPos(8, 5, 8));
+            helper.succeed();
+        });
+    }
+
     @GameTest(template = "empty", timeoutTicks = 40)
     public static void bridgeHoldsWhileGridBoots(GameTestHelper helper) {
         // Rules the projector follows each tick: hold the bridge while the ME grid boots, retract only for real outages.

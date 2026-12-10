@@ -47,6 +47,8 @@ public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE {
     private final List<BlockPos> projectedTiles = new ArrayList<>();
     private int currentSpan = 0;
     private int bootHoldTicks = 0;
+    /** Width axis of an up or down bridge (X or Z). Level bridges always widen to the projector's right. */
+    private Direction.Axis wallAxis = Direction.Axis.X;
 
     /** Longest stretch the bridge keeps its tiles while its ME node boots (30 seconds). */
     public static final int MAX_BOOT_HOLD_TICKS = 600;
@@ -85,6 +87,38 @@ public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE {
     }
 
     public int getProjectedCount() { return projectedTiles.size(); }
+
+    public Direction.Axis getWallAxis() { return wallAxis; }
+
+    public void setWallAxis(Direction.Axis axis) {
+        if (axis == Direction.Axis.Y || axis == wallAxis) return;
+        clearProjectedTiles();
+        wallAxis = axis;
+        syncToClient();
+    }
+
+    /** Width direction of the bridge for the current facing. */
+    public Direction getSideDir() {
+        return BridgeProjectorBlock.sideDir(getBlockState().getValue(BridgeProjectorBlock.FACING), wallAxis);
+    }
+
+    /**
+     * Wrench turn to the next facing. The old bridge retracts at once and the new one extends on the next ticks;
+     * cards, redstone mode, theme and the ME node stay. Turning from a level facing to up or down keeps the same
+     * width axis, so a wide walkway turns into an equally wide wall.
+     */
+    public Direction rotate(ServerLevel server) {
+        BlockState state = getBlockState();
+        Direction current = state.getValue(BridgeProjectorBlock.FACING);
+        Direction next = BridgeProjectorBlock.nextFacing(current);
+        clearProjectedTiles();
+        if (current.getAxis() != Direction.Axis.Y && next.getAxis() == Direction.Axis.Y) {
+            wallAxis = current.getClockWise().getAxis();
+        }
+        server.setBlock(worldPosition, state.setValue(BridgeProjectorBlock.FACING, next), Block.UPDATE_ALL);
+        syncToClient();
+        return next;
+    }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, BridgeProjectorBlockEntity be) {
         if (!(level instanceof ServerLevel server)) return;
@@ -128,7 +162,7 @@ public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE {
         }
 
         Direction facing = state.getValue(BridgeProjectorBlock.FACING);
-        Direction sideAxis = (facing.getAxis() == Direction.Axis.Y) ? Direction.EAST : facing.getClockWise();
+        Direction sideAxis = BridgeProjectorBlock.sideDir(facing, be.wallAxis);
         int halfWidth = be.getBridgeHalfWidth();
         boolean blocked = false;
         boolean extendedNow = false;
@@ -239,6 +273,7 @@ public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE {
         tag.putBoolean("InvertRedstone", invertRedstone);
         tag.putString("Status", status.name());
         tag.putInt("CurrentSpan", currentSpan);
+        tag.putString("WallAxis", wallAxis.getSerializedName());
         ListTag tiles = new ListTag();
         for (BlockPos p : projectedTiles) tiles.add(NbtUtils.writeBlockPos(p));
         tag.put("ProjectedTiles", tiles);
@@ -254,6 +289,7 @@ public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE {
             status = Status.UNPOWERED;
         }
         currentSpan = tag.getInt("CurrentSpan");
+        wallAxis = "z".equals(tag.getString("WallAxis")) ? Direction.Axis.Z : Direction.Axis.X;
         projectedTiles.clear();
         if (tag.contains("ProjectedTiles", Tag.TAG_LIST)) {
             ListTag tiles = tag.getList("ProjectedTiles", Tag.TAG_INT_ARRAY);

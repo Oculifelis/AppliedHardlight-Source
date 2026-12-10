@@ -25,6 +25,13 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.BlockHitResult;
+import dev.oculifelis.appliedhardlight.registry.AHTags;
+import java.util.List;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.block.SoundType;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import org.jetbrains.annotations.Nullable;
 
 public class BridgeProjectorBlock extends BaseEntityBlock {
@@ -46,10 +53,80 @@ public class BridgeProjectorBlock extends BaseEntityBlock {
         builder.add(FACING, STATUS);
     }
 
+    /**
+     * Faces the player like a piston: looking down at a floor makes it project up, looking up at a ceiling makes it
+     * project down, otherwise it projects along the nearest horizontal direction back toward the player.
+     */
     @Override
     @Nullable
     public BlockState getStateForPlacement(BlockPlaceContext ctx) {
         return defaultBlockState().setValue(FACING, ctx.getNearestLookingDirection().getOpposite());
+    }
+
+    /** A vertical bridge spreads its width across the placer's view, so the wall faces them. */
+    @Override
+    public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
+        super.setPlacedBy(level, pos, state, placer, stack);
+        if (placer != null && level.getBlockEntity(pos) instanceof BridgeProjectorBlockEntity be) {
+            be.setWallAxis(placer.getDirection().getClockWise().getAxis());
+        }
+    }
+
+    /** Wrench order: the four sides, then up, then down. */
+    private static final Direction[] WRENCH_ORDER = {
+            Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST, Direction.UP, Direction.DOWN};
+
+    public static Direction nextFacing(Direction current) {
+        for (int i = 0; i < WRENCH_ORDER.length; i++) {
+            if (WRENCH_ORDER[i] == current) return WRENCH_ORDER[(i + 1) % WRENCH_ORDER.length];
+        }
+        return Direction.NORTH;
+    }
+
+    /**
+     * The width direction of a bridge. A level bridge widens to the projector's right; an up or down bridge widens
+     * along its wall axis (X or Z), which is set at placement or kept from the last level facing when wrenched.
+     */
+    public static Direction sideDir(Direction facing, Direction.Axis wallAxis) {
+        if (facing.getAxis() != Direction.Axis.Y) return facing.getClockWise();
+        return wallAxis == Direction.Axis.Z ? Direction.SOUTH : Direction.EAST;
+    }
+
+    /**
+     * Wrench on a Bridge Projector: a click turns it to the next facing and keeps its cards, settings and network;
+     * a sneak click takes it down into an item, as AE2 machines do. Runs before the block and item handlers, since
+     * vanilla skips the block entirely for a sneaking player holding an item.
+     */
+    public static void onWrenchUse(PlayerInteractEvent.RightClickBlock event) {
+        ItemStack held = event.getItemStack();
+        if (!AHTags.isWrench(held)) return;
+        Level level = event.getLevel();
+        BlockPos pos = event.getPos();
+        BlockState state = level.getBlockState(pos);
+        if (!(state.getBlock() instanceof BridgeProjectorBlock)
+                || !(level.getBlockEntity(pos) instanceof BridgeProjectorBlockEntity be)) return;
+        Player player = event.getEntity();
+        if (level instanceof ServerLevel server) {
+            if (player.isShiftKeyDown()) {
+                dismantle(server, pos, state, be, player, held);
+            } else {
+                be.rotate(server);
+            }
+        }
+        event.setCancellationResult(InteractionResult.sidedSuccess(level.isClientSide));
+        event.setCanceled(true);
+    }
+
+    private static void dismantle(ServerLevel level, BlockPos pos, BlockState state, BridgeProjectorBlockEntity be,
+                                  Player player, ItemStack tool) {
+        List<ItemStack> drops = Block.getDrops(state, level, pos, be, player, tool);
+        // Removing the block retracts the bridge and drops the Capacity Cards.
+        level.removeBlock(pos, false);
+        for (ItemStack drop : drops) {
+            if (!player.getInventory().add(drop)) Block.popResource(level, pos, drop);
+        }
+        SoundType sound = state.getSoundType(level, pos, player);
+        level.playSound(null, pos, sound.getBreakSound(), SoundSource.BLOCKS, (sound.getVolume() + 1.0f) / 2.0f, sound.getPitch() * 0.8f);
     }
 
     @Override

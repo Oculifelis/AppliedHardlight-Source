@@ -1,0 +1,206 @@
+package dev.oculifelis.appliedhardlight.client;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import dev.oculifelis.appliedhardlight.block.HardlightTileBlock;
+import dev.oculifelis.appliedhardlight.config.BridgeTileStyle;
+import dev.oculifelis.appliedhardlight.data.HardlightTheme;
+import dev.oculifelis.appliedhardlight.registry.AHBlocks;
+import java.io.DataInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * Draws hardlight bridge tiles in a picked pattern and the projector's theme color. Mirrors the tile block model
+ * (floor cube, rim strips on open sides, corner posts) so the look only changes in its textures.
+ * Textures: {@code assets/<theme ns>/textures/bridge_tile/<style>/<theme path>.png} (a vertical strip of square
+ * frames, 3 ticks each) and {@code <theme path>_rim.png} (row 0 is the edge strip, column 0 the corner post).
+ * A theme without its own files uses the default theme's. One instance per renderer, so a resource reload
+ * (which rebuilds renderers) clears the cache.
+ */
+public final class BridgeTiles {
+    private static final int FRAME_TICKS = 3;
+    private static final float PX = 1.0f / 16.0f;
+    private static final float E = 0.01f * PX;
+    private static final int LIGHT = LightTexture.FULL_BRIGHT;
+    private static final int OVERLAY = OverlayTexture.NO_OVERLAY;
+    private static final Direction[] RIM_SIDES = {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST};
+
+    public record Skin(ResourceLocation floor, ResourceLocation rim, int frames) {}
+
+    /** One tile in front of a projector: offset from the projector, open faces and rim sides. */
+    public record Tile(int dx, int dy, int dz, int open, int rims) {}
+
+    /**
+     * Camera value for scenes whose view is not the player's camera (guide scenes): every open face is drawn and
+     * the {@link #culled} render type drops the ones facing away, so the look matches the world.
+     */
+    public static final double NO_CAMERA = Double.NaN;
+
+    private final Map<String, Optional<Skin>> cache = new HashMap<>();
+
+    /** Same as {@code RenderType.entityTranslucent} but with back faces culled. */
+    public static RenderType culled(ResourceLocation texture) {
+        return RenderType.entityTranslucentCull(texture);
+    }
+
+    /** Textures for this style and theme, or null when neither the theme nor the default theme has any. */
+    @Nullable
+    public Skin skin(BridgeTileStyle style, ResourceLocation themeId) {
+        Skin own = lookup(style, themeId);
+        return own != null ? own : lookup(style, HardlightTheme.DEFAULT_ID);
+    }
+
+    @Nullable
+    private Skin lookup(BridgeTileStyle style, ResourceLocation themeId) {
+        String key = style.folder() + "|" + themeId;
+        return cache.computeIfAbsent(key, k -> {
+            String base = "textures/bridge_tile/" + style.folder() + "/" + themeId.getPath();
+            ResourceLocation floor = ResourceLocation.fromNamespaceAndPath(themeId.getNamespace(), base + ".png");
+            ResourceLocation rim = ResourceLocation.fromNamespaceAndPath(themeId.getNamespace(), base + "_rim.png");
+            var rm = Minecraft.getInstance().getResourceManager();
+            Optional<Resource> floorRes = rm.getResource(floor);
+            if (floorRes.isEmpty() || rm.getResource(rim).isEmpty()) return Optional.empty();
+            return Optional.of(new Skin(floor, rim, frameCount(floorRes.get())));
+        }).orElse(null);
+    }
+
+    /** Square frames in a vertical strip, read from the PNG header. */
+    private static int frameCount(Resource res) {
+        try (InputStream in = res.open(); DataInputStream data = new DataInputStream(in)) {
+            data.skipNBytes(16);
+            int w = data.readInt();
+            int h = data.readInt();
+            return w > 0 && h >= w ? h / w : 1;
+        } catch (IOException e) {
+            return 1;
+        }
+    }
+
+    /** Collects the walkway tiles in front of a projector, in the same span and width its renderer uses. */
+    public static void collect(Level level, BlockPos origin, Direction facing, Direction side, int halfWidth, int span, List<Tile> out) {
+        out.clear();
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        BlockPos.MutableBlockPos n = new BlockPos.MutableBlockPos();
+        for (int k = 1; k <= span; k++) {
+            for (int w = -halfWidth; w <= halfWidth; w++) {
+                int dx = facing.getStepX() * k + side.getStepX() * w;
+                int dy = facing.getStepY() * k + side.getStepY() * w;
+                int dz = facing.getStepZ() * k + side.getStepZ() * w;
+                m.setWithOffset(origin, dx, dy, dz);
+                BlockState st = level.getBlockState(m);
+                if (!st.is(AHBlocks.HARDLIGHT_TILE.get())) continue;
+                int open = 0;
+                for (Direction d : Direction.values()) {
+                    n.setWithOffset(m, d);
+                    BlockState ns = level.getBlockState(n);
+                    if (!ns.is(AHBlocks.HARDLIGHT_TILE.get()) && !ns.isSolidRender(level, n)) open |= 1 << d.ordinal();
+                }
+                int rims = 0;
+                if (!st.getValue(HardlightTileBlock.NORTH)) rims |= 1;
+                if (!st.getValue(HardlightTileBlock.EAST)) rims |= 2;
+                if (!st.getValue(HardlightTileBlock.SOUTH)) rims |= 4;
+                if (!st.getValue(HardlightTileBlock.WEST)) rims |= 8;
+                out.add(new Tile(dx, dy, dz, open, rims));
+            }
+        }
+    }
+
+    /** Animated floor cubes. Camera is relative to the projector block origin. */
+    public static void drawFloors(PoseStack.Pose p, VertexConsumer vc, List<Tile> tiles, Skin skin, long gameTime,
+                                  double camX, double camY, double camZ) {
+        int frames = Math.max(1, skin.frames());
+        float vs = 1.0f / frames;
+        float v0 = (int) ((gameTime / FRAME_TICKS) % frames) * vs;
+        for (Tile t : tiles) {
+            for (Direction d : Direction.values()) {
+                face(p, vc, t, 0, d, 0, 0, 0, 1, 1, 1, 0, v0, 1, v0 + vs, camX, camY, camZ);
+            }
+        }
+    }
+
+    /** Rim strips along open sides and posts at open corners, as in the block model. */
+    public static void drawRims(PoseStack.Pose p, VertexConsumer vc, List<Tile> tiles, double camX, double camY, double camZ) {
+        for (Tile t : tiles) {
+            for (int r = 0; r < 4; r++) {
+                if ((t.rims() & (1 << r)) == 0) continue;
+                // top strip
+                face(p, vc, t, r, Direction.UP, -E, 15 * PX, -E, 1 + E, 1 + E, PX, 0, 0, 1, PX, camX, camY, camZ);
+                face(p, vc, t, r, Direction.NORTH, -E, 15 * PX, -E, 1 + E, 1 + E, PX, 0, 0, 1, PX, camX, camY, camZ);
+                // bottom strip
+                face(p, vc, t, r, Direction.DOWN, -E, -E, -E, 1 + E, PX, PX, 0, 0, 1, PX, camX, camY, camZ);
+                face(p, vc, t, r, Direction.NORTH, -E, -E, -E, 1 + E, PX, PX, 0, 0, 1, PX, camX, camY, camZ);
+                // corner post where this side and the next one counter-clockwise are both open
+                int prev = (r + 3) % 4;
+                if ((t.rims() & (1 << prev)) != 0) {
+                    face(p, vc, t, r, Direction.NORTH, -E, -E, -E, PX, 1 + E, PX, 0, 0, PX, 1, camX, camY, camZ);
+                    face(p, vc, t, r, Direction.WEST, -E, -E, -E, PX, 1 + E, PX, 0, 0, PX, 1, camX, camY, camZ);
+                }
+            }
+        }
+    }
+
+    /**
+     * One face of a box given in block space (0..1) before a clockwise y rotation of {@code rot} quarter turns.
+     * Skipped when the rotated side is closed (a tile or a solid block beside it) or faces away from the camera.
+     * A camera of {@link #NO_CAMERA} keeps every open face and leaves back faces to {@link #culled}.
+     */
+    private static void face(PoseStack.Pose p, VertexConsumer vc, Tile t, int rot, Direction dir,
+                             float x0, float y0, float z0, float x1, float y1, float z1,
+                             float u0, float v0, float u1, float v1, double camX, double camY, double camZ) {
+        Direction out = dir;
+        for (int i = 0; i < rot; i++) if (out.getAxis() != Direction.Axis.Y) out = out.getClockWise();
+        if ((t.open() & (1 << out.ordinal())) == 0) return;
+
+        // corners TL, BL, BR, TR as seen from outside
+        float[] c = switch (dir) {
+            case UP -> new float[]{x0, y1, z0, x0, y1, z1, x1, y1, z1, x1, y1, z0};
+            case DOWN -> new float[]{x0, y0, z1, x0, y0, z0, x1, y0, z0, x1, y0, z1};
+            case NORTH -> new float[]{x1, y1, z0, x1, y0, z0, x0, y0, z0, x0, y1, z0};
+            case SOUTH -> new float[]{x0, y1, z1, x0, y0, z1, x1, y0, z1, x1, y1, z1};
+            case WEST -> new float[]{x0, y1, z0, x0, y0, z0, x0, y0, z1, x0, y1, z1};
+            case EAST -> new float[]{x1, y1, z1, x1, y0, z1, x1, y0, z0, x1, y1, z0};
+        };
+        for (int i = 0; i < 4; i++) {
+            for (int r = 0; r < rot; r++) {
+                float x = c[i * 3], z = c[i * 3 + 2];
+                c[i * 3] = 1 - z;
+                c[i * 3 + 2] = x;
+            }
+            c[i * 3] += t.dx();
+            c[i * 3 + 1] += t.dy();
+            c[i * 3 + 2] += t.dz();
+        }
+        double mx = (c[0] + c[6]) * 0.5, my = (c[1] + c[7]) * 0.5, mz = (c[2] + c[8]) * 0.5;
+        if (!Double.isNaN(camX) && (camX - mx) * out.getStepX() + (camY - my) * out.getStepY() + (camZ - mz) * out.getStepZ() <= 0) return;
+
+        vtx(p, vc, c[0], c[1], c[2], u0, v0);
+        vtx(p, vc, c[3], c[4], c[5], u0, v1);
+        vtx(p, vc, c[6], c[7], c[8], u1, v1);
+        vtx(p, vc, c[9], c[10], c[11], u1, v0);
+    }
+
+    private static void vtx(PoseStack.Pose p, VertexConsumer vc, float x, float y, float z, float u, float v) {
+        vc.addVertex(p, x, y, z)
+                .setColor(0xFFFFFFFF)
+                .setUv(u, v)
+                .setOverlay(OVERLAY)
+                .setLight(LIGHT)
+                .setNormal(0.0f, 1.0f, 0.0f);
+    }
+}

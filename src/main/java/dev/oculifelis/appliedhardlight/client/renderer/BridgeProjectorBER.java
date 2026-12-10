@@ -4,22 +4,33 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.oculifelis.appliedhardlight.block.BridgeProjectorBlock;
 import dev.oculifelis.appliedhardlight.block.entity.BridgeProjectorBlockEntity;
+import dev.oculifelis.appliedhardlight.client.BridgeTiles;
 import dev.oculifelis.appliedhardlight.client.HardlightSparks;
 import dev.oculifelis.appliedhardlight.client.HardlightVfx;
+import dev.oculifelis.appliedhardlight.config.AHConfig;
+import dev.oculifelis.appliedhardlight.config.BridgeTileStyle;
 import dev.oculifelis.appliedhardlight.data.HardlightTheme;
 import dev.oculifelis.appliedhardlight.registry.AHBlocks;
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 public class BridgeProjectorBER implements BlockEntityRenderer<BridgeProjectorBlockEntity> {
     private static final int MAX_SCAN = 64;
     /** Ticks without a span change before the bridge counts as stopped. */
     private static final int SETTLE_TICKS = 3;
+
+    private final BridgeTiles tiles = new BridgeTiles();
+    private final List<BridgeTiles.Tile> scratch = new ArrayList<>();
 
     public BridgeProjectorBER(BlockEntityRendererProvider.Context ctx) {}
 
@@ -50,13 +61,35 @@ public class BridgeProjectorBER implements BlockEntityRenderer<BridgeProjectorBl
                     theme, 0.02f, 0.045f, 0.9f, time * 0.03, 0.0, false);
         }
 
-        if (span > 0) drawWalkway(p, vc, facing, halfWidth, span, theme, time, sinceMove(slot, gameTime, partialTick));
+        Direction side = be.getSideDir();
+        if (span > 0) drawWalkway(p, vc, facing, side, halfWidth, span, theme, time, sinceMove(slot, gameTime, partialTick));
+        if (span > 0) drawTiles(be, level, facing, side, halfWidth, span, theme, gameTime, pose, buf);
+    }
+
+    /** Tiles in the picked pattern and theme color; CLASSIC leaves them to the block model. */
+    private void drawTiles(BridgeProjectorBlockEntity be, Level level, Direction facing, Direction side, int halfWidth, int span,
+                           HardlightTheme theme, long gameTime, PoseStack pose, MultiBufferSource buf) {
+        BridgeTileStyle style = AHConfig.BRIDGE_TILE_STYLE.get();
+        if (style == BridgeTileStyle.CLASSIC) return;
+        BridgeTiles.Skin skin = tiles.skin(style, theme.id());
+        if (skin == null) return;
+        BridgeTiles.collect(level, be.getBlockPos(), facing, side, halfWidth, span, scratch);
+        if (scratch.isEmpty()) return;
+        BlockPos pos = be.getBlockPos();
+        // A guide scene is its own level with its own camera, so the player's camera says nothing about which faces show.
+        boolean preview = level != Minecraft.getInstance().level;
+        Vec3 cam = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+        double cx = preview ? BridgeTiles.NO_CAMERA : cam.x - pos.getX(), cy = cam.y - pos.getY(), cz = cam.z - pos.getZ();
+        PoseStack.Pose p = pose.last();
+        BridgeTiles.drawFloors(p, buf.getBuffer(preview ? BridgeTiles.culled(skin.floor()) : RenderType.entityTranslucent(skin.floor())),
+                scratch, skin, gameTime, cx, cy, cz);
+        BridgeTiles.drawRims(p, buf.getBuffer(preview ? BridgeTiles.culled(skin.rim()) : RenderType.entityTranslucent(skin.rim())),
+                scratch, cx, cy, cz);
     }
 
     /** Edge rails along the projected walkway, a sweeping frame and an end frame. */
-    private static void drawWalkway(PoseStack.Pose p, VertexConsumer vc, Direction facing, int halfWidth, int span,
-                                    HardlightTheme theme, double time, double sinceMove) {
-        Direction sideDir = facing.getAxis() == Direction.Axis.Y ? Direction.EAST : facing.getClockWise();
+    private static void drawWalkway(PoseStack.Pose p, VertexConsumer vc, Direction facing, Direction sideDir, int halfWidth,
+                                    int span, HardlightTheme theme, double time, double sinceMove) {
         double fx = facing.getStepX(), fy = facing.getStepY(), fz = facing.getStepZ();
         double sx = sideDir.getStepX(), sy = sideDir.getStepY(), sz = sideDir.getStepZ();
         // third axis completes the frame
@@ -126,6 +159,12 @@ public class BridgeProjectorBER implements BlockEntityRenderer<BridgeProjectorBl
             double z = pos.getZ() + 0.5 + facing.getStepZ() * k;
             HardlightSparks.burst(x, y + 0.5, z, halfWidth > 0 ? 4 : 2, 0.07, glow);
         }
+    }
+
+    @Override
+    public int getViewDistance() {
+        // Tiles drawn here should stay in sight about as far as block models do.
+        return 256;
     }
 
     @Override
