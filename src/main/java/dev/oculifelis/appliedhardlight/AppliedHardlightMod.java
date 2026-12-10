@@ -53,6 +53,8 @@ public class AppliedHardlightMod {
         NeoForge.EVENT_BUS.addListener(BridgeClaims::onLevelTick);
         NeoForge.EVENT_BUS.addListener(HardlightUpgradeMenu::onCapacityCardUse);
         NeoForge.EVENT_BUS.addListener(dev.oculifelis.appliedhardlight.block.HoloPedestalBlock::onSneakBucketUse);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGH, dev.oculifelis.appliedhardlight.block.BridgeProjectorBlock::onWrenchUse);
+        NeoForge.EVENT_BUS.addListener(dev.oculifelis.appliedhardlight.block.HardlightClimb::onPlayerTick);
         dev.oculifelis.appliedhardlight.gametest.AppliedHardlightGameTests.init(modEventBus);
     }
 

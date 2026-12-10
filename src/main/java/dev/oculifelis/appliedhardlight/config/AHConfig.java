@@ -22,6 +22,7 @@ public final class AHConfig {
     public static final ModConfigSpec.EnumValue<DisplayEffect> DISPLAY_EFFECT;
     public static final ModConfigSpec.BooleanValue SHOW_HALO_RINGS;
     public static final ModConfigSpec.BooleanValue SHOW_LINKER_PREVIEW;
+    public static final ModConfigSpec.EnumValue<BridgeTileStyle> BRIDGE_TILE_STYLE;
 
     static {
         ModConfigSpec.Builder server = new ModConfigSpec.Builder();
@@ -66,6 +67,10 @@ public final class AHConfig {
         SHOW_LINKER_PREVIEW = client.comment("While a bound Optic Linker is held, show a line to the targeted block",
                         "with its distance and whether a link there would work.")
                 .define("showLinkerPreview", true);
+        BRIDGE_TILE_STYLE = client.comment("Pattern on hardlight bridge tiles.",
+                        "CLASSIC: the original striped field. HEX: hex cells. SCAN: scan panels. CIRCUIT: circuit plate.",
+                        "HEX, SCAN and CIRCUIT take the theme color of the Bridge Projector.")
+                .defineEnum("bridgeTileStyle", BridgeTileStyle.CLASSIC);
         client.pop();
         CLIENT_SPEC = client.build();
     }

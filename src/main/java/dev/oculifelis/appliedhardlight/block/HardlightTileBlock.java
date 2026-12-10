@@ -9,6 +9,7 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.ScheduledTickAccess;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.TransparentBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
@@ -58,6 +59,17 @@ public class HardlightTileBlock extends TransparentBlock {
         BooleanProperty side = SIDES.get(dir);
         if (side != null) return state.setValue(side, neighborState.is(this));
         return super.updateShape(state, level, ticks, pos, dir, neighborPos, neighborState, random);
+    }
+
+    /**
+     * Set on the client when a bridge tile style other than CLASSIC is picked. The Bridge Projector renderer then
+     * draws the tiles in the theme color and the block model stays hidden. Always false on a dedicated server.
+     */
+    public static volatile boolean modelHidden = false;
+
+    @Override
+    protected RenderShape getRenderShape(BlockState state) {
+        return modelHidden ? RenderShape.INVISIBLE : RenderShape.MODEL;
     }
 
     @Override
