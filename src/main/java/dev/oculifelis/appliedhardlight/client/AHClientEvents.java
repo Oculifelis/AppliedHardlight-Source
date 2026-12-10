@@ -12,7 +12,9 @@ import dev.oculifelis.appliedhardlight.client.renderer.GridHolotableBER;
 import dev.oculifelis.appliedhardlight.client.renderer.HardlightEmitterBER;
 import dev.oculifelis.appliedhardlight.client.renderer.HoloCoreBER;
 import dev.oculifelis.appliedhardlight.client.renderer.HoloPedestalBER;
+import dev.oculifelis.appliedhardlight.block.HardlightTileBlock;
 import dev.oculifelis.appliedhardlight.config.AHConfig;
+import dev.oculifelis.appliedhardlight.config.BridgeTileStyle;
 import dev.oculifelis.appliedhardlight.data.AHDataReload;
 import dev.oculifelis.appliedhardlight.data.HardlightTheme;
 import dev.oculifelis.appliedhardlight.item.PrismDyeCardItem;
@@ -82,6 +84,7 @@ public final class AHClientEvents {
 
     private static void onRenderWorldLast(RenderLevelStageEvent event) {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) return;
+        syncTileStyle();
         Minecraft mc = Minecraft.getInstance();
         Player player = mc.player;
         if (player == null || mc.level == null) return;
@@ -101,6 +104,14 @@ public final class AHClientEvents {
                 .add(player.getLookAngle().scale(8.0)).subtract(cam);
         LinkerPreview.render(event.getPoseStack(), mc.renderBuffers().bufferSource(),
                 mc.getEntityRenderDispatcher().cameraOrientation(), mc.level, origin.pos(), target, free, cam);
+    }
+
+    /** Hides the tile block model while a themed tile style is picked, and rebuilds chunks when that changes. */
+    private static void syncTileStyle() {
+        boolean hide = AHConfig.BRIDGE_TILE_STYLE.get() != BridgeTileStyle.CLASSIC;
+        if (hide == HardlightTileBlock.modelHidden) return;
+        HardlightTileBlock.modelHidden = hide;
+        Minecraft.getInstance().levelRenderer.allChanged();
     }
 
     private AHClientEvents() {}
