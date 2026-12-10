@@ -4,11 +4,18 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.oculifelis.appliedhardlight.block.BridgeProjectorBlock;
 import dev.oculifelis.appliedhardlight.block.entity.BridgeProjectorBlockEntity;
+import dev.oculifelis.appliedhardlight.client.BridgeTiles;
 import dev.oculifelis.appliedhardlight.client.HardlightSparks;
 import dev.oculifelis.appliedhardlight.client.HardlightVfx;
+import dev.oculifelis.appliedhardlight.config.AHConfig;
+import dev.oculifelis.appliedhardlight.config.BridgeTileStyle;
 import dev.oculifelis.appliedhardlight.data.HardlightTheme;
 import dev.oculifelis.appliedhardlight.registry.AHBlocks;
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
@@ -28,13 +35,22 @@ public class BridgeProjectorBER implements BlockEntityRenderer<BridgeProjectorBl
 
     public static final class State extends BlockEntityRenderState {
         Direction facing = Direction.NORTH;
+        Direction side = Direction.EAST;
         BridgeProjectorBlockEntity.Status status = BridgeProjectorBlockEntity.Status.UNPOWERED;
         HardlightTheme theme = HardlightTheme.DEFAULT;
         double time;
         int halfWidth;
         int span;
         double sinceMove;
+        long gameTime;
+        BridgeTiles.@Nullable Skin skin;
+        final List<BridgeTiles.Tile> tiles = new ArrayList<>();
+        double camX, camY, camZ;
+        /** Not the player's world (a guide scene): its camera is not the one passed in. */
+        boolean preview;
     }
+
+    private final BridgeTiles tileSkins = new BridgeTiles();
 
     public BridgeProjectorBER(BlockEntityRendererProvider.Context ctx) {}
 
@@ -48,6 +64,7 @@ public class BridgeProjectorBER implements BlockEntityRenderer<BridgeProjectorBl
                                    ModelFeatureRenderer.@Nullable CrumblingOverlay breakProgress) {
         BlockEntityRenderer.super.extractRenderState(be, s, partialTick, camera, breakProgress);
         s.facing = be.getBlockState().getValue(BridgeProjectorBlock.FACING);
+        s.side = be.getSideDir();
         s.status = be.getStatus();
         s.theme = be.getTheme();
         s.halfWidth = be.getBridgeHalfWidth();
@@ -62,6 +79,21 @@ public class BridgeProjectorBER implements BlockEntityRenderer<BridgeProjectorBl
         }
         s.span = Math.max(0, slot.span);
         s.sinceMove = sinceMove(slot, gameTime, partialTick);
+        s.gameTime = gameTime;
+        s.skin = null;
+        s.tiles.clear();
+        BridgeTileStyle style = AHConfig.BRIDGE_TILE_STYLE.get();
+        if (style != BridgeTileStyle.CLASSIC && s.span > 0) {
+            s.skin = tileSkins.skin(style, s.theme.id());
+            if (s.skin != null) {
+                BlockPos pos = be.getBlockPos();
+                BridgeTiles.collect(level, pos, s.facing, s.side, s.halfWidth, s.span, s.tiles);
+                s.preview = level != Minecraft.getInstance().level;
+                s.camX = s.preview ? BridgeTiles.NO_CAMERA : camera.x - pos.getX();
+                s.camY = camera.y - pos.getY();
+                s.camZ = camera.z - pos.getZ();
+            }
+        }
     }
 
     @Override
@@ -81,14 +113,26 @@ public class BridgeProjectorBER implements BlockEntityRenderer<BridgeProjectorBl
                         theme, 0.02f, 0.045f, 0.9f, time * 0.03, 0.0, false);
             }
 
-            if (span > 0) drawWalkway(p, vc, facing, halfWidth, span, theme, time, s.sinceMove);
+            if (span > 0) drawWalkway(p, vc, facing, s.side, halfWidth, span, theme, time, s.sinceMove);
         });
+
+        // Tiles in the picked pattern and theme color; CLASSIC leaves them to the block model.
+        BridgeTiles.Skin skin = s.skin;
+        if (skin != null && !s.tiles.isEmpty()) {
+            List<BridgeTiles.Tile> tiles = List.copyOf(s.tiles);
+            long gameTime = s.gameTime;
+            double cx = s.camX, cy = s.camY, cz = s.camZ;
+            boolean preview = s.preview;
+            collector.submitCustomGeometry(pose, preview ? BridgeTiles.culled(skin.floor()) : RenderTypes.entityTranslucent(skin.floor()),
+                    (p, vc) -> BridgeTiles.drawFloors(p, vc, tiles, skin, gameTime, cx, cy, cz));
+            collector.submitCustomGeometry(pose, preview ? BridgeTiles.culled(skin.rim()) : RenderTypes.entityTranslucent(skin.rim()),
+                    (p, vc) -> BridgeTiles.drawRims(p, vc, tiles, cx, cy, cz));
+        }
     }
 
     /** Edge rails along the projected walkway, a sweeping frame and an end frame. */
-    private static void drawWalkway(PoseStack.Pose p, VertexConsumer vc, Direction facing, int halfWidth, int span,
-                                    HardlightTheme theme, double time, double sinceMove) {
-        Direction sideDir = facing.getAxis() == Direction.Axis.Y ? Direction.EAST : facing.getClockWise();
+    private static void drawWalkway(PoseStack.Pose p, VertexConsumer vc, Direction facing, Direction sideDir, int halfWidth,
+                                    int span, HardlightTheme theme, double time, double sinceMove) {
         double fx = facing.getStepX(), fy = facing.getStepY(), fz = facing.getStepZ();
         double sx = sideDir.getStepX(), sy = sideDir.getStepY(), sz = sideDir.getStepZ();
         // third axis completes the frame
@@ -158,6 +202,12 @@ public class BridgeProjectorBER implements BlockEntityRenderer<BridgeProjectorBl
             double z = pos.getZ() + 0.5 + facing.getStepZ() * k;
             HardlightSparks.burst(x, y + 0.5, z, halfWidth > 0 ? 4 : 2, 0.07, glow);
         }
+    }
+
+    @Override
+    public int getViewDistance() {
+        // Tiles drawn here should stay in sight about as far as block models do.
+        return 256;
     }
 
     @Override
