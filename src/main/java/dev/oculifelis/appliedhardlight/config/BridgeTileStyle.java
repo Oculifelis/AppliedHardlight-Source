@@ -15,7 +15,13 @@ public enum BridgeTileStyle {
     /** Scan panels in the theme color. */
     SCAN,
     /** Circuit plate in the theme color. */
-    CIRCUIT;
+    CIRCUIT,
+    /** Caution chevrons in the theme color. */
+    CHEVRONS,
+    /** Starfield in the theme color. */
+    STARFIELD,
+    /** Woven lattice in the theme color. */
+    WEAVE;
 
     /** Texture folder name under {@code textures/bridge_tile/}. */
     public String folder() {

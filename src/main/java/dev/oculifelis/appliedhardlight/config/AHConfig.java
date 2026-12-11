@@ -69,7 +69,8 @@ public final class AHConfig {
                 .define("showLinkerPreview", true);
         BRIDGE_TILE_STYLE = client.comment("Pattern on hardlight bridge tiles.",
                         "CLASSIC: the original striped field. HEX: hex cells. SCAN: scan panels. CIRCUIT: circuit plate.",
-                        "HEX, SCAN and CIRCUIT take the theme color of the Bridge Projector.")
+                        "CHEVRONS: caution chevrons. STARFIELD: a field of stars. WEAVE: woven lattice.",
+                        "Every pattern except CLASSIC takes the theme color of the Bridge Projector.")
                 .defineEnum("bridgeTileStyle", BridgeTileStyle.CLASSIC);
         client.pop();
         CLIENT_SPEC = client.build();
