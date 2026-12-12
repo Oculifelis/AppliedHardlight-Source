@@ -8,6 +8,8 @@ import dev.oculifelis.appliedhardlight.block.entity.GridHolotableBlockEntity;
 import dev.oculifelis.appliedhardlight.block.entity.HardlightEmitterBlockEntity;
 import dev.oculifelis.appliedhardlight.block.entity.HoloCoreBlockEntity;
 import dev.oculifelis.appliedhardlight.block.entity.HoloPedestalBlockEntity;
+import dev.oculifelis.appliedhardlight.config.AHFeatures;
+import java.util.function.Supplier;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.neoforged.neoforge.registries.DeferredHolder;
@@ -17,26 +19,32 @@ public final class AHBlockEntities {
     public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES =
             DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, AppliedHardlightMod.MOD_ID);
 
+    /** Registers the type only while its feature group is on; otherwise an unbound holder (isBound() is false). */
+    private static <T extends BlockEntityType<?>> DeferredHolder<BlockEntityType<?>, T> type(AHFeatures group, String name, Supplier<T> factory) {
+        return group.on() ? BLOCK_ENTITIES.register(name, factory)
+                : DeferredHolder.create(Registries.BLOCK_ENTITY_TYPE, AppliedHardlightMod.id(name));
+    }
+
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<HardlightEmitterBlockEntity>> HARDLIGHT_EMITTER =
-            BLOCK_ENTITIES.register("hardlight_emitter", () -> new BlockEntityType<>(HardlightEmitterBlockEntity::new, AHBlocks.HARDLIGHT_EMITTER.get()));
+            type(AHFeatures.OPTICAL_NETWORK, "hardlight_emitter", () -> new BlockEntityType<>(HardlightEmitterBlockEntity::new, AHBlocks.HARDLIGHT_EMITTER.get()));
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<FluixMirrorBlockEntity>> FLUIX_MIRROR =
-            BLOCK_ENTITIES.register("fluix_mirror", () -> new BlockEntityType<>(FluixMirrorBlockEntity::new, AHBlocks.FLUIX_MIRROR.get()));
+            type(AHFeatures.OPTICAL_NETWORK, "fluix_mirror", () -> new BlockEntityType<>(FluixMirrorBlockEntity::new, AHBlocks.FLUIX_MIRROR.get()));
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<HoloCoreBlockEntity>> HOLO_CORE =
-            BLOCK_ENTITIES.register("holo_core", () -> new BlockEntityType<>(HoloCoreBlockEntity::new, AHBlocks.HOLO_CORE.get()));
+            type(AHFeatures.HOLO_CRAFTING, "holo_core", () -> new BlockEntityType<>(HoloCoreBlockEntity::new, AHBlocks.HOLO_CORE.get()));
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<HoloPedestalBlockEntity>> HOLO_PEDESTAL =
-            BLOCK_ENTITIES.register("holo_pedestal", () -> new BlockEntityType<>(HoloPedestalBlockEntity::new, AHBlocks.HOLO_PEDESTAL.get()));
+            type(AHFeatures.HOLO_CRAFTING, "holo_pedestal", () -> new BlockEntityType<>(HoloPedestalBlockEntity::new, AHBlocks.HOLO_PEDESTAL.get()));
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<BridgeProjectorBlockEntity>> BRIDGE_PROJECTOR =
-            BLOCK_ENTITIES.register("bridge_projector", () -> new BlockEntityType<>(BridgeProjectorBlockEntity::new, AHBlocks.BRIDGE_PROJECTOR.get()));
+            type(AHFeatures.HARDLIGHT_BRIDGES, "bridge_projector", () -> new BlockEntityType<>(BridgeProjectorBlockEntity::new, AHBlocks.BRIDGE_PROJECTOR.get()));
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<GridHolotableBlockEntity>> GRID_HOLOTABLE =
-            BLOCK_ENTITIES.register("grid_holotable", () -> new BlockEntityType<>(GridHolotableBlockEntity::new, AHBlocks.GRID_HOLOTABLE.get()));
+            type(AHFeatures.GRID_HOLOTABLE, "grid_holotable", () -> new BlockEntityType<>(GridHolotableBlockEntity::new, AHBlocks.GRID_HOLOTABLE.get()));
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<FluxConduitLensBlockEntity>> FLUX_CONDUIT_LENS =
-            BLOCK_ENTITIES.register("flux_conduit_lens", () -> new BlockEntityType<>(FluxConduitLensBlockEntity::new, AHBlocks.FLUX_CONDUIT_LENS.get()));
+            type(AHFeatures.OPTICAL_NETWORK, "flux_conduit_lens", () -> new BlockEntityType<>(FluxConduitLensBlockEntity::new, AHBlocks.FLUX_CONDUIT_LENS.get()));
 
     private AHBlockEntities() {}
 }

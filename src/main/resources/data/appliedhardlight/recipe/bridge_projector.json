@@ -1,4 +1,10 @@
 {
+  "neoforge:conditions": [
+    {
+      "type": "appliedhardlight:feature",
+      "feature": "hardlight_bridges"
+    }
+  ],
   "type": "minecraft:crafting_shaped",
   "pattern": [
     "SVS",

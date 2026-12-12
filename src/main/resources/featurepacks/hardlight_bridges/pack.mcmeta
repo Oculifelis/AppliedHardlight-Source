@@ -1,0 +1,7 @@
+{
+  "pack": {
+    "description": "Hides the Applied Hardlight guide pages for Hardlight Bridges while it is switched off",
+    "min_format": 84,
+    "max_format": 84
+  }
+}

@@ -1,4 +1,10 @@
 {
+  "neoforge:conditions": [
+    {
+      "type": "appliedhardlight:feature",
+      "feature": "optical_network"
+    }
+  ],
   "display": {
     "icon": {
       "id": "appliedhardlight:hardlight_emitter"
