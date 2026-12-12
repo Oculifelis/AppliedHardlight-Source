@@ -27,7 +27,17 @@ public enum BridgeTileStyle {
     /** Light streaks in the theme color. */
     LIGHT_STREAKS,
     /** Pulse pads in the theme color. */
-    PULSE_PADS;
+    PULSE_PADS,
+    /** Crystal facets in the theme color. */
+    CRYSTAL_FACETS,
+    /** Rune glyphs in the theme color. */
+    RUNE_GLYPHS,
+    /** Herringbone parquet in the theme color. */
+    HERRINGBONE,
+    /** Waveform in the theme color. */
+    WAVEFORM,
+    /** Braided energy in the theme color. */
+    BRAIDED_ENERGY;
 
     /** Texture folder name under {@code textures/bridge_tile/}. */
     public String folder() {
