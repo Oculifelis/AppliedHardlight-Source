@@ -21,7 +21,13 @@ public enum BridgeTileStyle {
     /** Starfield in the theme color. */
     STARFIELD,
     /** Woven lattice in the theme color. */
-    WEAVE;
+    WEAVE,
+    /** Data rain in the theme color. */
+    DATA_RAIN,
+    /** Light streaks in the theme color. */
+    LIGHT_STREAKS,
+    /** Pulse pads in the theme color. */
+    PULSE_PADS;
 
     /** Texture folder name under {@code textures/bridge_tile/}. */
     public String folder() {
