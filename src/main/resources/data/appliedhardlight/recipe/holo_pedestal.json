@@ -1,4 +1,10 @@
 {
+  "neoforge:conditions": [
+    {
+      "type": "appliedhardlight:feature",
+      "feature": "holo_crafting"
+    }
+  ],
   "type": "minecraft:crafting_shaped",
   "pattern": [
     " G ",

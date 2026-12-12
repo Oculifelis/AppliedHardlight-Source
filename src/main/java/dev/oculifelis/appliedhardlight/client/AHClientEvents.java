@@ -14,6 +14,7 @@ import dev.oculifelis.appliedhardlight.client.renderer.HoloCoreBER;
 import dev.oculifelis.appliedhardlight.client.renderer.HoloPedestalBER;
 import dev.oculifelis.appliedhardlight.block.HardlightTileBlock;
 import dev.oculifelis.appliedhardlight.config.AHConfig;
+import dev.oculifelis.appliedhardlight.config.AHFeatures;
 import dev.oculifelis.appliedhardlight.config.BridgeTileStyle;
 import dev.oculifelis.appliedhardlight.menu.HardlightUpgradeMenu;
 import dev.oculifelis.appliedhardlight.registry.AHBlockEntities;
@@ -61,13 +62,21 @@ public final class AHClientEvents {
 
     @SubscribeEvent
     public static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
-        event.registerBlockEntityRenderer(AHBlockEntities.HARDLIGHT_EMITTER.get(), HardlightEmitterBER::new);
-        event.registerBlockEntityRenderer(AHBlockEntities.FLUIX_MIRROR.get(), FluixMirrorBER::new);
-        event.registerBlockEntityRenderer(AHBlockEntities.HOLO_CORE.get(), HoloCoreBER::new);
-        event.registerBlockEntityRenderer(AHBlockEntities.HOLO_PEDESTAL.get(), HoloPedestalBER::new);
-        event.registerBlockEntityRenderer(AHBlockEntities.BRIDGE_PROJECTOR.get(), BridgeProjectorBER::new);
-        event.registerBlockEntityRenderer(AHBlockEntities.GRID_HOLOTABLE.get(), GridHolotableBER::new);
-        event.registerBlockEntityRenderer(AHBlockEntities.FLUX_CONDUIT_LENS.get(), FluxConduitLensBER::new);
+        if (AHFeatures.OPTICAL_NETWORK.on()) {
+            event.registerBlockEntityRenderer(AHBlockEntities.HARDLIGHT_EMITTER.get(), HardlightEmitterBER::new);
+            event.registerBlockEntityRenderer(AHBlockEntities.FLUIX_MIRROR.get(), FluixMirrorBER::new);
+            event.registerBlockEntityRenderer(AHBlockEntities.FLUX_CONDUIT_LENS.get(), FluxConduitLensBER::new);
+        }
+        if (AHFeatures.HOLO_CRAFTING.on()) {
+            event.registerBlockEntityRenderer(AHBlockEntities.HOLO_CORE.get(), HoloCoreBER::new);
+            event.registerBlockEntityRenderer(AHBlockEntities.HOLO_PEDESTAL.get(), HoloPedestalBER::new);
+        }
+        if (AHFeatures.HARDLIGHT_BRIDGES.on()) {
+            event.registerBlockEntityRenderer(AHBlockEntities.BRIDGE_PROJECTOR.get(), BridgeProjectorBER::new);
+        }
+        if (AHFeatures.GRID_HOLOTABLE.on()) {
+            event.registerBlockEntityRenderer(AHBlockEntities.GRID_HOLOTABLE.get(), GridHolotableBER::new);
+        }
     }
 
     @SubscribeEvent
@@ -82,7 +91,7 @@ public final class AHClientEvents {
 
     @SubscribeEvent
     public static void onRenderWorldLast(RenderLevelStageEvent.AfterTranslucentBlocks event) {
-        syncTileStyle();
+        if (AHFeatures.HARDLIGHT_BRIDGES.on()) syncTileStyle();
         Minecraft mc = Minecraft.getInstance();
         Player player = mc.player;
         if (player == null || mc.level == null) return;

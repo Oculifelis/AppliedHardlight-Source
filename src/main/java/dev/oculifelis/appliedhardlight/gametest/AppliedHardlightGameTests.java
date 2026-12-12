@@ -69,6 +69,10 @@ public final class AppliedHardlightGameTests {
         TESTS.put("holo_core_crafts_pushed_pattern", AppliedHardlightGameTests::holoCoreCraftsPushedPattern);
         TESTS.put("optic_linker_syncs_themes_and_links_beams", AppliedHardlightGameTests::opticLinkerSyncsThemesAndLinksBeams);
         TESTS.put("optic_linker_preview_matches_click_rules", AppliedHardlightGameTests::opticLinkerPreviewMatchesClickRules);
+        // runGameTestServerOff switches every group off, so it runs only the switch checks
+        if (FeatureSwitchTests.EXPECT_ALL_OFF) TESTS.clear();
+        TESTS.put("feature_registry_follows_switches", FeatureSwitchTests::registryFollowsSwitches);
+        TESTS.put("feature_guide_hides_switched_off_pages", FeatureSwitchTests::guideHidesSwitchedOffPages);
     }
 
     public static void init(IEventBus bus) {

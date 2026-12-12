@@ -39,6 +39,12 @@ neoForge {
             gameDirectory = project.file('run/gametest')
             systemProperty 'neoforge.enabledGameTestNamespaces', 'appliedhardlight'
         }
+        gameTestServerOff {
+            type = 'gameTestServer'
+            gameDirectory = project.file('run/gametest-off')
+            systemProperty 'neoforge.enabledGameTestNamespaces', 'appliedhardlight'
+            systemProperty 'appliedhardlight.expectAllOff', 'true'
+        }
         configureEach {
             logLevel = org.slf4j.event.Level.INFO
             jvmArgument '-Xmx3G'
@@ -50,6 +56,23 @@ neoForge {
         }
     }
 }
+
+// Writes an appliedhardlight-common.toml with every switch off into the off run before it starts.
+var writeFeaturesOffConfig = tasks.register("writeFeaturesOffConfig") {
+    var target = project.file('run/gametest-off/config/appliedhardlight-common.toml')
+    outputs.upToDateWhen { false }
+    doLast {
+        target.parentFile.mkdirs()
+        target.text = '''[features]
+opticalNetwork = false
+holoCrafting = false
+hardlightBridges = false
+gridHolotable = false
+prismDyeCard = false
+'''
+    }
+}
+tasks.matching { it.name == 'runGameTestServerOff' }.configureEach { dependsOn writeFeaturesOffConfig }
 
 var generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {
     var replaceProperties = [
