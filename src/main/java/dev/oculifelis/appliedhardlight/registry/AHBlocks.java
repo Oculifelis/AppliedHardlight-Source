@@ -9,6 +9,8 @@ import dev.oculifelis.appliedhardlight.block.HardlightEmitterBlock;
 import dev.oculifelis.appliedhardlight.block.HardlightTileBlock;
 import dev.oculifelis.appliedhardlight.block.HoloCoreBlock;
 import dev.oculifelis.appliedhardlight.block.HoloPedestalBlock;
+import dev.oculifelis.appliedhardlight.config.AHFeatures;
+import java.util.function.Supplier;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -28,23 +30,28 @@ public final class AHBlocks {
                 .noOcclusion();
     }
 
+    /** Registers the block only while its feature group is on; otherwise an unbound holder (isBound() is false). */
+    private static <B extends Block> DeferredBlock<B> block(AHFeatures group, String name, Supplier<B> factory) {
+        return group.on() ? BLOCKS.register(name, factory) : DeferredBlock.createBlock(AppliedHardlightMod.id(name));
+    }
+
     public static final DeferredBlock<HardlightEmitterBlock> HARDLIGHT_EMITTER =
-            BLOCKS.register("hardlight_emitter", () -> new HardlightEmitterBlock(machineProps()));
+            block(AHFeatures.OPTICAL_NETWORK, "hardlight_emitter", () -> new HardlightEmitterBlock(machineProps()));
 
     public static final DeferredBlock<FluixMirrorBlock> FLUIX_MIRROR =
-            BLOCKS.register("fluix_mirror", () -> new FluixMirrorBlock(machineProps()));
+            block(AHFeatures.OPTICAL_NETWORK, "fluix_mirror", () -> new FluixMirrorBlock(machineProps()));
 
     public static final DeferredBlock<HoloCoreBlock> HOLO_CORE =
-            BLOCKS.register("holo_core", () -> new HoloCoreBlock(machineProps()));
+            block(AHFeatures.HOLO_CRAFTING, "holo_core", () -> new HoloCoreBlock(machineProps()));
 
     public static final DeferredBlock<HoloPedestalBlock> HOLO_PEDESTAL =
-            BLOCKS.register("holo_pedestal", () -> new HoloPedestalBlock(machineProps()));
+            block(AHFeatures.HOLO_CRAFTING, "holo_pedestal", () -> new HoloPedestalBlock(machineProps()));
 
     public static final DeferredBlock<BridgeProjectorBlock> BRIDGE_PROJECTOR =
-            BLOCKS.register("bridge_projector", () -> new BridgeProjectorBlock(machineProps()));
+            block(AHFeatures.HARDLIGHT_BRIDGES, "bridge_projector", () -> new BridgeProjectorBlock(machineProps()));
 
     public static final DeferredBlock<HardlightTileBlock> HARDLIGHT_TILE =
-            BLOCKS.register("hardlight_tile", () -> new HardlightTileBlock(BlockBehaviour.Properties.of()
+            block(AHFeatures.HARDLIGHT_BRIDGES, "hardlight_tile", () -> new HardlightTileBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.COLOR_CYAN)
                     .strength(-1.0f, 24.0f)
                     .sound(SoundType.GLASS)
@@ -53,10 +60,10 @@ public final class AHBlocks {
                     .noLootTable()));
 
     public static final DeferredBlock<GridHolotableBlock> GRID_HOLOTABLE =
-            BLOCKS.register("grid_holotable", () -> new GridHolotableBlock(machineProps()));
+            block(AHFeatures.GRID_HOLOTABLE, "grid_holotable", () -> new GridHolotableBlock(machineProps()));
 
     public static final DeferredBlock<FluxConduitLensBlock> FLUX_CONDUIT_LENS =
-            BLOCKS.register("flux_conduit_lens", () -> new FluxConduitLensBlock(machineProps().strength(2.5f, 8.0f)));
+            block(AHFeatures.OPTICAL_NETWORK, "flux_conduit_lens", () -> new FluxConduitLensBlock(machineProps().strength(2.5f, 8.0f)));
 
     private AHBlocks() {}
 }

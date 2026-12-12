@@ -7,6 +7,8 @@ import com.mojang.logging.LogUtils;
 import dev.oculifelis.appliedhardlight.block.entity.BridgeProjectorBlockEntity;
 import dev.oculifelis.appliedhardlight.block.entity.HardlightEmitterBlockEntity;
 import dev.oculifelis.appliedhardlight.config.AHConfig;
+import dev.oculifelis.appliedhardlight.config.AHFeatures;
+import dev.oculifelis.appliedhardlight.config.FeatureCondition;
 import dev.oculifelis.appliedhardlight.data.AHDataReload;
 import dev.oculifelis.appliedhardlight.data.BridgeClaims;
 import dev.oculifelis.appliedhardlight.menu.HardlightUpgradeMenu;
@@ -17,7 +19,12 @@ import dev.oculifelis.appliedhardlight.registry.AHCreativeTabs;
 import dev.oculifelis.appliedhardlight.registry.AHDataComponents;
 import dev.oculifelis.appliedhardlight.registry.AHItems;
 import dev.oculifelis.appliedhardlight.registry.AHParticles;
+import com.mojang.serialization.MapCodec;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.server.packs.repository.Pack;
+import net.minecraft.server.packs.repository.PackSource;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
@@ -25,7 +32,11 @@ import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.common.conditions.ICondition;
+import net.neoforged.neoforge.event.AddPackFindersEvent;
 import net.neoforged.neoforge.event.AddReloadListenerEvent;
+import net.neoforged.neoforge.registries.DeferredRegister;
+import net.neoforged.neoforge.registries.NeoForgeRegistries;
 import org.slf4j.Logger;
 
 @Mod(AppliedHardlightMod.MOD_ID)
@@ -33,7 +44,19 @@ public class AppliedHardlightMod {
     public static final String MOD_ID = "appliedhardlight";
     public static final Logger LOGGER = LogUtils.getLogger();
 
+    public static final DeferredRegister<MapCodec<? extends ICondition>> CONDITIONS =
+            DeferredRegister.create(NeoForgeRegistries.Keys.CONDITION_CODECS, MOD_ID);
+    static {
+        CONDITIONS.register("feature", () -> FeatureCondition.CODEC);
+    }
+
     public AppliedHardlightMod(IEventBus modEventBus, ModContainer modContainer) {
+        // startup config: read here, before any registry below decides what to register
+        modContainer.registerConfig(ModConfig.Type.STARTUP, AHConfig.FEATURES_SPEC, AHConfig.FEATURES_FILE);
+        for (AHFeatures f : AHFeatures.values()) {
+            if (!f.on()) LOGGER.info("Applied Hardlight feature group '{}' is switched off", f.key());
+        }
+        CONDITIONS.register(modEventBus);
         AHDataComponents.DATA_COMPONENTS.register(modEventBus);
         AHBlocks.BLOCKS.register(modEventBus);
         AHItems.ITEMS.register(modEventBus);
@@ -48,13 +71,31 @@ public class AppliedHardlightMod {
         modEventBus.addListener(this::registerCapabilities);
         modEventBus.addListener(this::registerUpgrades);
         modEventBus.addListener(AHNetwork::registerPayloads);
+        modEventBus.addListener(this::addFeaturePacks);
         NeoForge.EVENT_BUS.addListener(this::onAddReloadListeners);
         NeoForge.EVENT_BUS.addListener(AHNetwork::onDatapackSync);
-        NeoForge.EVENT_BUS.addListener(BridgeClaims::onLevelTick);
         NeoForge.EVENT_BUS.addListener(HardlightUpgradeMenu::onCapacityCardUse);
-        NeoForge.EVENT_BUS.addListener(dev.oculifelis.appliedhardlight.block.HoloPedestalBlock::onSneakBucketUse);
-        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGH, dev.oculifelis.appliedhardlight.block.BridgeProjectorBlock::onWrenchUse);
-        NeoForge.EVENT_BUS.addListener(dev.oculifelis.appliedhardlight.block.HardlightClimb::onPlayerTick);
+        if (AHFeatures.HOLO_CRAFTING.on()) {
+            NeoForge.EVENT_BUS.addListener(dev.oculifelis.appliedhardlight.block.HoloPedestalBlock::onSneakBucketUse);
+        }
+        if (AHFeatures.HARDLIGHT_BRIDGES.on()) {
+            NeoForge.EVENT_BUS.addListener(BridgeClaims::onLevelTick);
+            NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGH, dev.oculifelis.appliedhardlight.block.BridgeProjectorBlock::onWrenchUse);
+            NeoForge.EVENT_BUS.addListener(dev.oculifelis.appliedhardlight.block.HardlightClimb::onPlayerTick);
+        }
+    }
+
+    /**
+     * One built-in client pack per switched-off group. Each sits on top and swaps that group's guide pages for
+     * hidden or trimmed copies, so the guides never show blocks that are not in the game.
+     */
+    private void addFeaturePacks(AddPackFindersEvent event) {
+        for (AHFeatures f : AHFeatures.values()) {
+            if (f.on()) continue;
+            event.addPackFinders(id("featurepacks/" + f.key()), PackType.CLIENT_RESOURCES,
+                    Component.translatable("pack.appliedhardlight.feature_off." + f.key()),
+                    PackSource.BUILT_IN, true, Pack.Position.TOP);
+        }
     }
 
     public static ResourceLocation id(String path) {
@@ -63,20 +104,31 @@ public class AppliedHardlightMod {
 
     private void registerUpgrades(FMLCommonSetupEvent event) {
         event.enqueueWork(() -> {
-            Upgrades.add(AEItems.CAPACITY_CARD, AHBlocks.BRIDGE_PROJECTOR.get(), BridgeProjectorBlockEntity.CAPACITY_SLOTS);
-            Upgrades.add(AEItems.CAPACITY_CARD, AHBlocks.HARDLIGHT_EMITTER.get(), HardlightEmitterBlockEntity.CAPACITY_SLOTS);
-            Upgrades.add(AEItems.SPEED_CARD, AHBlocks.HOLO_CORE.get(), dev.oculifelis.appliedhardlight.block.entity.HoloCoreBlockEntity.ACCELERATION_SLOTS);
+            if (AHBlocks.BRIDGE_PROJECTOR.isBound())
+                Upgrades.add(AEItems.CAPACITY_CARD, AHBlocks.BRIDGE_PROJECTOR.get(), BridgeProjectorBlockEntity.CAPACITY_SLOTS);
+            if (AHBlocks.HARDLIGHT_EMITTER.isBound())
+                Upgrades.add(AEItems.CAPACITY_CARD, AHBlocks.HARDLIGHT_EMITTER.get(), HardlightEmitterBlockEntity.CAPACITY_SLOTS);
+            if (AHBlocks.HOLO_CORE.isBound())
+                Upgrades.add(AEItems.SPEED_CARD, AHBlocks.HOLO_CORE.get(), dev.oculifelis.appliedhardlight.block.entity.HoloCoreBlockEntity.ACCELERATION_SLOTS);
         });
     }
 
     private void registerCapabilities(RegisterCapabilitiesEvent event) {
-        event.registerBlockEntity(AECapabilities.IN_WORLD_GRID_NODE_HOST, AHBlockEntities.HARDLIGHT_EMITTER.get(), (be, ctx) -> be);
-        event.registerBlockEntity(AECapabilities.IN_WORLD_GRID_NODE_HOST, AHBlockEntities.HOLO_CORE.get(), (be, ctx) -> be);
-        event.registerBlockEntity(AECapabilities.CRAFTING_MACHINE, AHBlockEntities.HOLO_CORE.get(), (be, side) -> be);
-        event.registerBlockEntity(AECapabilities.IN_WORLD_GRID_NODE_HOST, AHBlockEntities.HOLO_PEDESTAL.get(), (be, ctx) -> be);
-        event.registerBlockEntity(AECapabilities.IN_WORLD_GRID_NODE_HOST, AHBlockEntities.BRIDGE_PROJECTOR.get(), (be, ctx) -> be);
-        event.registerBlockEntity(AECapabilities.IN_WORLD_GRID_NODE_HOST, AHBlockEntities.GRID_HOLOTABLE.get(), (be, ctx) -> be);
-        event.registerBlockEntity(AECapabilities.IN_WORLD_GRID_NODE_HOST, AHBlockEntities.FLUX_CONDUIT_LENS.get(), (be, ctx) -> be);
+        if (AHFeatures.OPTICAL_NETWORK.on()) {
+            event.registerBlockEntity(AECapabilities.IN_WORLD_GRID_NODE_HOST, AHBlockEntities.HARDLIGHT_EMITTER.get(), (be, ctx) -> be);
+            event.registerBlockEntity(AECapabilities.IN_WORLD_GRID_NODE_HOST, AHBlockEntities.FLUX_CONDUIT_LENS.get(), (be, ctx) -> be);
+        }
+        if (AHFeatures.HOLO_CRAFTING.on()) {
+            event.registerBlockEntity(AECapabilities.IN_WORLD_GRID_NODE_HOST, AHBlockEntities.HOLO_CORE.get(), (be, ctx) -> be);
+            event.registerBlockEntity(AECapabilities.CRAFTING_MACHINE, AHBlockEntities.HOLO_CORE.get(), (be, side) -> be);
+            event.registerBlockEntity(AECapabilities.IN_WORLD_GRID_NODE_HOST, AHBlockEntities.HOLO_PEDESTAL.get(), (be, ctx) -> be);
+        }
+        if (AHFeatures.HARDLIGHT_BRIDGES.on()) {
+            event.registerBlockEntity(AECapabilities.IN_WORLD_GRID_NODE_HOST, AHBlockEntities.BRIDGE_PROJECTOR.get(), (be, ctx) -> be);
+        }
+        if (AHFeatures.GRID_HOLOTABLE.on()) {
+            event.registerBlockEntity(AECapabilities.IN_WORLD_GRID_NODE_HOST, AHBlockEntities.GRID_HOLOTABLE.get(), (be, ctx) -> be);
+        }
     }
 
     private void onAddReloadListeners(AddReloadListenerEvent event) {

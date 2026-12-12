@@ -1,4 +1,10 @@
 {
+  "neoforge:conditions": [
+    {
+      "type": "appliedhardlight:feature",
+      "feature": "grid_holotable"
+    }
+  ],
   "type": "minecraft:block",
   "pools": [
     {

@@ -1,4 +1,14 @@
 {
+  "neoforge:conditions": [
+    {
+      "type": "appliedhardlight:feature",
+      "feature": "optical_network"
+    },
+    {
+      "type": "appliedhardlight:feature",
+      "feature": "hardlight_bridges"
+    }
+  ],
   "display": {
     "icon": {
       "id": "appliedhardlight:bridge_projector"

@@ -1,4 +1,10 @@
 {
+  "neoforge:conditions": [
+    {
+      "type": "appliedhardlight:feature",
+      "feature": "prism_dye_card"
+    }
+  ],
   "type": "minecraft:crafting_shapeless",
   "ingredients": [
     {

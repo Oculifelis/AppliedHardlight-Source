@@ -13,4 +13,5 @@ Applied Hardlight brings ME network logistics into glowing 3D space. Instead of 
 * [Optical Beams & Mirrors](appliedhardlight:optical-beams)
 * [Holo-Core & Pedestals](appliedhardlight:holographic-crafting)
 * [Hardlight Bridges](appliedhardlight:hardlight-bridges)
-* [Holotable & Themes](appliedhardlight:holotable-and-themes)
+* [Grid Holotable](appliedhardlight:grid-holotable)
+* [Prism Themes](appliedhardlight:prism-themes)

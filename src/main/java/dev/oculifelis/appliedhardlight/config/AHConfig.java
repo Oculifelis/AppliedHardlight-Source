@@ -6,6 +6,15 @@ public final class AHConfig {
     public static final ModConfigSpec SERVER_SPEC;
     public static final ModConfigSpec CLIENT_SPEC;
 
+    /** Feature switches, read once at game start (file appliedhardlight-common.toml). */
+    public static final ModConfigSpec FEATURES_SPEC;
+    public static final String FEATURES_FILE = "appliedhardlight-common.toml";
+    public static final ModConfigSpec.BooleanValue OPTICAL_NETWORK;
+    public static final ModConfigSpec.BooleanValue HOLO_CRAFTING;
+    public static final ModConfigSpec.BooleanValue HARDLIGHT_BRIDGES;
+    public static final ModConfigSpec.BooleanValue GRID_HOLOTABLE;
+    public static final ModConfigSpec.BooleanValue PRISM_DYE_CARD;
+
     public static final ModConfigSpec.IntValue MAX_BEAM_RANGE;
     public static final ModConfigSpec.IntValue MAX_MIRROR_HOPS;
     public static final ModConfigSpec.IntValue MAX_BRIDGE_SPAN;
@@ -25,6 +34,29 @@ public final class AHConfig {
     public static final ModConfigSpec.EnumValue<BridgeTileStyle> BRIDGE_TILE_STYLE;
 
     static {
+        ModConfigSpec.Builder features = new ModConfigSpec.Builder();
+        features.comment("Feature groups. Read once when the game starts, so a change needs a restart.",
+                "A switched-off group registers no blocks, items or block entities and runs none of its code.",
+                "Its recipes, advancements, loot tables and guide pages are left out too.",
+                "A server and every player joining it need the same switches.",
+                "The Optic Linker has no switch: it links beams and copies colors for every group.",
+                "Color themes, craft overrides and the bridge and beam block tags are datapack JSON,",
+                "so datapacks control those and they have no switch here.")
+                .push("features");
+        OPTICAL_NETWORK = features.comment("Hardlight Optical Emitters, Fluix Relay Mirrors and the ME Flux Conduit Lens.")
+                .define("opticalNetwork", true);
+        HOLO_CRAFTING = features.comment("The ME Holo-Core (crafting for Pattern Providers and the job display) and the ME Holo-Pedestal.")
+                .define("holoCrafting", true);
+        HARDLIGHT_BRIDGES = features.comment("The ME Hardlight Bridge Projector, its bridge and wall tiles, wall climbing and wrench turning.")
+                .define("hardlightBridges", true);
+        GRID_HOLOTABLE = features.comment("The ME Grid Holotable and its live network map.")
+                .define("gridHolotable", true);
+        PRISM_DYE_CARD = features.comment("The Prism Theme Card, which sets the color theme of hardlight blocks.",
+                        "With it off, the Optic Linker still copies colors between blocks.")
+                .define("prismDyeCard", true);
+        features.pop();
+        FEATURES_SPEC = features.build();
+
         ModConfigSpec.Builder server = new ModConfigSpec.Builder();
         server.push("optical_network");
         MAX_BEAM_RANGE = server.comment("Maximum blocks per direct optical beam hop.")
@@ -55,10 +87,14 @@ public final class AHConfig {
 
         ModConfigSpec.Builder client = new ModConfigSpec.Builder();
         client.push("visuals");
-        MAX_VISIBLE_PACKETS_PER_BEAM = client.defineInRange("maxVisiblePacketsPerBeam", 6, 1, 24);
-        BEAM_BLOOM_INTENSITY = client.defineInRange("beamBloomIntensity", 1.0, 0.1, 2.0);
-        ENABLE_ASSEMBLER_ARCS = client.define("enableAssemblerArcs", true);
-        PEDESTAL_TEXT_SCALE = client.defineInRange("pedestalTextScale", 1.0, 0.5, 2.0);
+        MAX_VISIBLE_PACKETS_PER_BEAM = client.comment("Most item packets drawn flying along one optical beam at a time.")
+                .defineInRange("maxVisiblePacketsPerBeam", 6, 1, 24);
+        BEAM_BLOOM_INTENSITY = client.comment("How bright optical beams glow and how many sparks hardlight blocks give off.")
+                .defineInRange("beamBloomIntensity", 1.0, 0.1, 2.0);
+        ENABLE_ASSEMBLER_ARCS = client.comment("Draw the fluix arcs from Molecular Assemblers to a Holo-Core while it shows a job.")
+                .define("enableAssemblerArcs", true);
+        PEDESTAL_TEXT_SCALE = client.comment("Size of the stock count text above a Holo-Pedestal.")
+                .defineInRange("pedestalTextScale", 1.0, 0.5, 2.0);
         DISPLAY_EFFECT = client.comment("Effect around items shown on the Holo-Pedestal and Holo-Core.",
                         "GLOW: soft light under the item. SPARKLE: small twinkles beside it. NONE: the item alone.")
                 .defineEnum("displayEffect", DisplayEffect.GLOW);

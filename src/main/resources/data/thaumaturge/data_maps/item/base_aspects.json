@@ -6,6 +6,10 @@
         {
           "type": "neoforge:mod_loaded",
           "modid": "thaumaturge"
+        },
+        {
+          "type": "appliedhardlight:feature",
+          "feature": "optical_network"
         }
       ],
       "value": [
@@ -32,6 +36,10 @@
         {
           "type": "neoforge:mod_loaded",
           "modid": "thaumaturge"
+        },
+        {
+          "type": "appliedhardlight:feature",
+          "feature": "optical_network"
         }
       ],
       "value": [
@@ -58,6 +66,10 @@
         {
           "type": "neoforge:mod_loaded",
           "modid": "thaumaturge"
+        },
+        {
+          "type": "appliedhardlight:feature",
+          "feature": "holo_crafting"
         }
       ],
       "value": [
@@ -84,6 +96,10 @@
         {
           "type": "neoforge:mod_loaded",
           "modid": "thaumaturge"
+        },
+        {
+          "type": "appliedhardlight:feature",
+          "feature": "holo_crafting"
         }
       ],
       "value": [
@@ -110,6 +126,10 @@
         {
           "type": "neoforge:mod_loaded",
           "modid": "thaumaturge"
+        },
+        {
+          "type": "appliedhardlight:feature",
+          "feature": "hardlight_bridges"
         }
       ],
       "value": [
@@ -136,6 +156,10 @@
         {
           "type": "neoforge:mod_loaded",
           "modid": "thaumaturge"
+        },
+        {
+          "type": "appliedhardlight:feature",
+          "feature": "grid_holotable"
         }
       ],
       "value": [
@@ -162,6 +186,10 @@
         {
           "type": "neoforge:mod_loaded",
           "modid": "thaumaturge"
+        },
+        {
+          "type": "appliedhardlight:feature",
+          "feature": "optical_network"
         }
       ],
       "value": [
@@ -210,6 +238,10 @@
         {
           "type": "neoforge:mod_loaded",
           "modid": "thaumaturge"
+        },
+        {
+          "type": "appliedhardlight:feature",
+          "feature": "prism_dye_card"
         }
       ],
       "value": [
