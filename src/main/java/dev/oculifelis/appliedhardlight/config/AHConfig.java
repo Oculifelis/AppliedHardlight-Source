@@ -70,6 +70,7 @@ public final class AHConfig {
         BRIDGE_TILE_STYLE = client.comment("Pattern on hardlight bridge tiles.",
                         "CLASSIC: the original striped field. HEX: hex cells. SCAN: scan panels. CIRCUIT: circuit plate.",
                         "CHEVRONS: caution chevrons. STARFIELD: a field of stars. WEAVE: woven lattice.",
+                        "DATA_RAIN: falling data. LIGHT_STREAKS: streaks of light. PULSE_PADS: pulsing pads.",
                         "Every pattern except CLASSIC takes the theme color of the Bridge Projector.")
                 .defineEnum("bridgeTileStyle", BridgeTileStyle.CLASSIC);
         client.pop();
