@@ -1,0 +1,11 @@
+{
+  "title": "Applied Hardlight",
+  "icon": "appliedhardlight:optic_linker",
+  "chapters": [
+    {
+      "id": "network",
+      "title": "ME network builds",
+      "icon": "appliedhardlight:optic_linker"
+    }
+  ]
+}

@@ -1,15 +1,14 @@
 ---
 navigation:
   parent: appliedhardlight:appliedhardlight-index.md
-  title: Holotable & Themes
+  title: Grid Holotable
   icon: appliedhardlight:grid_holotable
   position: 40
 item_ids:
 - appliedhardlight:grid_holotable
-- appliedhardlight:prism_dye_card
 ---
 
-# Grid Holotable & Prism Themes
+# Grid Holotable
 
 <BlockImage id="appliedhardlight:grid_holotable" scale="6" />
 
@@ -20,7 +19,4 @@ The **ME Grid Holotable** renders a live 3D topological map of connected ME node
   <IsometricCamera yaw="195" pitch="30" />
 </GameScene>
 
-Sneak-right-click with a **Prism Theme Card** in air to cycle through built-in and datapack color themes (Fluix, Certus, Emerald, Amber, Crimson, Pearl), then right-click any Applied Hardlight block to recolor its beams and holograms.
-
 <RecipeFor id="appliedhardlight:grid_holotable" />
-<RecipeFor id="appliedhardlight:prism_dye_card" />

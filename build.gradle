@@ -52,7 +52,15 @@ neoForge {
             type = "gameTestServer"
             gameDirectory = project.file('run-gametest')
             jvmArgument '-XX:ActiveProcessorCount=4'
-            systemProperty 'neoforge.enabledGameTestNamespaces', 'appliedhardlight_test'
+            systemProperty 'neoforge.enabledGameTestNamespaces', 'appliedhardlight_test,appliedhardlight_cfg'
+        }
+        // Boot check with every feature group switched off: only the switch tests run.
+        gameTestServerOff {
+            type = "gameTestServer"
+            gameDirectory = project.file('run-gametest-off')
+            jvmArgument '-XX:ActiveProcessorCount=4'
+            systemProperty 'neoforge.enabledGameTestNamespaces', 'appliedhardlight_cfg'
+            systemProperty 'appliedhardlight.expectAllOff', 'true'
         }
         configureEach {
             logLevel = org.slf4j.event.Level.INFO
@@ -72,6 +80,24 @@ neoForge {
 neoForge.addModdingDependenciesTo(sourceSets.gametest)
 neoForge.runs.client.loadedMods = [neoForge.mods.appliedhardlight, neoForge.mods.appliedhardlight_test]
 neoForge.runs.gameTestServer.loadedMods = [neoForge.mods.appliedhardlight, neoForge.mods.appliedhardlight_test]
+neoForge.runs.gameTestServerOff.loadedMods = [neoForge.mods.appliedhardlight, neoForge.mods.appliedhardlight_test]
+
+// Writes an appliedhardlight-common.toml with every switch off into the off run before it starts.
+var writeFeaturesOffConfig = tasks.register("writeFeaturesOffConfig") {
+    var target = project.file('run-gametest-off/config/appliedhardlight-common.toml')
+    outputs.upToDateWhen { false }
+    doLast {
+        target.parentFile.mkdirs()
+        target.text = '''[features]
+opticalNetwork = false
+holoCrafting = false
+hardlightBridges = false
+gridHolotable = false
+prismDyeCard = false
+'''
+    }
+}
+tasks.matching { it.name == 'runGameTestServerOff' }.configureEach { dependsOn writeFeaturesOffConfig }
 
 var generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {
     var replaceProperties = [

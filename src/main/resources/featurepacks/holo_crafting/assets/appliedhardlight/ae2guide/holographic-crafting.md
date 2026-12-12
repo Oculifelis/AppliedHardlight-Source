@@ -1,0 +1,3 @@
+# Holo-Core & Holo-Pedestals
+
+This feature is switched off in appliedhardlight-common.toml.
