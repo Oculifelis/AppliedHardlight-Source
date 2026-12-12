@@ -71,6 +71,8 @@ public final class AHConfig {
                         "CLASSIC: the original striped field. HEX: hex cells. SCAN: scan panels. CIRCUIT: circuit plate.",
                         "CHEVRONS: caution chevrons. STARFIELD: a field of stars. WEAVE: woven lattice.",
                         "DATA_RAIN: falling data. LIGHT_STREAKS: streaks of light. PULSE_PADS: pulsing pads.",
+                        "CRYSTAL_FACETS: crystal facets. RUNE_GLYPHS: rune glyphs. HERRINGBONE: herringbone parquet.",
+                        "WAVEFORM: a moving waveform. BRAIDED_ENERGY: braided energy.",
                         "Every pattern except CLASSIC takes the theme color of the Bridge Projector.")
                 .defineEnum("bridgeTileStyle", BridgeTileStyle.CLASSIC);
         client.pop();

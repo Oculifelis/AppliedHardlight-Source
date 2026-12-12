@@ -62,5 +62,5 @@
   "hud.appliedhardlight.linker_preview.same_block": "Bound block",
   "hud.appliedhardlight.linker_preview.no_source": "The bound block is gone",
   "appliedhardlight.configuration.bridgeTileStyle": "Bridge Tile Pattern",
-  "appliedhardlight.configuration.bridgeTileStyle.tooltip": "Pattern on hardlight bridge tiles. Classic keeps the original striped field. Hex, Scan, Circuit, Chevrons, Starfield, Weave, Data Rain, Light Streaks and Pulse Pads take the theme color of the Bridge Projector."
+  "appliedhardlight.configuration.bridgeTileStyle.tooltip": "Pattern on hardlight bridge tiles. Classic keeps the original striped field. Hex, Scan, Circuit, Chevrons, Starfield, Weave, Data Rain, Light Streaks, Pulse Pads, Crystal Facets, Rune Glyphs, Herringbone, Waveform and Braided Energy take the theme color of the Bridge Projector."
 }
