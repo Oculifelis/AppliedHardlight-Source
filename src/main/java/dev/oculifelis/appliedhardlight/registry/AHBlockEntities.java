@@ -8,6 +8,9 @@ import dev.oculifelis.appliedhardlight.block.entity.GridHolotableBlockEntity;
 import dev.oculifelis.appliedhardlight.block.entity.HardlightEmitterBlockEntity;
 import dev.oculifelis.appliedhardlight.block.entity.HoloCoreBlockEntity;
 import dev.oculifelis.appliedhardlight.block.entity.HoloPedestalBlockEntity;
+import dev.oculifelis.appliedhardlight.block.entity.HardlightBarrierBlockEntity;
+import dev.oculifelis.appliedhardlight.block.entity.HoloGridProjectorBlockEntity;
+import dev.oculifelis.appliedhardlight.block.entity.HoloSignBlockEntity;
 import dev.oculifelis.appliedhardlight.config.AHFeatures;
 import java.util.function.Supplier;
 import net.minecraft.core.registries.Registries;
@@ -52,6 +55,18 @@ public final class AHBlockEntities {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<FluxConduitLensBlockEntity>> FLUX_CONDUIT_LENS =
             type(AHFeatures.OPTICAL_NETWORK, "flux_conduit_lens", () ->
                     BlockEntityType.Builder.of(FluxConduitLensBlockEntity::new, AHBlocks.FLUX_CONDUIT_LENS.get()).build(null));
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<HardlightBarrierBlockEntity>> HARDLIGHT_BARRIER =
+            type(AHFeatures.HARDLIGHT_BARRIERS, "hardlight_barrier", () ->
+                    BlockEntityType.Builder.of(HardlightBarrierBlockEntity::new, AHBlocks.HARDLIGHT_BARRIER.get()).build(null));
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<HoloSignBlockEntity>> HOLO_SIGN =
+            type(AHFeatures.HOLO_SIGNS, "holo_sign", () ->
+                    BlockEntityType.Builder.of(HoloSignBlockEntity::new, AHBlocks.HOLO_SIGN.get()).build(null));
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<HoloGridProjectorBlockEntity>> HOLO_GRID_PROJECTOR =
+            type(AHFeatures.HOLO_SIGNS, "holo_grid_projector", () ->
+                    BlockEntityType.Builder.of(HoloGridProjectorBlockEntity::new, AHBlocks.HOLO_GRID_PROJECTOR.get()).build(null));
 
     private AHBlockEntities() {}
 }

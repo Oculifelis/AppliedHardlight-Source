@@ -74,6 +74,10 @@ public final class AHClientEvents {
         if (AHFeatures.GRID_HOLOTABLE.on()) {
             event.registerBlockEntityRenderer(AHBlockEntities.GRID_HOLOTABLE.get(), GridHolotableBER::new);
         }
+        if (AHFeatures.HOLO_SIGNS.on()) {
+            event.registerBlockEntityRenderer(AHBlockEntities.HOLO_SIGN.get(), dev.oculifelis.appliedhardlight.client.renderer.HoloSignBER::new);
+            event.registerBlockEntityRenderer(AHBlockEntities.HOLO_GRID_PROJECTOR.get(), dev.oculifelis.appliedhardlight.client.renderer.HoloGridProjectorBER::new);
+        }
         NeoForge.EVENT_BUS.addListener(AHClientEvents::onRenderWorldLast);
     }
 

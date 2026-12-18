@@ -13,7 +13,9 @@ public enum AHFeatures {
     HOLO_CRAFTING("holo_crafting", AHConfig.HOLO_CRAFTING),
     HARDLIGHT_BRIDGES("hardlight_bridges", AHConfig.HARDLIGHT_BRIDGES),
     GRID_HOLOTABLE("grid_holotable", AHConfig.GRID_HOLOTABLE),
-    PRISM_DYE_CARD("prism_dye_card", AHConfig.PRISM_DYE_CARD);
+    PRISM_DYE_CARD("prism_dye_card", AHConfig.PRISM_DYE_CARD),
+    HARDLIGHT_BARRIERS("hardlight_barriers", AHConfig.HARDLIGHT_BARRIERS),
+    HOLO_SIGNS("holo_signs", AHConfig.HOLO_SIGNS);
 
     private final String key;
     private final ModConfigSpec.BooleanValue value;

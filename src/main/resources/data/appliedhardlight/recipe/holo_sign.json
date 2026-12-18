@@ -1,0 +1,28 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "appliedhardlight:feature",
+      "feature": "holo_signs"
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "GGG",
+    "FPF"
+  ],
+  "key": {
+    "G": {
+      "item": "ae2:quartz_glass"
+    },
+    "F": {
+      "item": "ae2:fluix_crystal"
+    },
+    "P": {
+      "item": "ae2:calculation_processor"
+    }
+  },
+  "result": {
+    "id": "appliedhardlight:holo_sign",
+    "count": 4
+  }
+}

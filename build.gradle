@@ -94,6 +94,8 @@ holoCrafting = false
 hardlightBridges = false
 gridHolotable = false
 prismDyeCard = false
+hardlightBarriers = false
+holoSigns = false
 '''
     }
 }
