@@ -70,7 +70,7 @@ public final class AHConfig {
         server.pop();
 
         server.push("hardlight_devices");
-        MAX_BRIDGE_SPAN = server.comment("Maximum length of a projected Hardlight Bridge or Force-Door.")
+        MAX_BRIDGE_SPAN = server.comment("Maximum length of a projected Hardlight Bridge.")
                 .defineInRange("maxBridgeSpan", 24, 1, 64);
         BRIDGE_TILE_POWER = server.comment("AE/t drawn per active projected Hardlight Tile.")
                 .defineInRange("bridgeTilePower", 2.0, 0.0, 100.0);

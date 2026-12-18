@@ -27,7 +27,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE {
     public enum Status implements StringRepresentable {
@@ -159,6 +161,14 @@ public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE {
                     be.ensureTile(server, tile);
                 }
             }
+            be.fillMissingCells(server, state, Math.min(be.currentSpan, maxSpan));
+        }
+
+        if (be.currentSpan > maxSpan) {
+            // The span limit was lowered: pull the far rows back to it.
+            be.retractStep(server, 2);
+            be.updateStatus(server, Status.ACTIVE);
+            return;
         }
 
         Direction facing = state.getValue(BridgeProjectorBlock.FACING);
@@ -210,10 +220,42 @@ public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE {
         return st.isAir() || st.is(AHTags.BRIDGE_REPLACEABLE) || st.is(AHBlocks.HARDLIGHT_TILE.get());
     }
 
-    private void addTile(ServerLevel level, BlockPos tile) {
-        if (ensureTile(level, tile) && !projectedTiles.contains(tile)) {
-            projectedTiles.add(tile);
+    /** Row number of a cell, counted from the projector along its facing. */
+    private int rowOf(BlockPos tile) {
+        Direction facing = getBlockState().getValue(BridgeProjectorBlock.FACING);
+        return Math.abs(facing.getAxis().choose(tile.getX() - worldPosition.getX(),
+                tile.getY() - worldPosition.getY(), tile.getZ() - worldPosition.getZ()));
+    }
+
+    /** Adds a cell, keeping the list in row order so retraction always starts at the far end. */
+    private boolean addTile(ServerLevel level, BlockPos tile) {
+        if (!ensureTile(level, tile) || projectedTiles.contains(tile)) return false;
+        int row = rowOf(tile);
+        int i = projectedTiles.size();
+        while (i > 0 && rowOf(projectedTiles.get(i - 1)) > row) i--;
+        projectedTiles.add(i, tile);
+        return true;
+    }
+
+    /**
+     * Puts back missing cells of rows that are already out: cells cut by a short power loss, and side cells
+     * skipped while their chunk was unloaded or their space was blocked.
+     */
+    private void fillMissingCells(ServerLevel level, BlockState state, int rows) {
+        if (rows <= 0) return;
+        Direction facing = state.getValue(BridgeProjectorBlock.FACING);
+        Direction sideAxis = BridgeProjectorBlock.sideDir(facing, wallAxis);
+        int halfWidth = getBridgeHalfWidth();
+        Set<BlockPos> present = new HashSet<>(projectedTiles);
+        boolean added = false;
+        for (int dist = 1; dist <= rows; dist++) {
+            BlockPos center = worldPosition.relative(facing, dist);
+            for (int offset = -halfWidth; offset <= halfWidth; offset++) {
+                BlockPos cell = center.relative(sideAxis, offset);
+                if (!present.contains(cell) && canOccupy(level, cell) && addTile(level, cell)) added = true;
+            }
         }
+        if (added) setChanged();
     }
 
     private boolean ensureTile(ServerLevel level, BlockPos tile) {
@@ -232,14 +274,7 @@ public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE {
             BridgeClaims.get(level).release(level, worldPosition, last);
             removed++;
         }
-        if (projectedTiles.isEmpty()) {
-            currentSpan = 0;
-        } else {
-            Direction facing = getBlockState().getValue(BridgeProjectorBlock.FACING);
-            BlockPos end = projectedTiles.getLast();
-            currentSpan = Math.abs(facing.getAxis().choose(end.getX() - worldPosition.getX(),
-                    end.getY() - worldPosition.getY(), end.getZ() - worldPosition.getZ()));
-        }
+        currentSpan = projectedTiles.isEmpty() ? 0 : rowOf(projectedTiles.getLast());
         if (removed > 0) setChanged();
     }
 

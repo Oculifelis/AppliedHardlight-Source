@@ -57,6 +57,8 @@ public final class AHBlocks {
                     .sound(SoundType.GLASS)
                     .lightLevel(s -> 7)
                     .noOcclusion()
+                    .isSuffocating((s, l, p) -> false)
+                    .isViewBlocking((s, l, p) -> false)
                     .noLootTable()));
 
     public static final DeferredBlock<GridHolotableBlock> GRID_HOLOTABLE =

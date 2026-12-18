@@ -24,7 +24,7 @@ public final class HardlightSparks {
 
     public static final class Slot {
         public long lastTick = Long.MIN_VALUE;
-        public long lastBurst = Long.MIN_VALUE;
+        public long lastBurst = -100L;
         public int span = -1;
         public int lastSpan = -1;
         /** Game tick when the bridge span last changed (bridge moving). */

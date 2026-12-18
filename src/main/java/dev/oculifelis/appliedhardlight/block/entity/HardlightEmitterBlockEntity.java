@@ -23,7 +23,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
@@ -174,6 +173,7 @@ public class HardlightEmitterBlockEntity extends UpgradableHardlightGridBE {
         if (level == null || level.isClientSide || !mainNode.isReady()) return;
         if (nextHopPos == null) {
             destroyOpticalConnection();
+            mainNode.setIdlePowerUsage(AHConfig.EMITTER_BASE_POWER.get());
             if (beamActive || !resolvedPath.isEmpty()) {
                 beamActive = false;
                 resolvedPath.clear();
@@ -237,6 +237,7 @@ public class HardlightEmitterBlockEntity extends UpgradableHardlightGridBE {
                 destroyOpticalConnection();
                 beamActive = false;
                 resolvedPath.clear();
+                mainNode.setIdlePowerUsage(AHConfig.EMITTER_BASE_POWER.get());
             }
         } else {
             destroyOpticalConnection();
@@ -279,24 +280,29 @@ public class HardlightEmitterBlockEntity extends UpgradableHardlightGridBE {
     /** First block between the two block centres that stops a beam, or null when the way is clear. */
     @Nullable
     public static BlockPos firstBlocker(Level level, BlockPos from, BlockPos to) {
-        Vec3 start = Vec3.atCenterOf(from);
-        Vec3 end = Vec3.atCenterOf(to);
-        Vec3 diff = end.subtract(start);
-        double dist = diff.length();
-        if (dist < 0.5) return null;
-        int steps = Math.max(2, (int) Math.ceil(dist * 3.0));
-        BlockPos lastChecked = from;
-        for (int i = 1; i < steps; i++) {
-            double t = (double) i / steps;
-            BlockPos p = BlockPos.containing(start.add(diff.scale(t)));
-            if (p.equals(from) || p.equals(to) || p.equals(lastChecked)) continue;
-            lastChecked = p;
+        if (from.equals(to)) return null;
+        // Visit every block the line between the two centres passes through, in order.
+        int x = from.getX(), y = from.getY(), z = from.getZ();
+        int dx = to.getX() - x, dy = to.getY() - y, dz = to.getZ() - z;
+        int sx = Integer.signum(dx), sy = Integer.signum(dy), sz = Integer.signum(dz);
+        double stepX = dx == 0 ? Double.POSITIVE_INFINITY : 1.0 / Math.abs(dx);
+        double stepY = dy == 0 ? Double.POSITIVE_INFINITY : 1.0 / Math.abs(dy);
+        double stepZ = dz == 0 ? Double.POSITIVE_INFINITY : 1.0 / Math.abs(dz);
+        double nextX = stepX * 0.5, nextY = stepY * 0.5, nextZ = stepZ * 0.5;
+        final double eps = 1.0e-9;
+        while (true) {
+            double t = Math.min(nextX, Math.min(nextY, nextZ));
+            if (t >= 1.0 - eps) return null;
+            if (nextX <= t + eps) { x += sx; nextX += stepX; }
+            if (nextY <= t + eps) { y += sy; nextY += stepY; }
+            if (nextZ <= t + eps) { z += sz; nextZ += stepZ; }
+            BlockPos p = new BlockPos(x, y, z);
+            if (p.equals(to)) return null;
+            // An unloaded block counts as blocking, so a check never loads a chunk.
+            if (!level.isLoaded(p)) return p;
             BlockState st = level.getBlockState(p);
-            if (!st.isAir() && !st.is(AHTags.BEAM_PASSABLE)) {
-                return p;
-            }
+            if (!st.isAir() && !st.is(AHTags.BEAM_PASSABLE)) return p;
         }
-        return null;
     }
 
     @Override

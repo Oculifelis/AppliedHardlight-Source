@@ -44,7 +44,7 @@
   "tooltip.appliedhardlight.hardlight_emitter": "Beams ME channels through open air. Link with Optic Linker; install a Capacity Card in its upgrades for 32 channels.",
   "tooltip.appliedhardlight.fluix_mirror": "Reflects Hardlight Optical Beams around corners with zero channel cost.",
   "tooltip.appliedhardlight.holo_core": "Laser-prints live ME autocrafts in 3D and crafts for adjacent Pattern Providers. Right-click while idle with any item for Showcase Mode, or empty-handed for Acceleration Card slots.",
-  "tooltip.appliedhardlight.holo_pedestal": "Projects live ME item or fluid stock. Click to withdraw, left-click to deposit, sneak-click to autocraft.",
+  "tooltip.appliedhardlight.holo_pedestal": "Projects live ME item or fluid stock. Left-click to withdraw, right-click with the item to deposit, sneak-right-click with an empty hand to autocraft.",
   "tooltip.appliedhardlight.bridge_projector": "Projects solid hardlight walkways. Install Capacity Cards in its upgrades for widths up to 9 blocks; sneak-click empty hand to invert redstone.",
   "tooltip.appliedhardlight.grid_holotable": "Maps connected ME nodes and live channel load in 3D. Right-click to cycle zoom.",
   "tooltip.appliedhardlight.flux_conduit_lens": "Pulses with color-coded light rings whenever ME traffic crosses its grid.",
