@@ -151,7 +151,7 @@ public class HoloPedestalBER implements BlockEntityRenderer<HoloPedestalBlockEnt
             pose.translate(0.5, 1.72 + bob, 0.5);
             pose.mulPose(camera.orientation);
             float sc = 0.018f * s.textScale;
-            pose.scale(-sc, -sc, sc);
+            pose.scale(sc, -sc, sc);
             float xOff = -font.width(s.label) / 2.0f;
             int color = 0xFF000000 | theme.coreColor();
             collector.submitText(pose, xOff, 0, Component.literal(s.label).getVisualOrderText(),

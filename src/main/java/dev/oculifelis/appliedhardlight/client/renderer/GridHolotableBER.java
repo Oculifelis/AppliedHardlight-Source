@@ -111,7 +111,7 @@ public class GridHolotableBER implements BlockEntityRenderer<GridHolotableBlockE
         pose.translate(0.5, 1.66, 0.5);
         pose.mulPose(camera.orientation);
         float ts = 0.013f;
-        pose.scale(-ts, -ts, ts);
+        pose.scale(ts, -ts, ts);
         collector.submitText(pose, -font.width(header) / 2.0f, 0, Component.literal(header).getVisualOrderText(),
                 false, Font.DisplayMode.NORMAL, HardlightVfx.fullBright(), 0xFF000000 | theme.coreColor(), 0x55000000, 0);
         pose.popPose();
