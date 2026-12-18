@@ -3,6 +3,7 @@ package dev.oculifelis.appliedhardlight.block.entity;
 import appeng.api.networking.IGrid;
 import appeng.api.networking.IGridConnection;
 import appeng.api.networking.IGridNode;
+import appeng.parts.AEBasePart;
 import com.mojang.serialization.Codec;
 import dev.oculifelis.appliedhardlight.config.AHConfig;
 import dev.oculifelis.appliedhardlight.registry.AHBlockEntities;
@@ -14,6 +15,8 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -67,7 +70,8 @@ public class GridHolotableBlockEntity extends AbstractHardlightGridBE {
         Map<IGridNode, Integer> nodeIndex = new HashMap<>();
 
         for (IGridNode node : grid.getNodes()) {
-            if (node.getOwner() instanceof BlockEntity ownerBe) {
+            // Cables and other parts own their nodes themselves; place them at their cable bus.
+            if (hostOf(node.getOwner()) instanceof BlockEntity ownerBe && ownerBe.getLevel() == level) {
                 BlockPos p = ownerBe.getBlockPos();
                 if (p.distSqr(worldPosition) > rSq) continue;
                 int used = node.getUsedChannels();
@@ -112,6 +116,13 @@ public class GridHolotableBlockEntity extends AbstractHardlightGridBE {
             totalGridChannels = usedTotal;
             syncToClient();
         }
+    }
+
+    @Nullable
+    private static BlockEntity hostOf(Object owner) {
+        if (owner instanceof BlockEntity be) return be;
+        if (owner instanceof AEBasePart part) return part.getBlockEntity();
+        return null;
     }
 
     public int[] getPackedNodes() { return packedNodes; }

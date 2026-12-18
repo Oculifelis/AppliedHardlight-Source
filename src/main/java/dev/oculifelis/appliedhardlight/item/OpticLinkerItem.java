@@ -79,11 +79,13 @@ public class OpticLinkerItem extends Item {
     }
 
     private static boolean isBeamLink(BlockEntity srcBe, @Nullable BlockEntity targetBe) {
-        return isBeamBlock(srcBe) && (targetBe == null || !isThemedBlock(targetBe) || isBeamBlock(targetBe));
+        return isBeamBlock(srcBe) && targetBe != null && isBeamBlock(targetBe);
     }
 
     public static LinkCheck checkLink(Level level, BlockPos source, BlockPos target) {
         if (source.equals(target)) return LinkCheck.SAME_BLOCK;
+        // A bound block in an unloaded chunk is not loaded just to check it.
+        if (!level.isLoaded(source)) return LinkCheck.NO_SOURCE;
         BlockEntity srcBe = level.getBlockEntity(source);
         if (!isThemedBlock(srcBe)) return LinkCheck.NO_SOURCE;
         BlockEntity targetBe = level.getBlockEntity(target);

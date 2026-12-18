@@ -33,6 +33,8 @@ import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.LinkedHashSet;
+import java.util.Set;
 import java.util.concurrent.Future;
 
 public class HoloPedestalBlockEntity extends AbstractHardlightGridBE implements ICraftingSimulationRequester, ICraftingRequester {
@@ -43,7 +45,8 @@ public class HoloPedestalBlockEntity extends AbstractHardlightGridBE implements 
     private int tickCounter = 0;
 
     @Nullable private Future<ICraftingPlan> pendingPlan;
-    @Nullable private ICraftingLink activeLink;
+    // Every crafting job this pedestal asked for that is still running; saved so each one reconnects after a reload.
+    private final Set<ICraftingLink> activeLinks = new LinkedHashSet<>();
 
     public HoloPedestalBlockEntity(BlockPos pos, BlockState state) {
         super(AHBlockEntities.HOLO_PEDESTAL.get(), pos, state, 3.0, true);
@@ -59,7 +62,10 @@ public class HoloPedestalBlockEntity extends AbstractHardlightGridBE implements 
                 IGrid grid = be.mainNode.getGrid();
                 if (grid != null && plan != null && !plan.simulation()) {
                     var res = grid.getCraftingService().submitJob(plan, be, null, false, IActionSource.ofMachine(be));
-                    if (res.successful() && res.link() != null) be.activeLink = res.link();
+                    if (res.successful() && res.link() != null) {
+                        be.activeLinks.add(res.link());
+                        be.setChanged();
+                    }
                 }
             } catch (Exception ignored) {}
             be.pendingPlan = null;
@@ -107,7 +113,7 @@ public class HoloPedestalBlockEntity extends AbstractHardlightGridBE implements 
         if (held.isEmpty()) {
             if (sneaking) {
                 AEKey key = getConfiguredKey();
-                if (key != null && grid != null && mainNode.isOnline() && grid.getCraftingService().isCraftable(key)) {
+                if (key != null && grid != null && mainNode.isActive() && grid.getCraftingService().isCraftable(key)) {
                     if (key instanceof AEItemKey ik && ik.toStack().is(AHTags.HOLO_PEDESTAL_BLACKLIST)) return false;
                     if (pendingPlan == null) {
                         long amt = key instanceof AEFluidKey ? AEFluidKey.AMOUNT_BUCKET : 1L;
@@ -140,7 +146,7 @@ public class HoloPedestalBlockEntity extends AbstractHardlightGridBE implements 
             return true;
         }
 
-        if (grid != null && mainNode.isOnline() && !displayItem.isEmpty() && ItemStack.isSameItemSameComponents(displayItem, held)) {
+        if (grid != null && mainNode.isActive() && !displayItem.isEmpty() && ItemStack.isSameItemSameComponents(displayItem, held)) {
             AEItemKey key = AEItemKey.of(held);
             if (key != null) {
                 long inserted = grid.getStorageService().getInventory().insert(
@@ -158,7 +164,7 @@ public class HoloPedestalBlockEntity extends AbstractHardlightGridBE implements 
     public void handleLeftClick(Player player) {
         if (level == null || level.isClientSide()) return;
         IGrid grid = mainNode.getGrid();
-        if (grid == null || !mainNode.isOnline()) return;
+        if (grid == null || !mainNode.isActive()) return;
 
         AEKey key = getConfiguredKey();
         if (key instanceof AEItemKey itemKey) {
@@ -185,7 +191,7 @@ public class HoloPedestalBlockEntity extends AbstractHardlightGridBE implements 
 
     @Override public IActionSource getActionSource() { return IActionSource.ofMachine(this); }
     @Override @Nullable public IGridNode getGridNode() { return mainNode.getNode(); }
-    @Override public ImmutableSet<ICraftingLink> getRequestedJobs() { return activeLink != null ? ImmutableSet.of(activeLink) : ImmutableSet.of(); }
+    @Override public ImmutableSet<ICraftingLink> getRequestedJobs() { return ImmutableSet.copyOf(activeLinks); }
 
     @Override
     public long insertCraftedItems(ICraftingLink link, AEKey what, long amount, Actionable mode) {
@@ -195,7 +201,7 @@ public class HoloPedestalBlockEntity extends AbstractHardlightGridBE implements 
 
     @Override
     public void jobStateChange(ICraftingLink link) {
-        if (link == activeLink && (link.isDone() || link.isCanceled())) activeLink = null;
+        if ((link.isDone() || link.isCanceled()) && activeLinks.remove(link)) setChanged();
     }
 
     @Override
@@ -205,7 +211,8 @@ public class HoloPedestalBlockEntity extends AbstractHardlightGridBE implements 
         output.putString("DisplayFluid", displayFluidId.toString());
         output.putLong("CachedAmount", cachedAmount);
         output.putBoolean("Craftable", craftable);
-        if (activeLink != null) activeLink.writeToNBT(output.child("ActiveLink"));
+        ValueOutput.ValueOutputList links = output.childrenList("ActiveLinks");
+        for (ICraftingLink activeLink : activeLinks) activeLink.writeToNBT(links.addChild());
     }
 
     @Override
@@ -218,7 +225,12 @@ public class HoloPedestalBlockEntity extends AbstractHardlightGridBE implements 
         });
         cachedAmount = input.getLongOr("CachedAmount", 0L);
         craftable = input.getBooleanOr("Craftable", false);
-        // The running job's link rejoins the grid's crafting service when the node comes back.
-        activeLink = input.child("ActiveLink").map(link -> StorageHelper.loadCraftingLink(link, this)).orElse(null);
+        // Running jobs' links rejoin the grid's crafting service when the node comes back.
+        activeLinks.clear();
+        for (ValueInput link : input.childrenListOrEmpty("ActiveLinks")) {
+            activeLinks.add(StorageHelper.loadCraftingLink(link, this));
+        }
+        // Saves from before several links were kept.
+        input.child("ActiveLink").ifPresent(link -> activeLinks.add(StorageHelper.loadCraftingLink(link, this)));
     }
 }

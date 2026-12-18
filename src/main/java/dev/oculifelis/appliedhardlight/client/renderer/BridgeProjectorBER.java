@@ -181,6 +181,8 @@ public class BridgeProjectorBER implements BlockEntityRenderer<BridgeProjectorBl
         return gameTime < settled ? -1.0 : (gameTime - settled) + partialTick;
     }
 
+    private static final int MAX_CENTER_GAP = 2;
+
     /** Counts projected tiles in front of the projector and sparks the ones that just appeared. */
     private static void scanSpan(Level level, BlockPos pos, Direction facing, int halfWidth,
                                  HardlightSparks.Slot slot, HardlightTheme theme) {
@@ -188,8 +190,9 @@ public class BridgeProjectorBER implements BlockEntityRenderer<BridgeProjectorBl
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
         for (int k = 1; k <= MAX_SCAN; k++) {
             m.setWithOffset(pos, facing.getStepX() * k, facing.getStepY() * k, facing.getStepZ() * k);
-            if (!level.getBlockState(m).is(AHBlocks.HARDLIGHT_TILE.get())) break;
-            span = k;
+            // Look past a short gap, so tiles beyond a block placed on the middle line are still drawn.
+            if (level.getBlockState(m).is(AHBlocks.HARDLIGHT_TILE.get())) span = k;
+            else if (k - span > MAX_CENTER_GAP) break;
         }
         int before = slot.span;
         slot.span = span;

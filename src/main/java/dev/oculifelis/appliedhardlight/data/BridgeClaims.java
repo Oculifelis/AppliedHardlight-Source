@@ -5,13 +5,23 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.oculifelis.appliedhardlight.AppliedHardlightMod;
 import dev.oculifelis.appliedhardlight.registry.AHBlocks;
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtAccounter;
+import net.minecraft.nbt.NbtIo;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
+import net.minecraft.world.level.storage.LevelResource;
+import net.minecraft.world.level.storage.SavedDataStorage;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -107,6 +117,34 @@ public final class BridgeClaims extends SavedData {
             ENTRIES.xmap(BridgeClaims::load, BridgeClaims::entries).fieldOf("entries").codec());
 
     public static BridgeClaims get(ServerLevel level) {
-        return level.getDataStorage().computeIfAbsent(TYPE);
+        SavedDataStorage storage = level.getDataStorage();
+        BridgeClaims claims = storage.get(TYPE);
+        if (claims == null) {
+            claims = importLegacy(level);
+            storage.set(TYPE, claims);
+        }
+        return claims;
     }
+
+    /** Claims a 1.21.1 world saved under the old file name, so tiles waiting for removal there still go away. */
+    private static BridgeClaims importLegacy(ServerLevel level) {
+        Path data = DimensionType.getStorageFolder(level.dimension(), level.getServer().getWorldPath(LevelResource.ROOT)).resolve("data");
+        for (Path file : List.of(data.resolve(LEGACY_FILE), data.resolve("minecraft").resolve(LEGACY_FILE))) {
+            if (!Files.isRegularFile(file)) continue;
+            try {
+                CompoundTag tag = NbtIo.readCompressed(file, NbtAccounter.unlimitedHeap()).getCompoundOrEmpty("data");
+                Tag entries = tag.get("entries");
+                if (entries == null) continue;
+                return ENTRIES.parse(NbtOps.INSTANCE, entries)
+                        .resultOrPartial(AppliedHardlightMod.LOGGER::error)
+                        .map(BridgeClaims::load)
+                        .orElseGet(BridgeClaims::new);
+            } catch (Exception e) {
+                AppliedHardlightMod.LOGGER.warn("Could not read old bridge claims from {}", file, e);
+            }
+        }
+        return new BridgeClaims();
+    }
+
+    private static final String LEGACY_FILE = "appliedhardlight_bridge_claims.dat";
 }

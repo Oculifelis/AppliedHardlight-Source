@@ -54,6 +54,7 @@ public final class AppliedHardlightGameTests {
 
     static {
         TESTS.put("optical_emitter_multi_hop_mirror_bridge", AppliedHardlightGameTests::opticalEmitterMultiHopMirrorBridge);
+        TESTS.put("hardlight_tile_does_not_suffocate", AppliedHardlightGameTests::hardlightTileDoesNotSuffocate);
         TESTS.put("bridge_wide_projects_and_retracts_cleanly", AppliedHardlightGameTests::bridgeWideProjectsAndRetractsCleanly);
         TESTS.put("bridge_wrench_rotates_and_dismantles", AppliedHardlightGameTests::bridgeWrenchRotatesAndDismantles);
         TESTS.put("bridge_projects_up_and_down", AppliedHardlightGameTests::bridgeProjectsUpAndDown);
@@ -67,6 +68,8 @@ public final class AppliedHardlightGameTests {
         TESTS.put("all_recipes_loaded", AppliedHardlightGameTests::allRecipesLoaded);
         TESTS.put("holo_core_acceleration_cards_and_boost", AppliedHardlightGameTests::holoCoreAccelerationCardsAndBoost);
         TESTS.put("holo_core_crafts_pushed_pattern", AppliedHardlightGameTests::holoCoreCraftsPushedPattern);
+        TESTS.put("bridge_refills_cells_that_were_blocked", AppliedHardlightGameTests::bridgeRefillsCellsThatWereBlocked);
+        TESTS.put("holo_core_returns_output_only_to_push_face", AppliedHardlightGameTests::holoCoreReturnsOutputOnlyToPushFace);
         TESTS.put("optic_linker_syncs_themes_and_links_beams", AppliedHardlightGameTests::opticLinkerSyncsThemesAndLinksBeams);
         TESTS.put("optic_linker_preview_matches_click_rules", AppliedHardlightGameTests::opticLinkerPreviewMatchesClickRules);
         // runGameTestServerOff switches every group off, so it runs only the switch checks
@@ -128,9 +131,17 @@ public final class AppliedHardlightGameTests {
                     "The emitter Capacity Card should be removable");
             helper.assertTrue(!a.getMainNode().getNode().hasFlag(GridFlags.DENSE_CAPACITY),
                     "Removing the card should restore standard channels");
+            // Scan while the beam still joins the powered network.
             table.rescanGrid();
             helper.assertTrue(table.getPackedNodes().length >= 4 && table.getPackedEdges().length >= 3,
-                    "Expected Grid Holotable to scan both nodes and connecting edges");
+                    "Expected Grid Holotable to scan the linked nodes and edges; nodes=" + table.getPackedNodes().length / 4
+                            + " edges=" + table.getPackedEdges().length / 3);
+            double linkedPower = a.getMainNode().getNode().getIdlePowerUsage();
+            a.setNextHopPos(null);
+            double unlinkedPower = a.getMainNode().getNode().getIdlePowerUsage();
+            helper.assertTrue(linkedPower > unlinkedPower
+                            && Math.abs(unlinkedPower - dev.oculifelis.appliedhardlight.config.AHConfig.EMITTER_BASE_POWER.get()) < 1e-6,
+                    "Unlinking should drop the emitter to base power; linked=" + linkedPower + " unlinked=" + unlinkedPower);
             helper.succeed();
         });
     }
@@ -285,6 +296,18 @@ public final class AppliedHardlightGameTests {
             helper.assertBlockNotPresent(AHBlocks.HARDLIGHT_TILE.get(), new BlockPos(8, 5, 8));
             helper.succeed();
         });
+    }
+
+    private static void hardlightTileDoesNotSuffocate(GameTestHelper helper) {
+        BlockPos rel = new BlockPos(2, 2, 2);
+        helper.setBlock(rel, AHBlocks.HARDLIGHT_TILE.get().defaultBlockState());
+        BlockPos abs = helper.absolutePos(rel);
+        BlockState tile = helper.getLevel().getBlockState(abs);
+        helper.assertTrue(!tile.isSuffocating(helper.getLevel(), abs),
+                "Hardlight tiles should not suffocate entities inside them");
+        helper.assertTrue(!tile.isViewBlocking(helper.getLevel(), abs),
+                "Hardlight tiles should not block the view of a player inside them");
+        helper.succeed();
     }
 
     private static void bridgeWideProjectsAndRetractsCleanly(GameTestHelper helper) {
@@ -532,6 +555,79 @@ public final class AppliedHardlightGameTests {
         helper.succeed();
     }
 
+    private static void bridgeRefillsCellsThatWereBlocked(GameTestHelper helper) {
+        BlockPos pPower = new BlockPos(5, 2, 1);
+        BlockPos pProj = new BlockPos(5, 2, 2);
+        BlockPos pBlocked = new BlockPos(4, 2, 4);
+        helper.setBlock(pPower, AEBlocks.CREATIVE_ENERGY_CELL.block().defaultBlockState());
+        helper.setBlock(pBlocked, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+        helper.setBlock(pProj, AHBlocks.BRIDGE_PROJECTOR.get().defaultBlockState()
+                .setValue(BridgeProjectorBlock.FACING, Direction.SOUTH));
+
+        helper.runAfterDelay(5, () -> {
+            BridgeProjectorBlockEntity be = helper.getBlockEntity(pProj, BridgeProjectorBlockEntity.class);
+            helper.assertTrue(be.getUpgrades().insertItem(0, AEItems.CAPACITY_CARD.stack(), false).isEmpty(),
+                    "The Capacity Card should fit");
+        });
+
+        helper.runAfterDelay(35, () -> {
+            helper.assertBlockPresent(net.minecraft.world.level.block.Blocks.STONE, pBlocked);
+            helper.assertBlockPresent(AHBlocks.HARDLIGHT_TILE.get(), new BlockPos(6, 2, 4));
+            helper.assertBlockPresent(AHBlocks.HARDLIGHT_TILE.get(), new BlockPos(4, 2, 5));
+            helper.setBlock(pBlocked, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+        });
+
+        helper.runAfterDelay(70, () -> {
+            helper.assertBlockPresent(AHBlocks.HARDLIGHT_TILE.get(), pBlocked);
+            helper.succeed();
+        });
+    }
+
+    private static void holoCoreReturnsOutputOnlyToPushFace(GameTestHelper helper) {
+        BlockPos pCell = new BlockPos(1, 2, 2);
+        BlockPos pCore = new BlockPos(2, 2, 2);
+        BlockPos pSide = new BlockPos(3, 2, 2);
+        BlockPos pBack = new BlockPos(2, 2, 3);
+        helper.setBlock(pCell, AEBlocks.CREATIVE_ENERGY_CELL.block().defaultBlockState());
+        helper.setBlock(pCore, AHBlocks.HOLO_CORE.get().defaultBlockState());
+        helper.setBlock(pSide, net.minecraft.world.level.block.Blocks.CHEST.defaultBlockState());
+
+        helper.runAfterDelay(20, () -> {
+            HoloCoreBlockEntity core = helper.getBlockEntity(pCore, HoloCoreBlockEntity.class);
+            core.getUpgrades().addItems(AEItems.SPEED_CARD.stack(4));
+            appeng.api.crafting.IPatternDetails details = HardlightTestCompat.oakPlanksPattern(helper.getLevel());
+            helper.assertTrue(details != null, "Oak planks pattern should decode");
+            appeng.api.stacks.KeyCounter[] table = new appeng.api.stacks.KeyCounter[details.getInputs().length];
+            for (int i = 0; i < table.length; i++) {
+                table[i] = new appeng.api.stacks.KeyCounter();
+                var input = details.getInputs()[i];
+                table[i].add(input.getPossibleInputs()[0].what(), input.getMultiplier());
+            }
+            // The pattern came from the south face, where nothing can take the result yet.
+            helper.assertTrue(core.pushPattern(details, table, Direction.SOUTH), "The core should take the pushed pattern");
+        });
+
+        helper.runAfterDelay(40, () -> {
+            helper.assertTrue(countPlanks(helper.getBlockEntity(pSide, net.minecraft.world.level.block.entity.ChestBlockEntity.class)) == 0, "The side chest should get nothing");
+            helper.assertTrue(helper.getBlockEntity(pCore, HoloCoreBlockEntity.class).isCrafting(), "The core should hold the result for the push face");
+            helper.setBlock(pBack, net.minecraft.world.level.block.Blocks.CHEST.defaultBlockState());
+        });
+
+        helper.runAfterDelay(60, () -> {
+            helper.assertTrue(countPlanks(helper.getBlockEntity(pBack, net.minecraft.world.level.block.entity.ChestBlockEntity.class)) == 4, "The push face chest should get the 4 planks");
+            helper.assertFalse(helper.getBlockEntity(pCore, HoloCoreBlockEntity.class).isCrafting(), "The core should be idle once the result is delivered");
+            helper.succeed();
+        });
+    }
+
+    private static int countPlanks(net.minecraft.world.level.block.entity.ChestBlockEntity chest) {
+        int planks = 0;
+        for (int i = 0; i < chest.getContainerSize(); i++) {
+            if (chest.getItem(i).is(Items.OAK_PLANKS)) planks += chest.getItem(i).getCount();
+        }
+        return planks;
+    }
+
     private static void holoCoreCraftsPushedPattern(GameTestHelper helper) {
         BlockPos pCell = new BlockPos(1, 2, 2);
         BlockPos pCore = new BlockPos(2, 2, 2);
@@ -627,11 +723,13 @@ public final class AppliedHardlightGameTests {
         BlockPos stone = helper.absolutePos(pStone);
         int range = dev.oculifelis.appliedhardlight.item.OpticLinkerItem.maxBeamRange();
         BlockPos far = emit.above(range + 2);
+        // A mirror out of range, so the range rule is what refuses it.
+        level.setBlock(far, AHBlocks.FLUIX_MIRROR.get().defaultBlockState(), 3);
 
         helper.assertTrue(Math.abs(dev.oculifelis.appliedhardlight.item.OpticLinkerItem.linkDistance(emit, mirror) - 4.0) < 1.0e-6, "Emitter to Mirror distance should read 4");
 
         BlockPos[][] pairs = {
-                {emit, mirror}, {emit, far}, {emit, core}, {core, stone}, {emit, emit}, {stone, core}
+                {emit, mirror}, {emit, far}, {emit, core}, {core, stone}, {emit, emit}, {stone, core}, {emit, stone}
         };
         dev.oculifelis.appliedhardlight.item.OpticLinkerItem.LinkCheck[] expected = {
                 dev.oculifelis.appliedhardlight.item.OpticLinkerItem.LinkCheck.BEAM_CLEAR,
@@ -639,7 +737,8 @@ public final class AppliedHardlightGameTests {
                 dev.oculifelis.appliedhardlight.item.OpticLinkerItem.LinkCheck.THEME,
                 dev.oculifelis.appliedhardlight.item.OpticLinkerItem.LinkCheck.NO_TARGET,
                 dev.oculifelis.appliedhardlight.item.OpticLinkerItem.LinkCheck.SAME_BLOCK,
-                dev.oculifelis.appliedhardlight.item.OpticLinkerItem.LinkCheck.NO_SOURCE
+                dev.oculifelis.appliedhardlight.item.OpticLinkerItem.LinkCheck.NO_SOURCE,
+                dev.oculifelis.appliedhardlight.item.OpticLinkerItem.LinkCheck.NO_TARGET
         };
         for (int i = 0; i < pairs.length; i++) {
             var check = dev.oculifelis.appliedhardlight.item.OpticLinkerItem.checkLink(level, pairs[i][0], pairs[i][1]);
@@ -649,6 +748,7 @@ public final class AppliedHardlightGameTests {
                     || result == dev.oculifelis.appliedhardlight.item.OpticLinkerItem.LinkResult.THEME_SYNCED;
             helper.assertTrue(check.accepted == clickAccepted, "Preview " + check + " and click " + result + " should agree");
         }
+        level.removeBlock(far, false);
 
         helper.setBlock(pWall, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
         var blocked = dev.oculifelis.appliedhardlight.item.OpticLinkerItem.checkLink(level, emit, mirror);

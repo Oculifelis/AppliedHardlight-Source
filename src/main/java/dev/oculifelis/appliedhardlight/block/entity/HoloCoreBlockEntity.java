@@ -66,6 +66,8 @@ public class HoloCoreBlockEntity extends AbstractHardlightGridBE implements IUpg
     // The CPU whose job this core is showing; server only, rebuilt by the tick.
     private ICraftingCPU shownCpu;
     private long completionFlashTick = -100;
+    // Progress last sent to clients, so slow jobs still update once the change adds up.
+    private float sentProgress = 0.0f;
     private int tickCounter = 0;
 
     public HoloCoreBlockEntity(BlockPos pos, BlockState state) {
@@ -108,7 +110,7 @@ public class HoloCoreBlockEntity extends AbstractHardlightGridBE implements IUpg
 
     @Override
     public boolean acceptsPlans() {
-        return !isCrafting() && mainNode.isOnline();
+        return !isCrafting() && mainNode.isActive();
     }
 
     @Override
@@ -146,7 +148,7 @@ public class HoloCoreBlockEntity extends AbstractHardlightGridBE implements IUpg
         }
         if (plan == null) return;
         IGrid grid = mainNode.getGrid();
-        if (grid == null || !mainNode.isOnline()) return;
+        if (grid == null || !mainNode.isActive()) return;
         int cards = getAccelerationCards();
         double tax = ASSEMBLER_TAX[cards];
         double used = grid.getEnergyService().extractAEPower(ASSEMBLER_SPEED[cards] * tax, Actionable.MODULATE, PowerMultiplier.CONFIG);
@@ -175,21 +177,25 @@ public class HoloCoreBlockEntity extends AbstractHardlightGridBE implements IUpg
         pushHeldOutputs(level);
     }
 
+    /**
+     * Results go back only to the face the pattern came from, as with a Molecular Assembler. What does not fit
+     * waits here and is offered to that face again on later ticks.
+     */
     private void pushHeldOutputs(Level level) {
-        List<Direction> sides = new ArrayList<>();
-        sides.add(pushDirection);
-        for (Direction d : Direction.values()) if (d != pushDirection) sides.add(d);
-        for (Direction side : sides) {
-            if (heldOutputs.isEmpty()) break;
-            ItemTransfer target = InternalInventory.wrapExternal(level, worldPosition.relative(side), side.getOpposite());
-            if (target == null) continue;
-            for (int i = 0; i < heldOutputs.size(); i++) {
-                ItemStack left = target.addItems(heldOutputs.get(i));
-                heldOutputs.set(i, left);
-            }
-            heldOutputs.removeIf(ItemStack::isEmpty);
+        ItemTransfer target = InternalInventory.wrapExternal(level, worldPosition.relative(pushDirection), pushDirection.getOpposite());
+        if (target == null) return;
+        boolean moved = false;
+        for (int i = 0; i < heldOutputs.size(); i++) {
+            ItemStack stack = heldOutputs.get(i);
+            int before = stack.getCount();
+            ItemStack left = target.addItems(stack);
+            if (left.isEmpty() || left.getCount() != before) moved = true;
+            heldOutputs.set(i, left);
         }
-        setChanged();
+        if (moved) {
+            heldOutputs.removeIf(ItemStack::isEmpty);
+            setChanged();
+        }
     }
 
     @Override
@@ -234,36 +240,50 @@ public class HoloCoreBlockEntity extends AbstractHardlightGridBE implements IUpg
         float foundProgress = 0.0f;
         ICraftingCPU foundCpu = null;
 
-        for (ICraftingCPU cpu : crafting.getCpus()) {
-            if (!cpu.isBusy()) continue;
-            CraftingJobStatus status = cpu.getJobStatus();
-            if (status != null && status.crafting() != null && status.crafting().what() instanceof AEItemKey itemKey) {
+        // Keep following the job already shown until it ends, so its finish is not missed when other CPUs are busy.
+        boolean shownJobEnded = false;
+        if (be.shownCpu != null && !be.activeOutput.isEmpty()) {
+            CraftingJobStatus status = be.shownCpu.isBusy() ? be.shownCpu.getJobStatus() : null;
+            if (status != null && status.crafting() != null && status.crafting().what() instanceof AEItemKey itemKey
+                    && itemKey.matches(be.activeOutput)) {
                 foundOutput = itemKey.toStack(1);
-                long total = Math.max(1L, status.totalItems());
-                foundProgress = Math.min(1.0f, Math.max(0.0f, (float) status.progress() / (float) total));
-                foundCpu = cpu;
-                break;
+                foundProgress = jobProgress(status);
+                foundCpu = be.shownCpu;
+            } else {
+                shownJobEnded = true;
+            }
+        }
+        if (foundCpu == null) {
+            for (ICraftingCPU cpu : crafting.getCpus()) {
+                if (!cpu.isBusy()) continue;
+                CraftingJobStatus status = cpu.getJobStatus();
+                if (status != null && status.crafting() != null && status.crafting().what() instanceof AEItemKey itemKey) {
+                    foundOutput = itemKey.toStack(1);
+                    foundProgress = jobProgress(status);
+                    foundCpu = cpu;
+                    break;
+                }
             }
         }
 
         List<BlockPos> busyAssemblers = new ArrayList<>();
         if (!foundOutput.isEmpty()) {
             for (MolecularAssemblerBlockEntity asm : grid.getMachines(MolecularAssemblerBlockEntity.class)) {
-                if (asm.getBlockPos().distSqr(pos) <= 256.0 && (asm.getCraftingProgress() > 0 || asm.getCurrentPattern() != null)) {
+                if (asm.getLevel() == level && asm.getBlockPos().distSqr(pos) <= 256.0 && (asm.getCraftingProgress() > 0 || asm.getCurrentPattern() != null)) {
                     busyAssemblers.add(asm.getBlockPos());
                     if (busyAssemblers.size() >= 8) break;
                 }
             }
         }
 
-        if (!be.activeOutput.isEmpty() && foundOutput.isEmpty()) {
+        if (!be.activeOutput.isEmpty() && (shownJobEnded || foundOutput.isEmpty())) {
             be.stasisStack = be.activeOutput.copy();
             be.completionFlashTick = level.getGameTime();
             level.playSound(null, pos, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 0.7f, 1.55f);
         }
 
         boolean changed = !ItemStack.isSameItemSameComponents(be.activeOutput, foundOutput)
-                || Math.abs(be.progress - foundProgress) > 0.015f
+                || Math.abs(be.sentProgress - foundProgress) > 0.015f
                 || !be.assemblerArcs.equals(busyAssemblers);
 
         be.activeOutput = foundOutput;
@@ -273,7 +293,15 @@ public class HoloCoreBlockEntity extends AbstractHardlightGridBE implements IUpg
         be.assemblerArcs.addAll(busyAssemblers);
         be.mainNode.setIdlePowerUsage(foundOutput.isEmpty() ? 8.0 : 40.0);
 
-        if (changed) be.syncToClient();
+        if (changed) {
+            be.sentProgress = foundProgress;
+            be.syncToClient();
+        }
+    }
+
+    private static float jobProgress(CraftingJobStatus status) {
+        long total = Math.max(1L, status.totalItems());
+        return Math.min(1.0f, Math.max(0.0f, (float) status.progress() / (float) total));
     }
 
     /** Same branches as {@link #handleInteract}, without side effects. */
@@ -299,16 +327,16 @@ public class HoloCoreBlockEntity extends AbstractHardlightGridBE implements IUpg
         }
 
         if (!stasisStack.isEmpty() && held.isEmpty()) {
-            if (grid != null) {
-                AEItemKey key = AEItemKey.of(stasisStack);
-                if (key != null) {
-                    long extracted = grid.getStorageService().getInventory().extract(
-                            key, 1, Actionable.MODULATE, IActionSource.ofPlayer(player, this));
-                    if (extracted > 0) {
-                        ItemStack out = key.toStack((int) extracted);
-                        if (!player.getInventory().add(out)) player.drop(out, false);
-                        level.playSound(null, worldPosition, SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.BLOCKS, 0.6f, 1.4f);
-                    }
+            // Without an active channel the item stays in stasis for a later click.
+            if (grid == null || !mainNode.isActive()) return true;
+            AEItemKey key = AEItemKey.of(stasisStack);
+            if (key != null) {
+                long extracted = grid.getStorageService().getInventory().extract(
+                        key, 1, Actionable.MODULATE, IActionSource.ofPlayer(player, this));
+                if (extracted > 0) {
+                    ItemStack out = key.toStack((int) extracted);
+                    if (!player.getInventory().add(out)) player.drop(out, false);
+                    level.playSound(null, worldPosition, SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.BLOCKS, 0.6f, 1.4f);
                 }
             }
             stasisStack = ItemStack.EMPTY;
@@ -418,6 +446,13 @@ public class HoloCoreBlockEntity extends AbstractHardlightGridBE implements IUpg
         plan = null;
         for (int i = 0; i < craftGrid.length; i++) {
             craftGrid[i] = input.read("CraftGrid" + i, ItemStack.CODEC).orElse(ItemStack.EMPTY);
+        }
+        // Worlds saved by the 1.21.1 build keep the grid as one list of slots.
+        for (ValueInput slot : input.childrenListOrEmpty("CraftGrid")) {
+            int idx = slot.getIntOr("Slot", -1);
+            if (idx >= 0 && idx < craftGrid.length && craftGrid[idx].isEmpty()) {
+                craftGrid[idx] = slot.read("Item", ItemStack.CODEC).orElse(ItemStack.EMPTY);
+            }
         }
         craftProgress = input.getFloatOr("CraftProgress", 0f);
         pushDirection = Direction.from3DDataValue(input.getIntOr("PushDirection", Direction.UP.get3DDataValue()));
