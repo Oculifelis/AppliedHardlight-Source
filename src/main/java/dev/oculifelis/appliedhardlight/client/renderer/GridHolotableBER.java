@@ -83,9 +83,12 @@ public class GridHolotableBER implements BlockEntityRenderer<GridHolotableBlockE
         pose.translate(0.5, 1.66, 0.5);
         pose.mulPose(Minecraft.getInstance().getEntityRenderDispatcher().cameraOrientation());
         float ts = 0.013f;
-        pose.scale(-ts, -ts, ts);
-        font.drawInBatch(header, -font.width(header) / 2.0f, 0, 0xFF000000 | theme.coreColor(),
-                false, pose.last().pose(), buf, Font.DisplayMode.NORMAL, 0x55000000, HardlightVfx.fullBright());
+        pose.scale(ts, -ts, ts);
+        // Backing plate first, then the text again with polygon offset so it never z-fights the plate.
+        float hx = -font.width(header) / 2.0f;
+        int hc = 0xFF000000 | theme.coreColor();
+        font.drawInBatch(header, hx, 0, hc, false, pose.last().pose(), buf, Font.DisplayMode.NORMAL, 0x55000000, HardlightVfx.fullBright());
+        font.drawInBatch(header, hx, 0, hc, false, pose.last().pose(), buf, Font.DisplayMode.POLYGON_OFFSET, 0, HardlightVfx.fullBright());
         pose.popPose();
     }
 

@@ -93,10 +93,12 @@ public class HoloPedestalBER implements BlockEntityRenderer<HoloPedestalBlockEnt
         pose.translate(0.5, 1.72 + bob, 0.5);
         pose.mulPose(Minecraft.getInstance().getEntityRenderDispatcher().cameraOrientation());
         float s = 0.018f * AHConfig.PEDESTAL_TEXT_SCALE.get().floatValue();
-        pose.scale(-s, -s, s);
+        pose.scale(s, -s, s);
         float xOff = -font.width(label) / 2.0f;
         int color = 0xFF000000 | theme.coreColor();
+        // Backing plate first, then the text again with polygon offset so it never z-fights the plate.
         font.drawInBatch(label, xOff, 0, color, false, pose.last().pose(), buf, Font.DisplayMode.NORMAL, 0x66000000, HardlightVfx.fullBright());
+        font.drawInBatch(label, xOff, 0, color, false, pose.last().pose(), buf, Font.DisplayMode.POLYGON_OFFSET, 0, HardlightVfx.fullBright());
         pose.popPose();
     }
 
