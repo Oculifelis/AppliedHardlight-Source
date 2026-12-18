@@ -4,6 +4,7 @@ import appeng.api.config.Actionable;
 import appeng.api.config.PowerMultiplier;
 import appeng.api.networking.IGrid;
 import dev.oculifelis.appliedhardlight.block.BridgeProjectorBlock;
+import dev.oculifelis.appliedhardlight.block.HardlightRampBlock;
 import dev.oculifelis.appliedhardlight.config.AHConfig;
 import dev.oculifelis.appliedhardlight.data.BridgeClaims;
 import dev.oculifelis.appliedhardlight.registry.AHBlockEntities;
@@ -40,7 +41,27 @@ public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE {
         public String getSerializedName() { return id; }
     }
 
+    /** Tilt of a level bridge: flat, or a ramp climbing or dropping one block every two blocks out. */
+    public enum Pitch implements StringRepresentable {
+        FLAT("flat"), UP("up"), DOWN("down");
+
+        private final String id;
+
+        Pitch(String id) { this.id = id; }
+
+        @Override
+        public String getSerializedName() { return id; }
+
+        public Pitch next() { return values()[(ordinal() + 1) % values().length]; }
+
+        public static Pitch byName(String name) {
+            for (Pitch p : values()) if (p.id.equals(name)) return p;
+            return FLAT;
+        }
+    }
+
     public static final int CAPACITY_SLOTS = 4;
+    private Pitch pitch = Pitch.FLAT;
     private boolean invertRedstone = false;
     private Status status = Status.UNPOWERED;
     private final List<BlockPos> projectedTiles = new ArrayList<>();
@@ -88,6 +109,47 @@ public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE {
     public int getProjectedCount() { return projectedTiles.size(); }
 
     public Direction.Axis getWallAxis() { return wallAxis; }
+
+    public Pitch getPitch() { return pitch; }
+
+    /** The pitch in use: up and down bridges are always straight walls. */
+    public Pitch effectivePitch() {
+        return getBlockState().getValue(BridgeProjectorBlock.FACING).getAxis() == Direction.Axis.Y ? Pitch.FLAT : pitch;
+    }
+
+    public void setPitch(Pitch next) {
+        if (next == pitch) return;
+        clearProjectedTiles();
+        pitch = next;
+        syncToClient();
+    }
+
+    /** Wrench click on the front face: flat, up, down. The old bridge retracts and the new one extends. */
+    public Pitch cyclePitch(Player player) {
+        setPitch(pitch.next());
+        player.sendOverlayMessage(Component.translatable("message.appliedhardlight.bridge_pitch." + pitch.getSerializedName()));
+        return pitch;
+    }
+
+    /**
+     * Cell {@code dist} rows out. A ramp climbs half a block per row: an up ramp starts at the projector's base and a
+     * down ramp at its top, so either one meets the floor or ledge the projector is set into.
+     */
+    public static BlockPos cellCenter(BlockPos origin, Direction facing, Pitch pitch, int dist) {
+        BlockPos center = origin.relative(facing, dist);
+        int rise = (dist - 1) / 2;
+        return switch (pitch) {
+            case UP -> center.above(rise);
+            case DOWN -> center.below(rise);
+            default -> center;
+        };
+    }
+
+    /** Half of the ramp cell {@code dist} rows out. */
+    public static HardlightRampBlock.Half rampHalf(Pitch pitch, int dist) {
+        boolean first = (dist - 1) % 2 == 0;
+        return (pitch == Pitch.UP) == first ? HardlightRampBlock.Half.LOWER : HardlightRampBlock.Half.UPPER;
+    }
 
     public void setWallAxis(Direction.Axis axis) {
         if (axis == Direction.Axis.Y || axis == wallAxis) return;
@@ -155,7 +217,7 @@ public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE {
         if (level.getGameTime() % 20L == 0L) {
             for (BlockPos tile : be.projectedTiles) {
                 if (canOccupy(level, tile)) {
-                    be.ensureTile(server, tile);
+                    be.ensureTile(server, tile, be.rowOf(tile));
                 }
             }
             be.fillMissingCells(server, state, Math.min(be.currentSpan, maxSpan));
@@ -175,16 +237,16 @@ public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE {
         boolean extendedNow = false;
         for (int step = 0; step < 2 && be.currentSpan < maxSpan; step++) {
             int nextDist = be.currentSpan + 1;
-            BlockPos center = pos.relative(facing, nextDist);
+            BlockPos center = cellCenter(pos, facing, be.effectivePitch(), nextDist);
             if (!level.isLoaded(center)) break;
             if (!canOccupy(level, center)) { blocked = true; break; }
 
-            be.addTile(server, center);
+            be.addTile(server, center, nextDist);
             for (int offset = 1; offset <= halfWidth; offset++) {
                 BlockPos left = center.relative(sideAxis, offset);
                 BlockPos right = center.relative(sideAxis, -offset);
-                if (canOccupy(level, left)) be.addTile(server, left);
-                if (canOccupy(level, right)) be.addTile(server, right);
+                if (canOccupy(level, left)) be.addTile(server, left, nextDist);
+                if (canOccupy(level, right)) be.addTile(server, right, nextDist);
             }
             be.currentSpan = nextDist;
             extendedNow = true;
@@ -211,7 +273,12 @@ public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE {
     private static boolean canOccupy(Level level, BlockPos p) {
         if (!level.isLoaded(p)) return false;
         BlockState st = level.getBlockState(p);
-        return st.isAir() || st.is(AHTags.BRIDGE_REPLACEABLE) || st.is(AHBlocks.HARDLIGHT_TILE.get());
+        return st.isAir() || st.is(AHTags.BRIDGE_REPLACEABLE) || isProjected(st);
+    }
+
+    /** A bridge tile or ramp cell. */
+    public static boolean isProjected(BlockState st) {
+        return st.is(AHBlocks.HARDLIGHT_TILE.get()) || (AHBlocks.HARDLIGHT_RAMP.isBound() && st.is(AHBlocks.HARDLIGHT_RAMP.get()));
     }
 
     /** Row number of a cell, counted from the projector along its facing. */
@@ -222,8 +289,8 @@ public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE {
     }
 
     /** Adds a cell, keeping the list in row order so retraction always starts at the far end. */
-    private boolean addTile(ServerLevel level, BlockPos tile) {
-        if (!ensureTile(level, tile) || projectedTiles.contains(tile)) return false;
+    private boolean addTile(ServerLevel level, BlockPos tile, int dist) {
+        if (!ensureTile(level, tile, dist) || projectedTiles.contains(tile)) return false;
         int row = rowOf(tile);
         int i = projectedTiles.size();
         while (i > 0 && rowOf(projectedTiles.get(i - 1)) > row) i--;
@@ -243,22 +310,36 @@ public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE {
         Set<BlockPos> present = new HashSet<>(projectedTiles);
         boolean added = false;
         for (int dist = 1; dist <= rows; dist++) {
-            BlockPos center = worldPosition.relative(facing, dist);
+            BlockPos center = cellCenter(worldPosition, facing, effectivePitch(), dist);
             for (int offset = -halfWidth; offset <= halfWidth; offset++) {
                 BlockPos cell = center.relative(sideAxis, offset);
-                if (!present.contains(cell) && canOccupy(level, cell) && addTile(level, cell)) added = true;
+                if (!present.contains(cell) && canOccupy(level, cell) && addTile(level, cell, dist)) added = true;
             }
         }
         if (added) setChanged();
     }
 
-    private boolean ensureTile(ServerLevel level, BlockPos tile) {
-        if (!level.getBlockState(tile).is(AHBlocks.HARDLIGHT_TILE.get())
-                && !level.setBlock(tile, AHBlocks.HARDLIGHT_TILE.get().connectedState(level, tile), Block.UPDATE_ALL)) {
-            return false;
+    private boolean ensureTile(ServerLevel level, BlockPos tile, int dist) {
+        BlockState want = cellState(level, tile, dist);
+        BlockState have = level.getBlockState(tile);
+        if (!have.is(want.getBlock()) || (want.hasProperty(HardlightRampBlock.HALF)
+                && (have.getValue(HardlightRampBlock.HALF) != want.getValue(HardlightRampBlock.HALF)
+                || have.getValue(HardlightRampBlock.FACING) != want.getValue(HardlightRampBlock.FACING)))) {
+            if (!level.setBlock(tile, want, Block.UPDATE_ALL)) return false;
         }
         BridgeClaims.get(level).claim(worldPosition, tile);
         return true;
+    }
+
+    /** A flat tile, or for a pitched bridge the ramp cell for row {@code dist}. */
+    private BlockState cellState(ServerLevel level, BlockPos tile, int dist) {
+        Pitch p = effectivePitch();
+        if (p == Pitch.FLAT || !AHBlocks.HARDLIGHT_RAMP.isBound()) {
+            return AHBlocks.HARDLIGHT_TILE.get().connectedState(level, tile);
+        }
+        Direction facing = getBlockState().getValue(BridgeProjectorBlock.FACING);
+        Direction uphill = p == Pitch.UP ? facing : facing.getOpposite();
+        return AHBlocks.HARDLIGHT_RAMP.get().connectedState(level, tile, uphill, rampHalf(p, dist));
     }
 
     private void retractStep(ServerLevel level, int tilesPerTick) {
@@ -309,6 +390,7 @@ public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE {
         output.putString("Status", status.name());
         output.putInt("CurrentSpan", currentSpan);
         output.putString("WallAxis", wallAxis.getSerializedName());
+        output.putString("Pitch", pitch.getSerializedName());
         output.store("ProjectedTiles", BlockPos.CODEC.listOf(), projectedTiles);
     }
 
@@ -320,6 +402,7 @@ public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE {
         catch (Exception e) { status = Status.UNPOWERED; }
         currentSpan = input.getIntOr("CurrentSpan", 0);
         wallAxis = "z".equals(input.getStringOr("WallAxis", "x")) ? Direction.Axis.Z : Direction.Axis.X;
+        pitch = Pitch.byName(input.getStringOr("Pitch", "flat"));
         projectedTiles.clear();
         input.read("ProjectedTiles", BlockPos.CODEC.listOf()).ifPresent(projectedTiles::addAll);
     }

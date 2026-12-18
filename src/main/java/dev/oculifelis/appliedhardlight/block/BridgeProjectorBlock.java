@@ -87,7 +87,8 @@ public class BridgeProjectorBlock extends BaseEntityBlock {
     }
 
     /**
-     * Wrench on a Bridge Projector: a click turns it to the next facing and keeps its cards, settings and network;
+     * Wrench on a Bridge Projector: a click on its front face tilts a level bridge into a ramp (flat, up, down);
+     * a click on any other face turns it to the next facing and keeps its cards, settings and network;
      * a sneak click takes it down into an item, as AE2 machines do. Runs before the block and item handlers, since
      * vanilla skips the block entirely for a sneaking player holding an item.
      */
@@ -101,8 +102,12 @@ public class BridgeProjectorBlock extends BaseEntityBlock {
                 || !(level.getBlockEntity(pos) instanceof BridgeProjectorBlockEntity be)) return;
         Player player = event.getEntity();
         if (level instanceof ServerLevel server) {
+            Direction facing = state.getValue(FACING);
             if (player.isShiftKeyDown()) {
                 dismantle(server, pos, state, be, player, held);
+            } else if (facing.getAxis() != Direction.Axis.Y && event.getHitVec().getDirection() == facing) {
+                // The face it projects from tilts the bridge: flat, ramp up, ramp down.
+                be.cyclePitch(player);
             } else {
                 be.rotate(server);
             }

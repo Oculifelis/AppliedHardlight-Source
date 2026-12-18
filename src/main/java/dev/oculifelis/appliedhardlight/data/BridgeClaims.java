@@ -79,9 +79,16 @@ public final class BridgeClaims extends SavedData {
     }
 
     private static void removeTile(ServerLevel level, BlockPos tile) {
-        if (level.getBlockState(tile).is(AHBlocks.HARDLIGHT_TILE.get())) {
+        if (isProjectedCell(level.getBlockState(tile))) {
             level.setBlock(tile, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
         }
+    }
+
+    /** Any block a projector or barrier puts down: bridge tiles, ramp cells and barrier field cells. */
+    public static boolean isProjectedCell(net.minecraft.world.level.block.state.BlockState st) {
+        return (AHBlocks.HARDLIGHT_TILE.isBound() && st.is(AHBlocks.HARDLIGHT_TILE.get()))
+                || (AHBlocks.HARDLIGHT_RAMP.isBound() && st.is(AHBlocks.HARDLIGHT_RAMP.get()))
+                || (AHBlocks.HARDLIGHT_FIELD.isBound() && st.is(AHBlocks.HARDLIGHT_FIELD.get()));
     }
 
     private record Entry(BlockPos tile, List<BlockPos> owners) {

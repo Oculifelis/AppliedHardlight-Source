@@ -28,6 +28,18 @@
     {
       "id": "appliedhardlight:flux_conduit_lens",
       "required": false
+    },
+    {
+      "id": "appliedhardlight:hardlight_barrier",
+      "required": false
+    },
+    {
+      "id": "appliedhardlight:holo_sign",
+      "required": false
+    },
+    {
+      "id": "appliedhardlight:holo_grid_projector",
+      "required": false
     }
   ]
 }

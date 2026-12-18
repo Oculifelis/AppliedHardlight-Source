@@ -43,6 +43,16 @@ public final class AHItems {
             props -> new TooltipBlockItem(AHBlocks.FLUX_CONDUIT_LENS.get(), props, "tooltip.appliedhardlight.flux_conduit_lens"),
             () -> new Item.Properties().useBlockDescriptionPrefix());
 
+    public static final DeferredItem<BlockItem> HARDLIGHT_BARRIER = item(AHFeatures.HARDLIGHT_BARRIERS, "hardlight_barrier",
+            props -> new TooltipBlockItem(AHBlocks.HARDLIGHT_BARRIER.get(), props, "tooltip.appliedhardlight.hardlight_barrier"),
+            () -> new Item.Properties().useBlockDescriptionPrefix());
+    public static final DeferredItem<BlockItem> HOLO_SIGN = item(AHFeatures.HOLO_SIGNS, "holo_sign",
+            props -> new TooltipBlockItem(AHBlocks.HOLO_SIGN.get(), props, "tooltip.appliedhardlight.holo_sign"),
+            () -> new Item.Properties().useBlockDescriptionPrefix());
+    public static final DeferredItem<BlockItem> HOLO_GRID_PROJECTOR = item(AHFeatures.HOLO_SIGNS, "holo_grid_projector",
+            props -> new TooltipBlockItem(AHBlocks.HOLO_GRID_PROJECTOR.get(), props, "tooltip.appliedhardlight.holo_grid_projector"),
+            () -> new Item.Properties().useBlockDescriptionPrefix());
+
     public static final DeferredItem<OpticLinkerItem> OPTIC_LINKER =
             ITEMS.registerItem("optic_linker", OpticLinkerItem::new, () -> new Item.Properties().stacksTo(1));
 

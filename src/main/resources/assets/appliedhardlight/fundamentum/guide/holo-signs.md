@@ -1,0 +1,38 @@
+---
+title: Holo Signs
+chapter: network
+icon: appliedhardlight:holo_sign
+order: 45
+items: appliedhardlight:holo_sign, appliedhardlight:holo_grid_projector
+---
+# Holo Signs
+
+{{item appliedhardlight:holo_sign}}
+{{item appliedhardlight:holo_grid_projector}}
+
+**Holo Signs** are thin screens that go on any wall and show live ME stock. They need no channel.
+
+* Right-clicking a sign with an item (or a filled bucket) makes it a **one item sign**. The sign shows the icon, the live count and a small arrow for rising or falling stock. Left-click takes one out, sneak-left-click a stack. Right-click with the same item to put it away. Sneak-right-click with an empty hand to clear the sign.
+* Empty signs placed side by side on one wall join into one **screen** of up to 8x4 signs. It lists the network's most-stocked items, one per sign, and pages through the rest.
+
+The **Holo Grid Projector** sits on the floor and beams a hovering grid of item holograms, up to 4 across and 2 high, with no frame or wall needed. Right-click it with an item to add that item to its list or take it off (up to 16). With an empty list it shows the most-stocked items. Sneak-right-click with an empty hand to clear the list.
+
+### Holo Sign (makes 4)
+
+{{item appliedhardlight:holo_sign}}
+
+Crafting grid, from the top down.
+
+- Quartz Glass · Quartz Glass · Quartz Glass
+- Fluix Crystal · Calculation Processor · Fluix Crystal
+
+
+### Holo Grid Projector
+
+{{item appliedhardlight:holo_grid_projector}}
+
+Crafting grid, from the top down.
+
+- (empty) · Quartz Vibrant Glass · (empty)
+- Fluix Crystal · Calculation Processor · Fluix Crystal
+- Smooth Sky Stone Block · Smooth Sky Stone Block · Smooth Sky Stone Block

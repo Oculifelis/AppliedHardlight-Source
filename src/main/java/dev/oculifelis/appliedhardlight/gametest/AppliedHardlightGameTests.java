@@ -51,6 +51,13 @@ public final class AppliedHardlightGameTests {
     private static final DeferredRegister<Consumer<GameTestHelper>> FUNCTIONS =
             DeferredRegister.create(Registries.TEST_FUNCTION, AppliedHardlightMod.MOD_ID);
     private static final Map<String, Consumer<GameTestHelper>> TESTS = new LinkedHashMap<>();
+    private static final Map<String, Integer> TIMEOUTS = new java.util.HashMap<>();
+
+    /** A test that needs more than the default 120 ticks, gated by its feature group. */
+    private static void build(String name, Consumer<GameTestHelper> fn, int ticks) {
+        TESTS.put(name, fn);
+        TIMEOUTS.put(name, ticks);
+    }
 
     static {
         TESTS.put("optical_emitter_multi_hop_mirror_bridge", AppliedHardlightGameTests::opticalEmitterMultiHopMirrorBridge);
@@ -77,6 +84,13 @@ public final class AppliedHardlightGameTests {
         TESTS.put("holo_core_prints_and_cancels_fluid_job", StackTypeTests::holoCorePrintsFluidJob);
         TESTS.put("holo_pedestal_shows_any_stack_type", StackTypeTests::holoPedestalShowsAnyStackType);
         TESTS.put("key_colors_follow_compat_group", StackTypeTests::keyColorsFollowCompatGroup);
+        build("ramp_up_climbs_half_a_block_per_row", BuildTests::rampUpClimbsHalfABlockPerRow, 160);
+        build("ramp_down_and_back_to_flat", BuildTests::rampDownAndBackToFlat, 160);
+        build("ramp_steps_stay_walkable", BuildTests::rampStepsStayWalkable, 20);
+        build("barrier_wall_stops_mobs_and_arrows_not_owners", BuildTests::barrierWallStopsMobsAndArrowsNotOwners, 140);
+        build("room_seal_fills_door_and_window", BuildTests::roomSealFillsDoorAndWindow, 200);
+        build("room_seal_refuses_open_ground", BuildTests::roomSealRefusesOpenGround, 40);
+        build("holo_signs_join_and_show_stock", BuildTests::holoSignsJoinAndShowStock, 260);
         if (net.neoforged.fml.ModList.get().isLoaded("appliedthaumaturge")) {
             TESTS.put("applied_thaumaturge_essentia_colors", StackTypeTests::appliedThaumaturgeEssentiaColors);
             TESTS.put("applied_thaumaturge_holo_core_arcs", StackTypeTests::appliedThaumaturgeHoloCoreArcs);
@@ -99,7 +113,7 @@ public final class AppliedHardlightGameTests {
         for (String name : TESTS.keySet()) {
             event.registerTest(AppliedHardlightMod.id(name), new FunctionGameTestInstance(
                     ResourceKey.create(Registries.TEST_FUNCTION, AppliedHardlightMod.id(name)),
-                    new TestData<>(env, AppliedHardlightMod.id("empty"), 120, 0, true)));
+                    new TestData<>(env, AppliedHardlightMod.id("empty"), TIMEOUTS.getOrDefault(name, 120), 0, true)));
         }
     }
 

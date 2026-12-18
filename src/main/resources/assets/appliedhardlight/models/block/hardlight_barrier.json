@@ -1,0 +1,10 @@
+{
+  "parent": "minecraft:block/orientable_with_bottom",
+  "textures": {
+    "front": "appliedhardlight:block/hardlight_barrier_front",
+    "side": "appliedhardlight:block/sky_chassis_side",
+    "top": "appliedhardlight:block/sky_chassis_top",
+    "bottom": "appliedhardlight:block/sky_chassis_top",
+    "particle": "appliedhardlight:block/sky_chassis_side"
+  }
+}

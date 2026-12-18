@@ -22,7 +22,8 @@ public final class AHCreativeTabs {
                         // switched-off feature groups leave their items unregistered, so only bound ones are listed
                         for (DeferredItem<? extends Item> item : List.of(AHItems.HARDLIGHT_EMITTER, AHItems.FLUIX_MIRROR,
                                 AHItems.HOLO_CORE, AHItems.HOLO_PEDESTAL, AHItems.BRIDGE_PROJECTOR, AHItems.GRID_HOLOTABLE,
-                                AHItems.FLUX_CONDUIT_LENS, AHItems.OPTIC_LINKER, AHItems.PRISM_DYE_CARD)) {
+                                AHItems.FLUX_CONDUIT_LENS, AHItems.HARDLIGHT_BARRIER, AHItems.HOLO_SIGN, AHItems.HOLO_GRID_PROJECTOR,
+                                AHItems.OPTIC_LINKER, AHItems.PRISM_DYE_CARD)) {
                             if (item.isBound()) output.accept(item.get());
                         }
                     })

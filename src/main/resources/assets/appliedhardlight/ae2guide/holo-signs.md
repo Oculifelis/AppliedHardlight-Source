@@ -1,0 +1,26 @@
+---
+navigation:
+  parent: appliedhardlight:appliedhardlight-index.md
+  title: Holo Signs
+  icon: appliedhardlight:holo_sign
+  position: 45
+item_ids:
+- appliedhardlight:holo_sign
+- appliedhardlight:holo_grid_projector
+---
+
+# Holo Signs
+
+<BlockImage id="appliedhardlight:holo_sign" scale="4" />
+<BlockImage id="appliedhardlight:holo_grid_projector" scale="4" />
+
+**Holo Signs** are thin screens that go on any wall and show live ME stock. They need no channel.
+
+* Right-clicking a sign with an item (or a filled bucket) makes it a **one item sign**. The sign shows the icon, the live count and a small arrow for rising or falling stock. Left-click takes one out, sneak-left-click a stack. Right-click with the same item to put it away. Sneak-right-click with an empty hand to clear the sign.
+* Empty signs placed side by side on one wall join into one **screen** of up to 8x4 signs. It lists the network's most-stocked items, one per sign, and pages through the rest.
+
+The **Holo Grid Projector** sits on the floor and beams a hovering grid of item holograms, up to 4 across and 2 high, with no frame or wall needed. Right-click it with an item to add that item to its list or take it off (up to 16). With an empty list it shows the most-stocked items. Sneak-right-click with an empty hand to clear the list.
+
+<RecipeFor id="appliedhardlight:holo_sign" />
+
+<RecipeFor id="appliedhardlight:holo_grid_projector" />

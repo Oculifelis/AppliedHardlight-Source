@@ -9,6 +9,11 @@ import dev.oculifelis.appliedhardlight.block.HardlightEmitterBlock;
 import dev.oculifelis.appliedhardlight.block.HardlightTileBlock;
 import dev.oculifelis.appliedhardlight.block.HoloCoreBlock;
 import dev.oculifelis.appliedhardlight.block.HoloPedestalBlock;
+import dev.oculifelis.appliedhardlight.block.HardlightBarrierBlock;
+import dev.oculifelis.appliedhardlight.block.HardlightFieldBlock;
+import dev.oculifelis.appliedhardlight.block.HardlightRampBlock;
+import dev.oculifelis.appliedhardlight.block.HoloGridProjectorBlock;
+import dev.oculifelis.appliedhardlight.block.HoloSignBlock;
 import dev.oculifelis.appliedhardlight.config.AHFeatures;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -68,6 +73,35 @@ public final class AHBlocks {
 
     public static final DeferredBlock<FluxConduitLensBlock> FLUX_CONDUIT_LENS =
             block(AHFeatures.OPTICAL_NETWORK, "flux_conduit_lens", FluxConduitLensBlock::new, () -> machineProps().strength(2.5f, 8.0f));
+
+    /** Shared properties of projected hardlight cells: unbreakable, glowing, no drops, never suffocating. */
+    private static BlockBehaviour.Properties cellProps() {
+        return BlockBehaviour.Properties.of()
+                .mapColor(MapColor.COLOR_CYAN)
+                .strength(-1.0f, 24.0f)
+                .sound(SoundType.GLASS)
+                .lightLevel(s -> 7)
+                .noOcclusion()
+                .isSuffocating((s, l, p) -> false)
+                .isViewBlocking((s, l, p) -> false)
+                .isValidSpawn((s, l, p, t) -> false)
+                .noLootTable();
+    }
+
+    public static final DeferredBlock<HardlightRampBlock> HARDLIGHT_RAMP =
+            block(AHFeatures.HARDLIGHT_BRIDGES, "hardlight_ramp", HardlightRampBlock::new, AHBlocks::cellProps);
+
+    public static final DeferredBlock<HardlightBarrierBlock> HARDLIGHT_BARRIER =
+            block(AHFeatures.HARDLIGHT_BARRIERS, "hardlight_barrier", HardlightBarrierBlock::new, AHBlocks::machineProps);
+
+    public static final DeferredBlock<HardlightFieldBlock> HARDLIGHT_FIELD =
+            block(AHFeatures.HARDLIGHT_BARRIERS, "hardlight_field", HardlightFieldBlock::new, AHBlocks::cellProps);
+
+    public static final DeferredBlock<HoloSignBlock> HOLO_SIGN =
+            block(AHFeatures.HOLO_SIGNS, "holo_sign", HoloSignBlock::new, () -> machineProps().strength(1.5f, 6.0f));
+
+    public static final DeferredBlock<HoloGridProjectorBlock> HOLO_GRID_PROJECTOR =
+            block(AHFeatures.HOLO_SIGNS, "holo_grid_projector", HoloGridProjectorBlock::new, AHBlocks::machineProps);
 
     private AHBlocks() {}
 }

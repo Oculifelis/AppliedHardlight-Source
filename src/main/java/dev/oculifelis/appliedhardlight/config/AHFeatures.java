@@ -16,6 +16,8 @@ public enum AHFeatures {
     HARDLIGHT_BRIDGES("hardlight_bridges", AHConfig.HARDLIGHT_BRIDGES, null, true),
     GRID_HOLOTABLE("grid_holotable", AHConfig.GRID_HOLOTABLE, null, true),
     PRISM_DYE_CARD("prism_dye_card", AHConfig.PRISM_DYE_CARD, null, true),
+    HARDLIGHT_BARRIERS("hardlight_barriers", AHConfig.HARDLIGHT_BARRIERS, null, true),
+    HOLO_SIGNS("holo_signs", AHConfig.HOLO_SIGNS, null, true),
     /** Compat group: on only while its switch is on and Applied Thaumaturge is installed. Adds no blocks or guide pages. */
     APPLIED_THAUMATURGE_COMPAT("applied_thaumaturge_compat", AHConfig.APPLIED_THAUMATURGE_COMPAT, "appliedthaumaturge", false);
 
