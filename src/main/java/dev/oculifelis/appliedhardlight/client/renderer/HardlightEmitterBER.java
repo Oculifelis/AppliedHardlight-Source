@@ -6,14 +6,13 @@ import com.mojang.math.Axis;
 import dev.oculifelis.appliedhardlight.block.entity.HardlightEmitterBlockEntity;
 import dev.oculifelis.appliedhardlight.client.HardlightSparks;
 import dev.oculifelis.appliedhardlight.client.HardlightVfx;
+import dev.oculifelis.appliedhardlight.client.KeyRender;
 import dev.oculifelis.appliedhardlight.config.AHConfig;
 import dev.oculifelis.appliedhardlight.data.HardlightTheme;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.phys.AABB;
 
 import java.util.List;
@@ -94,9 +93,7 @@ public class HardlightEmitterBER implements BlockEntityRenderer<HardlightEmitter
             pose.translate(at[0], at[1], at[2]);
             pose.mulPose(Axis.YP.rotationDegrees((float) (time * 14.0 % 360.0)));
             pose.scale(0.38f, 0.38f, 0.38f);
-            Minecraft.getInstance().getItemRenderer().renderStatic(
-                    pkt.stack(), ItemDisplayContext.FIXED, HardlightVfx.fullBright(),
-                    HardlightVfx.noOverlay(), pose, buf, be.getLevel(), 0);
+            KeyRender.render(pkt.stack(), pose, buf, be.getLevel());
             pose.popPose();
         }
     }

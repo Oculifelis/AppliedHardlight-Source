@@ -6,6 +6,8 @@ import com.mojang.math.Axis;
 import dev.oculifelis.appliedhardlight.block.entity.HoloPedestalBlockEntity;
 import dev.oculifelis.appliedhardlight.client.DisplayFx;
 import dev.oculifelis.appliedhardlight.client.HardlightVfx;
+import dev.oculifelis.appliedhardlight.client.KeyRender;
+import dev.oculifelis.appliedhardlight.compat.KeyDisplay;
 import dev.oculifelis.appliedhardlight.config.AHConfig;
 import dev.oculifelis.appliedhardlight.config.DisplayEffect;
 import dev.oculifelis.appliedhardlight.data.HardlightTheme;
@@ -14,7 +16,6 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
-import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
@@ -31,7 +32,8 @@ public class HoloPedestalBER implements BlockEntityRenderer<HoloPedestalBlockEnt
         if (be.getLevel() == null) return;
         ItemStack displayItem = be.getDisplayItem();
         Fluid fluid = be.getDisplayFluid();
-        boolean hasFluid = fluid != Fluids.EMPTY;
+        // Any shown stack that is not an item gets a glowing column: fluids and other add-on types.
+        boolean hasFluid = be.getDisplayKey() != null;
         if (displayItem.isEmpty() && !hasFluid) return;
 
         HardlightTheme theme = be.getTheme();
@@ -60,6 +62,13 @@ public class HoloPedestalBER implements BlockEntityRenderer<HoloPedestalBlockEnt
                 double ringY = 0.80 + ((time * 0.025) % 0.60);
                 DisplayFx.ring(p, vc, 0.5, ringY, 0.5, 0.19, 1, 0.0f, 1.0f, 0.0, fc, 0.9f);
             }
+            // The stack's own icon floats inside the column.
+            pose.pushPose();
+            pose.translate(0.5, 1.12 + bob, 0.5);
+            pose.mulPose(Axis.YP.rotationDegrees((float) (time * 1.9 % 360.0)));
+            pose.scale(0.40f, 0.40f, 0.40f);
+            KeyRender.render(KeyDisplay.displayStack(be.getDisplayKey()), pose, buf, be.getLevel());
+            pose.popPose();
         } else {
             if (rings) {
                 HardlightVfx.scanShell(p, vc, 0.5, 0.92 + bob, 1.44 + bob, 0.5, 0.25, 12, time, theme.scanlineSpeed(), glow, 0.2f);
@@ -71,14 +80,12 @@ public class HoloPedestalBER implements BlockEntityRenderer<HoloPedestalBlockEnt
             pose.translate(0.5, 1.18 + bob, 0.5);
             pose.mulPose(Axis.YP.rotationDegrees((float) (time * 1.9 % 360.0)));
             pose.scale(0.56f, 0.56f, 0.56f);
-            Minecraft.getInstance().getItemRenderer().renderStatic(
-                    displayItem, ItemDisplayContext.FIXED, HardlightVfx.fullBright(),
-                    HardlightVfx.noOverlay(), pose, buf, be.getLevel(), 0);
+            KeyRender.render(displayItem, pose, buf, be.getLevel());
             pose.popPose();
         }
 
         // Stock readout and craft badge
-        String label = hasFluid ? formatFluid(be.getCachedAmount()) : formatCount(be.getCachedAmount());
+        String label = fluid != Fluids.EMPTY ? formatFluid(be.getCachedAmount()) : formatCount(be.getCachedAmount());
         if (be.isCraftable()) {
             label = be.getCachedAmount() == 0 ? "[CRAFT]" : label + " [+]";
         }

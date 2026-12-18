@@ -25,6 +25,7 @@ import appeng.api.networking.crafting.ICraftingCPU;
 import appeng.api.networking.crafting.ICraftingService;
 import appeng.api.networking.security.IActionSource;
 import appeng.api.stacks.AEItemKey;
+import dev.oculifelis.appliedhardlight.compat.KeyDisplay;
 import appeng.blockentity.crafting.MolecularAssemblerBlockEntity;
 import dev.oculifelis.appliedhardlight.registry.AHBlockEntities;
 import net.minecraft.core.BlockPos;
@@ -240,9 +241,9 @@ public class HoloCoreBlockEntity extends AbstractHardlightGridBE implements IUpg
         boolean shownJobEnded = false;
         if (be.shownCpu != null && !be.activeOutput.isEmpty()) {
             CraftingJobStatus status = be.shownCpu.isBusy() ? be.shownCpu.getJobStatus() : null;
-            if (status != null && status.crafting() != null && status.crafting().what() instanceof AEItemKey itemKey
-                    && itemKey.matches(be.activeOutput)) {
-                foundOutput = itemKey.toStack(1);
+            if (status != null && status.crafting() != null
+                    && status.crafting().what().equals(KeyDisplay.keyOf(be.activeOutput))) {
+                foundOutput = KeyDisplay.displayStack(status.crafting().what());
                 foundProgress = jobProgress(status);
                 foundCpu = be.shownCpu;
             } else {
@@ -253,8 +254,9 @@ public class HoloCoreBlockEntity extends AbstractHardlightGridBE implements IUpg
             for (ICraftingCPU cpu : crafting.getCpus()) {
                 if (!cpu.isBusy()) continue;
                 CraftingJobStatus status = cpu.getJobStatus();
-                if (status != null && status.crafting() != null && status.crafting().what() instanceof AEItemKey itemKey) {
-                    foundOutput = itemKey.toStack(1);
+                // Any stack type prints: items as themselves, fluids and other add-on types by their icon.
+                if (status != null && status.crafting() != null && status.crafting().what() != null) {
+                    foundOutput = KeyDisplay.displayStack(status.crafting().what());
                     foundProgress = jobProgress(status);
                     foundCpu = cpu;
                     break;
@@ -325,8 +327,8 @@ public class HoloCoreBlockEntity extends AbstractHardlightGridBE implements IUpg
         if (!stasisStack.isEmpty() && held.isEmpty()) {
             // Without an active channel the item stays in stasis for a later click.
             if (grid == null || !mainNode.isActive()) return true;
-            AEItemKey key = AEItemKey.of(stasisStack);
-            if (key != null) {
+            // Only items can be handed out; any other finished stack type just clears.
+            if (KeyDisplay.keyOf(stasisStack) instanceof AEItemKey key) {
                 long extracted = grid.getStorageService().getInventory().extract(
                         key, 1, Actionable.MODULATE, IActionSource.ofPlayer(player, this));
                 if (extracted > 0) {
@@ -373,7 +375,7 @@ public class HoloCoreBlockEntity extends AbstractHardlightGridBE implements IUpg
         if (cpu == null || activeOutput.isEmpty() || !cpu.isBusy()) return false;
         CraftingJobStatus status = cpu.getJobStatus();
         if (status == null || status.crafting() == null
-                || !(status.crafting().what() instanceof AEItemKey key) || !key.matches(activeOutput)) {
+                || !java.util.Objects.equals(status.crafting().what(), KeyDisplay.keyOf(activeOutput))) {
             return false;
         }
         cpu.cancelJob();

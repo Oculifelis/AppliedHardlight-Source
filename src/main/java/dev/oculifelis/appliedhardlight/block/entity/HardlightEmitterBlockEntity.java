@@ -7,8 +7,8 @@ import appeng.api.networking.IGridNode;
 import appeng.api.networking.IManagedGridNode;
 import appeng.api.networking.IStackWatcher;
 import appeng.api.networking.storage.IStorageWatcherNode;
-import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.AEKey;
+import dev.oculifelis.appliedhardlight.compat.KeyDisplay;
 import dev.oculifelis.appliedhardlight.config.AHConfig;
 import dev.oculifelis.appliedhardlight.network.AHNetwork;
 import dev.oculifelis.appliedhardlight.registry.AHBlockEntities;
@@ -70,7 +70,8 @@ public class HardlightEmitterBlockEntity extends UpgradableHardlightGridBE {
             long now = sl.getGameTime();
             if (now - lastPacketSentTick < 6) return;
             lastPacketSentTick = now;
-            ItemStack visual = what instanceof AEItemKey itemKey ? itemKey.toStack(1) : ItemStack.EMPTY;
+            // Every stack type rides the beam: items as themselves, fluids and add-on types by their icon.
+            ItemStack visual = KeyDisplay.displayStack(what);
             PacketDistributor.sendToPlayersTrackingChunk(sl, sl.getChunkAt(worldPosition).getPos(),
                     new AHNetwork.BeamPacketPulse(worldPosition, visual));
         }

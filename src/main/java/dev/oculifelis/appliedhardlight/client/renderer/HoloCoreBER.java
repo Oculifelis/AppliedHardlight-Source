@@ -7,6 +7,7 @@ import dev.oculifelis.appliedhardlight.block.entity.HoloCoreBlockEntity;
 import dev.oculifelis.appliedhardlight.client.DisplayFx;
 import dev.oculifelis.appliedhardlight.client.HardlightSparks;
 import dev.oculifelis.appliedhardlight.client.HardlightVfx;
+import dev.oculifelis.appliedhardlight.client.KeyRender;
 import dev.oculifelis.appliedhardlight.client.SoftBeam;
 import dev.oculifelis.appliedhardlight.config.AHConfig;
 import dev.oculifelis.appliedhardlight.config.DisplayEffect;
@@ -18,7 +19,6 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
 
@@ -166,9 +166,7 @@ public class HoloCoreBER implements BlockEntityRenderer<HoloCoreBlockEntity> {
         pose.translate(0.5, centerY, 0.5);
         pose.mulPose(Axis.YP.rotationDegrees((float) (time * 2.5 % 360.0)));
         pose.scale(scale, scale, scale);
-        Minecraft.getInstance().getItemRenderer().renderStatic(
-                shown, ItemDisplayContext.FIXED, HardlightVfx.fullBright(),
-                HardlightVfx.noOverlay(), pose, buf, be.getLevel(), 0);
+        KeyRender.render(shown, pose, buf, be.getLevel());
         pose.popPose();
     }
 

@@ -764,15 +764,16 @@ public class AppliedHardlightGameTests {
         helper.succeed();
     }
 
-    private static final class StubCpu implements ICraftingCPU {
-        private final net.minecraft.world.item.Item output;
+    static final class StubCpu implements ICraftingCPU {
+        private final appeng.api.stacks.AEKey output;
         boolean cancelled;
 
-        StubCpu(net.minecraft.world.item.Item output) { this.output = output; }
+        StubCpu(net.minecraft.world.item.Item output) { this.output = AEItemKey.of(output); }
+        StubCpu(appeng.api.stacks.AEKey output) { this.output = output; }
 
         @Override public boolean isBusy() { return !cancelled; }
         @Override public CraftingJobStatus getJobStatus() {
-            return cancelled ? null : new CraftingJobStatus(new GenericStack(AEItemKey.of(output), 1), 4, 2, 0);
+            return cancelled ? null : new CraftingJobStatus(new GenericStack(output, 1), 4, 2, 0);
         }
         @Override public void cancelJob() { cancelled = true; }
         @Override public long getAvailableStorage() { return 1024; }
