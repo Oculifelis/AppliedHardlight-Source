@@ -45,6 +45,13 @@ neoForge {
             systemProperty 'neoforge.enabledGameTestNamespaces', 'appliedhardlight'
             systemProperty 'appliedhardlight.expectAllOff', 'true'
         }
+        // Every GameTest again with Applied Thaumaturge and its needs in run/gametest-compat/mods (see copyCompatMods).
+        gameTestServerCompat {
+            type = 'gameTestServer'
+            gameDirectory = project.file('run/gametest-compat')
+            systemProperty 'neoforge.enabledGameTestNamespaces', 'appliedhardlight'
+            systemProperty 'appliedhardlight.expectCompat', 'true'
+        }
         configureEach {
             logLevel = org.slf4j.event.Level.INFO
             jvmArgument '-Xmx3G'
@@ -69,10 +76,30 @@ holoCrafting = false
 hardlightBridges = false
 gridHolotable = false
 prismDyeCard = false
+appliedThaumaturgeCompat = false
 '''
     }
 }
 tasks.matching { it.name == 'runGameTestServerOff' }.configureEach { dependsOn writeFeaturesOffConfig }
+
+// Mod jars for the compat run, from -PcompatMods="a.jar;b.jar" (Applied Thaumaturge, Thaumaturge, Lithostitched).
+var copyCompatMods = tasks.register("copyCompatMods") {
+    var target = project.file('run/gametest-compat/mods')
+    var jars = providers.gradleProperty("compatMods").getOrElse("")
+    outputs.upToDateWhen { false }
+    doLast {
+        var list = jars.split(';').collect { it.trim() }.findAll { !it.isEmpty() }
+        if (list.isEmpty()) throw new GradleException("runGameTestServerCompat needs -PcompatMods=<jar>;<jar>")
+        target.mkdirs()
+        target.listFiles().findAll { it.name.endsWith('.jar') }.each { it.delete() }
+        list.each { path ->
+            var f = new File(path)
+            if (!f.isFile()) throw new GradleException("Missing compat mod jar: " + path)
+            java.nio.file.Files.copy(f.toPath(), new File(target, f.name).toPath())
+        }
+    }
+}
+tasks.matching { it.name == 'runGameTestServerCompat' }.configureEach { dependsOn copyCompatMods }
 
 var generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {
     var replaceProperties = [

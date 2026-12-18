@@ -67,6 +67,7 @@ public final class AHDataReload {
         });
         THEME_MAP = themes;
         OVERRIDE_MAP = overrides;
+        KeyColors.reload(manager);
     }
 
     private static Identifier parseThemeId(String raw) {

@@ -3,6 +3,7 @@ package dev.oculifelis.appliedhardlight.block.entity;
 import appeng.api.networking.IStackWatcher;
 import appeng.api.networking.storage.IStorageWatcherNode;
 import appeng.api.stacks.AEKey;
+import dev.oculifelis.appliedhardlight.data.KeyColors;
 import dev.oculifelis.appliedhardlight.network.AHNetwork;
 import dev.oculifelis.appliedhardlight.registry.AHBlockEntities;
 import net.minecraft.core.BlockPos;
@@ -19,17 +20,23 @@ public class FluxConduitLensBlockEntity extends AbstractHardlightGridBE {
         super(AHBlockEntities.FLUX_CONDUIT_LENS.get(), pos, state, 0.5, false);
         mainNode.addService(IStorageWatcherNode.class, new IStorageWatcherNode() {
             @Override public void updateWatcher(IStackWatcher newWatcher) { newWatcher.reset(); newWatcher.setWatchAll(true); }
-            @Override public void onStackChange(AEKey what, long amount) { emitFluxPulse(); }
+            @Override public void onStackChange(AEKey what, long amount) { emitFluxPulse(what); }
         });
     }
 
-    private void emitFluxPulse() {
+    /** The pulse color for a stack change: its datapack key color (essentia by aspect), else the theme glow. */
+    public int pulseColorFor(AEKey what) {
+        int tint = KeyColors.tint(what);
+        return tint != KeyColors.NONE ? tint : getTheme().glowColor();
+    }
+
+    private void emitFluxPulse(AEKey what) {
         if (level instanceof ServerLevel sl && mainNode.isOnline()) {
             long now = sl.getGameTime();
             if (now - lastPulseSentTick < 5) return;
             lastPulseSentTick = now;
             PacketDistributor.sendToPlayersTrackingChunk(sl, sl.getChunkAt(worldPosition).getPos(),
-                    new AHNetwork.FluxPulse(worldPosition, getTheme().glowColor()));
+                    new AHNetwork.FluxPulse(worldPosition, pulseColorFor(what)));
         }
     }
 

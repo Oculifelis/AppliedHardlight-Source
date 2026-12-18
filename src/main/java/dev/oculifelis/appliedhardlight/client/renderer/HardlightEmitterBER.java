@@ -5,18 +5,16 @@ import com.mojang.math.Axis;
 import dev.oculifelis.appliedhardlight.block.entity.HardlightEmitterBlockEntity;
 import dev.oculifelis.appliedhardlight.client.HardlightSparks;
 import dev.oculifelis.appliedhardlight.client.HardlightVfx;
+import dev.oculifelis.appliedhardlight.client.KeyRender;
 import dev.oculifelis.appliedhardlight.config.AHConfig;
 import dev.oculifelis.appliedhardlight.data.HardlightTheme;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
-import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
@@ -28,7 +26,8 @@ public class HardlightEmitterBER implements BlockEntityRenderer<HardlightEmitter
     public static final class PacketRender {
         double dist;
         final double[] at = new double[3];
-        final ItemStackRenderState item = new ItemStackRenderState();
+        final KeyRender.Slot item = new KeyRender.Slot();
+        int tint = -1;
     }
 
     public static final class State extends BlockEntityRenderState {
@@ -93,16 +92,14 @@ public class HardlightEmitterBER implements BlockEntityRenderer<HardlightEmitter
         }
 
         if (s.total < 0.1) return;
-        var resolver = Minecraft.getInstance().getItemModelResolver();
         for (HardlightEmitterBlockEntity.FlyingPacket pkt : be.getClientPackets()) {
             float t = ((gameTime - pkt.spawnGameTime()) + partialTick) / (float) pkt.durationTicks();
             if (t < 0f || t > 1f) continue;
             PacketRender pr = new PacketRender();
             pr.dist = t * s.total;
             HardlightVfx.pointAt(pts, cum, n, pr.dist, pr.at);
-            if (!pkt.stack().isEmpty()) {
-                resolver.updateForTopItem(pr.item, pkt.stack(), ItemDisplayContext.FIXED, be.getLevel(), null, 0);
-            }
+            KeyRender.extractKey(pr.item, pkt.key(), be.getLevel());
+            pr.tint = pkt.tint();
             s.packets.add(pr);
         }
     }
@@ -132,7 +129,12 @@ public class HardlightEmitterBER implements BlockEntityRenderer<HardlightEmitter
         double[] cum = s.cum;
         int pc = s.packets.size();
         double[] pktDist = new double[pc];
-        for (int i = 0; i < pc; i++) pktDist[i] = s.packets.get(i).dist;
+        HardlightTheme[] pktTheme = new HardlightTheme[pc];
+        for (int i = 0; i < pc; i++) {
+            pktDist[i] = s.packets.get(i).dist;
+            // Packets of a stack type with a datapack color (essentia by aspect) glow in that color.
+            pktTheme[i] = theme.tinted(s.packets.get(i).tint);
+        }
 
         collector.submitCustomGeometry(pose, HardlightVfx.GLOW, (p, vc) -> {
             for (int i = 0; i < n - 1; i++) {
@@ -146,8 +148,8 @@ public class HardlightEmitterBER implements BlockEntityRenderer<HardlightEmitter
                     HardlightVfx.beamCollar(p, vc, bx - dx * 0.5, by - dy * 0.5, bz - dz * 0.5, -dx, -dy, -dz, sheath, theme, 1.0f);
                 }
             }
-            for (double d : pktDist) {
-                HardlightVfx.packet(p, vc, pts, cum, n, d, theme);
+            for (int i = 0; i < pktDist.length; i++) {
+                HardlightVfx.packet(p, vc, pts, cum, n, pktDist[i], pktTheme[i]);
             }
         });
 
@@ -158,7 +160,7 @@ public class HardlightEmitterBER implements BlockEntityRenderer<HardlightEmitter
             pose.translate(pr.at[0], pr.at[1], pr.at[2]);
             pose.mulPose(Axis.YP.rotationDegrees(spin));
             pose.scale(0.38f, 0.38f, 0.38f);
-            pr.item.submit(pose, collector, HardlightVfx.fullBright(), HardlightVfx.noOverlay(), 0);
+            KeyRender.submit(pr.item, pose, collector);
             pose.popPose();
         }
     }

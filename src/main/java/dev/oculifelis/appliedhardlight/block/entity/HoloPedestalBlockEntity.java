@@ -8,12 +8,15 @@ import appeng.api.networking.crafting.ICraftingLink;
 import appeng.api.networking.crafting.ICraftingPlan;
 import appeng.api.networking.crafting.ICraftingRequester;
 import appeng.api.networking.crafting.ICraftingSimulationRequester;
+import appeng.api.behaviors.ContainerItemStrategies;
 import appeng.api.networking.security.IActionSource;
 import appeng.api.stacks.AEFluidKey;
 import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.AEKey;
+import appeng.api.stacks.GenericStack;
 import appeng.api.storage.StorageHelper;
 import com.google.common.collect.ImmutableSet;
+import dev.oculifelis.appliedhardlight.data.KeyColors;
 import dev.oculifelis.appliedhardlight.registry.AHBlockEntities;
 import dev.oculifelis.appliedhardlight.registry.AHTags;
 import net.minecraft.core.BlockPos;
@@ -23,7 +26,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
@@ -39,7 +41,9 @@ import java.util.concurrent.Future;
 
 public class HoloPedestalBlockEntity extends AbstractHardlightGridBE implements ICraftingSimulationRequester, ICraftingRequester {
     private ItemStack displayItem = ItemStack.EMPTY;
-    private Identifier displayFluidId = BuiltInRegistries.FLUID.getKey(Fluids.EMPTY);
+    // A shown stack that is not an item: a fluid, essentia, or any other ME stack type.
+    @Nullable private AEKey displayKey;
+    private int displayTint = KeyColors.NONE;
     private long cachedAmount = 0L;
     private boolean craftable = false;
     private int tickCounter = 0;
@@ -82,17 +86,18 @@ public class HoloPedestalBlockEntity extends AbstractHardlightGridBE implements 
             amount = grid.getStorageService().getCachedInventory().get(key);
             canCraft = grid.getCraftingService().isCraftable(key);
         }
-        if (amount != be.cachedAmount || canCraft != be.craftable) {
+        int tint = KeyColors.tint(be.displayKey);
+        if (amount != be.cachedAmount || canCraft != be.craftable || tint != be.displayTint) {
             be.cachedAmount = amount;
             be.craftable = canCraft;
+            be.displayTint = tint;
             be.syncToClient();
         }
     }
 
     @Nullable
     public AEKey getConfiguredKey() {
-        Fluid fluid = getDisplayFluid();
-        if (fluid != Fluids.EMPTY) return AEFluidKey.of(fluid);
+        if (displayKey != null) return displayKey;
         if (!displayItem.isEmpty()) return AEItemKey.of(displayItem);
         return null;
     }
@@ -116,7 +121,8 @@ public class HoloPedestalBlockEntity extends AbstractHardlightGridBE implements 
                 if (key != null && grid != null && mainNode.isActive() && grid.getCraftingService().isCraftable(key)) {
                     if (key instanceof AEItemKey ik && ik.toStack().is(AHTags.HOLO_PEDESTAL_BLACKLIST)) return false;
                     if (pendingPlan == null) {
-                        long amt = key instanceof AEFluidKey ? AEFluidKey.AMOUNT_BUCKET : 1L;
+                        // One unit of the stack type: an item, a bucket of fluid, one essentia.
+                        long amt = Math.max(1L, key.getAmountPerUnit());
                         pendingPlan = grid.getCraftingService().beginCraftingCalculation(
                                 level, this, key, amt, CalculationStrategy.REPORT_MISSING_ITEMS);
                         player.sendOverlayMessage(Component.translatable("message.appliedhardlight.craft_requested"));
@@ -125,7 +131,8 @@ public class HoloPedestalBlockEntity extends AbstractHardlightGridBE implements 
                     return true;
                 }
                 displayItem = ItemStack.EMPTY;
-                displayFluidId = BuiltInRegistries.FLUID.getKey(Fluids.EMPTY);
+                displayKey = null;
+                displayTint = KeyColors.NONE;
                 cachedAmount = 0L;
                 syncToClient();
                 return true;
@@ -134,14 +141,17 @@ public class HoloPedestalBlockEntity extends AbstractHardlightGridBE implements 
         }
 
         if (getConfiguredKey() == null) {
-            // Plain click with a filled bucket shows its fluid; sneak click shows the bucket item.
-            if (!sneaking && held.getItem() instanceof BucketItem bucket && bucket.content != Fluids.EMPTY) {
-                displayFluidId = BuiltInRegistries.FLUID.getKey(bucket.content);
+            // Plain click with a filled container (a bucket, an essentia phial, any add-on container) shows what is
+            // inside; a sneak click shows the container item itself.
+            AEKey contained = sneaking ? null : containedKey(held);
+            if (contained != null) {
+                displayKey = contained;
                 displayItem = ItemStack.EMPTY;
             } else {
                 displayItem = held.copyWithCount(1);
-                displayFluidId = BuiltInRegistries.FLUID.getKey(Fluids.EMPTY);
+                displayKey = null;
             }
+            displayTint = KeyColors.tint(displayKey);
             syncToClient();
             return true;
         }
@@ -179,13 +189,38 @@ public class HoloPedestalBlockEntity extends AbstractHardlightGridBE implements 
         }
     }
 
+    /** The non-item stack a filled container holds, or null for an empty container or a plain item. */
+    @Nullable
+    public static AEKey containedKey(ItemStack held) {
+        if (held.isEmpty()) return null;
+        GenericStack contained = ContainerItemStrategies.getContainedStack(held);
+        if (contained == null || contained.what() instanceof AEItemKey) return null;
+        return contained.what();
+    }
+
     public ItemStack getDisplayItem() { return displayItem; }
     public void setDisplayItemDirect(ItemStack stack) {
         this.displayItem = stack.isEmpty() ? ItemStack.EMPTY : stack.copyWithCount(1);
-        this.displayFluidId = Identifier.withDefaultNamespace("empty");
+        this.displayKey = null;
+        this.displayTint = KeyColors.NONE;
         syncToClient();
     }
-    public Fluid getDisplayFluid() { return BuiltInRegistries.FLUID.getOptional(displayFluidId).orElse(Fluids.EMPTY); }
+    /** Shows any non-item stack type directly, as a click with its container would. */
+    public void setDisplayKeyDirect(@Nullable AEKey key) {
+        if (key instanceof AEItemKey item) {
+            setDisplayItemDirect(item.toStack());
+            return;
+        }
+        this.displayKey = key;
+        this.displayItem = ItemStack.EMPTY;
+        this.displayTint = KeyColors.tint(key);
+        syncToClient();
+    }
+    /** The shown stack when it is not an item, else null. */
+    @Nullable public AEKey getDisplayKey() { return displayKey; }
+    /** Datapack color of the shown stack (essentia by aspect) as 0xRRGGBB, or {@link KeyColors#NONE}. */
+    public int getDisplayTint() { return displayTint; }
+    public Fluid getDisplayFluid() { return displayKey instanceof AEFluidKey f ? f.getFluid() : Fluids.EMPTY; }
     public long getCachedAmount() { return cachedAmount; }
     public boolean isCraftable() { return craftable; }
 
@@ -208,7 +243,8 @@ public class HoloPedestalBlockEntity extends AbstractHardlightGridBE implements 
     protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
         if (!displayItem.isEmpty()) output.store("DisplayItem", ItemStack.CODEC, displayItem);
-        output.putString("DisplayFluid", displayFluidId.toString());
+        if (displayKey != null) output.store("DisplayKey", AEKey.CODEC, displayKey);
+        output.putInt("DisplayTint", displayTint);
         output.putLong("CachedAmount", cachedAmount);
         output.putBoolean("Craftable", craftable);
         ValueOutput.ValueOutputList links = output.childrenList("ActiveLinks");
@@ -219,10 +255,16 @@ public class HoloPedestalBlockEntity extends AbstractHardlightGridBE implements 
     protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
         displayItem = input.read("DisplayItem", ItemStack.CODEC).orElse(ItemStack.EMPTY);
-        input.getString("DisplayFluid").ifPresent(s -> {
-            Identifier parsed = Identifier.tryParse(s);
-            if (parsed != null) displayFluidId = parsed;
-        });
+        displayKey = input.read("DisplayKey", AEKey.CODEC).orElse(null);
+        if (displayKey == null) {
+            // Saves from 1.0.x kept only a fluid id.
+            input.getString("DisplayFluid").ifPresent(s -> {
+                Identifier parsed = Identifier.tryParse(s);
+                Fluid fluid = parsed == null ? Fluids.EMPTY : BuiltInRegistries.FLUID.getOptional(parsed).orElse(Fluids.EMPTY);
+                if (fluid != Fluids.EMPTY) displayKey = AEFluidKey.of(fluid);
+            });
+        }
+        displayTint = input.getIntOr("DisplayTint", KeyColors.NONE);
         cachedAmount = input.getLongOr("CachedAmount", 0L);
         craftable = input.getBooleanOr("Craftable", false);
         // Running jobs' links rejoin the grid's crafting service when the node comes back.

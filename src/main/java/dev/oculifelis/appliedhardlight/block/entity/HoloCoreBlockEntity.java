@@ -25,7 +25,12 @@ import appeng.api.networking.crafting.ICraftingCPU;
 import appeng.api.networking.crafting.ICraftingService;
 import appeng.api.networking.security.IActionSource;
 import appeng.api.stacks.AEItemKey;
+import appeng.api.stacks.AEKey;
 import appeng.blockentity.crafting.MolecularAssemblerBlockEntity;
+import com.mojang.serialization.Codec;
+import dev.oculifelis.appliedhardlight.compat.AppliedThaumaturgeCompat;
+import dev.oculifelis.appliedhardlight.compat.KeyDisplay;
+import dev.oculifelis.appliedhardlight.data.KeyColors;
 import dev.oculifelis.appliedhardlight.registry.AHBlockEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -40,6 +45,8 @@ import net.minecraft.world.level.storage.ValueOutput;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 
 public class HoloCoreBlockEntity extends AbstractHardlightGridBE implements IUpgradeableObject, ICraftingMachine {
     public static final int ACCELERATION_SLOTS = 4;
@@ -63,6 +70,10 @@ public class HoloCoreBlockEntity extends AbstractHardlightGridBE implements IUpg
     private ItemStack stasisStack = ItemStack.EMPTY;
     private ItemStack showcaseStack = ItemStack.EMPTY;
     private final List<BlockPos> assemblerArcs = new ArrayList<>();
+    // One color per arc (0xRRGGBB), or KeyColors.NONE for the theme color.
+    private final List<Integer> assemblerArcColors = new ArrayList<>();
+    // Grid essentia at the last scan, server only; set while Applied Thaumaturge support is on.
+    private Map<AEKey, Long> lastEssentia = Map.of();
     // The CPU whose job this core is showing; server only, rebuilt by the tick.
     private ICraftingCPU shownCpu;
     private long completionFlashTick = -100;
@@ -230,6 +241,7 @@ public class HoloCoreBlockEntity extends AbstractHardlightGridBE implements IUpg
                 be.activeOutput = ItemStack.EMPTY;
                 be.progress = 0.0f;
                 be.assemblerArcs.clear();
+                be.assemblerArcColors.clear();
                 be.syncToClient();
             }
             return;
@@ -244,9 +256,9 @@ public class HoloCoreBlockEntity extends AbstractHardlightGridBE implements IUpg
         boolean shownJobEnded = false;
         if (be.shownCpu != null && !be.activeOutput.isEmpty()) {
             CraftingJobStatus status = be.shownCpu.isBusy() ? be.shownCpu.getJobStatus() : null;
-            if (status != null && status.crafting() != null && status.crafting().what() instanceof AEItemKey itemKey
-                    && itemKey.matches(be.activeOutput)) {
-                foundOutput = itemKey.toStack(1);
+            if (status != null && status.crafting() != null
+                    && status.crafting().what().equals(KeyDisplay.keyOf(be.activeOutput))) {
+                foundOutput = KeyDisplay.displayStack(status.crafting().what());
                 foundProgress = jobProgress(status);
                 foundCpu = be.shownCpu;
             } else {
@@ -257,8 +269,9 @@ public class HoloCoreBlockEntity extends AbstractHardlightGridBE implements IUpg
             for (ICraftingCPU cpu : crafting.getCpus()) {
                 if (!cpu.isBusy()) continue;
                 CraftingJobStatus status = cpu.getJobStatus();
-                if (status != null && status.crafting() != null && status.crafting().what() instanceof AEItemKey itemKey) {
-                    foundOutput = itemKey.toStack(1);
+                // Any stack type prints: items as themselves, fluids, essentia and other add-on types by their icon.
+                if (status != null && status.crafting() != null && status.crafting().what() != null) {
+                    foundOutput = KeyDisplay.displayStack(status.crafting().what());
                     foundProgress = jobProgress(status);
                     foundCpu = cpu;
                     break;
@@ -267,13 +280,23 @@ public class HoloCoreBlockEntity extends AbstractHardlightGridBE implements IUpg
         }
 
         List<BlockPos> busyAssemblers = new ArrayList<>();
+        List<Integer> arcColors = new ArrayList<>();
         if (!foundOutput.isEmpty()) {
             for (MolecularAssemblerBlockEntity asm : grid.getMachines(MolecularAssemblerBlockEntity.class)) {
                 if (asm.getLevel() == level && asm.getBlockPos().distSqr(pos) <= 256.0 && (asm.getCraftingProgress() > 0 || asm.getCurrentPattern() != null)) {
                     busyAssemblers.add(asm.getBlockPos());
+                    arcColors.add(KeyColors.NONE);
                     if (busyAssemblers.size() >= 8) break;
                 }
             }
+        }
+        if (AppliedThaumaturgeCompat.active()) {
+            Map<AEKey, Long> essentia = AppliedThaumaturgeCompat.essentiaSnapshot(grid);
+            if (!foundOutput.isEmpty()) {
+                AEKey drawn = AppliedThaumaturgeCompat.mostDrawn(be.lastEssentia, essentia);
+                AppliedThaumaturgeCompat.addArcs(grid, level, pos, drawn, busyAssemblers, arcColors, 12);
+            }
+            be.lastEssentia = essentia;
         }
 
         if (!be.activeOutput.isEmpty() && (shownJobEnded || foundOutput.isEmpty())) {
@@ -284,13 +307,16 @@ public class HoloCoreBlockEntity extends AbstractHardlightGridBE implements IUpg
 
         boolean changed = !ItemStack.isSameItemSameComponents(be.activeOutput, foundOutput)
                 || Math.abs(be.sentProgress - foundProgress) > 0.015f
-                || !be.assemblerArcs.equals(busyAssemblers);
+                || !be.assemblerArcs.equals(busyAssemblers)
+                || !be.assemblerArcColors.equals(arcColors);
 
         be.activeOutput = foundOutput;
         be.shownCpu = foundCpu;
         be.progress = foundProgress;
         be.assemblerArcs.clear();
         be.assemblerArcs.addAll(busyAssemblers);
+        be.assemblerArcColors.clear();
+        be.assemblerArcColors.addAll(arcColors);
         be.mainNode.setIdlePowerUsage(foundOutput.isEmpty() ? 8.0 : 40.0);
 
         if (changed) {
@@ -329,8 +355,8 @@ public class HoloCoreBlockEntity extends AbstractHardlightGridBE implements IUpg
         if (!stasisStack.isEmpty() && held.isEmpty()) {
             // Without an active channel the item stays in stasis for a later click.
             if (grid == null || !mainNode.isActive()) return true;
-            AEItemKey key = AEItemKey.of(stasisStack);
-            if (key != null) {
+            // Only items can be handed out; any other finished stack type just clears.
+            if (KeyDisplay.keyOf(stasisStack) instanceof AEItemKey key) {
                 long extracted = grid.getStorageService().getInventory().extract(
                         key, 1, Actionable.MODULATE, IActionSource.ofPlayer(player, this));
                 if (extracted > 0) {
@@ -376,7 +402,7 @@ public class HoloCoreBlockEntity extends AbstractHardlightGridBE implements IUpg
         if (cpu == null || activeOutput.isEmpty() || !cpu.isBusy()) return false;
         CraftingJobStatus status = cpu.getJobStatus();
         if (status == null || status.crafting() == null
-                || !(status.crafting().what() instanceof AEItemKey key) || !key.matches(activeOutput)) {
+                || !Objects.equals(status.crafting().what(), KeyDisplay.keyOf(activeOutput))) {
             return false;
         }
         cpu.cancelJob();
@@ -384,6 +410,7 @@ public class HoloCoreBlockEntity extends AbstractHardlightGridBE implements IUpg
         activeOutput = ItemStack.EMPTY;
         progress = 0.0f;
         assemblerArcs.clear();
+        assemblerArcColors.clear();
         syncToClient();
         return true;
     }
@@ -397,6 +424,10 @@ public class HoloCoreBlockEntity extends AbstractHardlightGridBE implements IUpg
         syncToClient();
     }
     public List<BlockPos> getAssemblerArcs() { return assemblerArcs; }
+    /** Color of each arc in {@link #getAssemblerArcs()} as 0xRRGGBB, or {@link KeyColors#NONE} for the theme color. */
+    public int getArcColor(int index) {
+        return index < assemblerArcColors.size() ? assemblerArcColors.get(index) : KeyColors.NONE;
+    }
 
     public float getCompletionFlash(float partialTick) {
         if (level == null) return 0f;
@@ -414,6 +445,7 @@ public class HoloCoreBlockEntity extends AbstractHardlightGridBE implements IUpg
         if (!showcaseStack.isEmpty()) output.store("ShowcaseStack", ItemStack.CODEC, showcaseStack);
         output.putLong("FlashTick", completionFlashTick);
         output.store("AssemblerArcs", BlockPos.CODEC.listOf(), assemblerArcs);
+        output.store("ArcColors", Codec.INT.listOf(), assemblerArcColors);
         upgrades.writeToNBT(output, "Upgrades");
         if (!planStack.isEmpty()) output.store("CraftPattern", ItemStack.CODEC, planStack);
         for (int i = 0; i < craftGrid.length; i++) {
@@ -436,6 +468,8 @@ public class HoloCoreBlockEntity extends AbstractHardlightGridBE implements IUpg
         completionFlashTick = input.getLongOr("FlashTick", -100L);
         assemblerArcs.clear();
         input.read("AssemblerArcs", BlockPos.CODEC.listOf()).ifPresent(assemblerArcs::addAll);
+        assemblerArcColors.clear();
+        input.read("ArcColors", Codec.INT.listOf()).ifPresent(assemblerArcColors::addAll);
         readingUpgrades = true;
         try {
             upgrades.readFromNBT(input, "Upgrades");

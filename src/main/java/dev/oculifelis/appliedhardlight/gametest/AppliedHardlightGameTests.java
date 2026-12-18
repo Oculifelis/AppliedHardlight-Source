@@ -72,6 +72,15 @@ public final class AppliedHardlightGameTests {
         TESTS.put("holo_core_returns_output_only_to_push_face", AppliedHardlightGameTests::holoCoreReturnsOutputOnlyToPushFace);
         TESTS.put("optic_linker_syncs_themes_and_links_beams", AppliedHardlightGameTests::opticLinkerSyncsThemesAndLinksBeams);
         TESTS.put("optic_linker_preview_matches_click_rules", AppliedHardlightGameTests::opticLinkerPreviewMatchesClickRules);
+        TESTS.put("key_display_round_trips_any_stack_type", StackTypeTests::keyDisplayRoundTrips);
+        TESTS.put("beam_pulse_payload_carries_any_stack_type", StackTypeTests::beamPulseCarriesAnyStackType);
+        TESTS.put("holo_core_prints_and_cancels_fluid_job", StackTypeTests::holoCorePrintsFluidJob);
+        TESTS.put("holo_pedestal_shows_any_stack_type", StackTypeTests::holoPedestalShowsAnyStackType);
+        TESTS.put("key_colors_follow_compat_group", StackTypeTests::keyColorsFollowCompatGroup);
+        if (net.neoforged.fml.ModList.get().isLoaded("appliedthaumaturge")) {
+            TESTS.put("applied_thaumaturge_essentia_colors", StackTypeTests::appliedThaumaturgeEssentiaColors);
+            TESTS.put("applied_thaumaturge_holo_core_arcs", StackTypeTests::appliedThaumaturgeHoloCoreArcs);
+        }
         // runGameTestServerOff switches every group off, so it runs only the switch checks
         if (FeatureSwitchTests.EXPECT_ALL_OFF) TESTS.clear();
         TESTS.put("feature_registry_follows_switches", FeatureSwitchTests::registryFollowsSwitches);
@@ -766,15 +775,16 @@ public final class AppliedHardlightGameTests {
         helper.succeed();
     }
 
-    private static final class StubCpu implements ICraftingCPU {
-        private final net.minecraft.world.item.Item output;
+    static final class StubCpu implements ICraftingCPU {
+        private final appeng.api.stacks.AEKey output;
         boolean cancelled;
 
-        StubCpu(net.minecraft.world.item.Item output) { this.output = output; }
+        StubCpu(net.minecraft.world.item.Item output) { this.output = AEItemKey.of(output); }
+        StubCpu(appeng.api.stacks.AEKey output) { this.output = output; }
 
         @Override public boolean isBusy() { return !cancelled; }
         @Override public CraftingJobStatus getJobStatus() {
-            return cancelled ? null : new CraftingJobStatus(new GenericStack(AEItemKey.of(output), 1), 4, 2, 0);
+            return cancelled ? null : new CraftingJobStatus(new GenericStack(output, 1), 4, 2, 0);
         }
         @Override public void cancelJob() { cancelled = true; }
         @Override public long getAvailableStorage() { return 1024; }

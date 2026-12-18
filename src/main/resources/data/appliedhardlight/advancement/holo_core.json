@@ -2,10 +2,6 @@
   "neoforge:conditions": [
     {
       "type": "appliedhardlight:feature",
-      "feature": "optical_network"
-    },
-    {
-      "type": "appliedhardlight:feature",
       "feature": "holo_crafting"
     }
   ],
@@ -35,5 +31,5 @@
       }
     }
   },
-  "parent": "appliedhardlight:optical_bridge"
+  "parent": "appliedhardlight:root"
 }

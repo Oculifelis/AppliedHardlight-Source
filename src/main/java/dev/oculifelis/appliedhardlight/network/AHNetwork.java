@@ -6,6 +6,7 @@ import dev.oculifelis.appliedhardlight.block.entity.HardlightEmitterBlockEntity;
 import dev.oculifelis.appliedhardlight.data.AHDataReload;
 import dev.oculifelis.appliedhardlight.data.CraftOverride;
 import dev.oculifelis.appliedhardlight.data.HardlightTheme;
+import appeng.api.stacks.AEKey;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -13,7 +14,7 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.item.ItemStack;
+import org.jetbrains.annotations.Nullable;
 import net.neoforged.neoforge.event.OnDatapackSyncEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
@@ -24,11 +25,13 @@ import java.util.List;
 import java.util.Optional;
 
 public final class AHNetwork {
-    public record BeamPacketPulse(BlockPos emitterPos, ItemStack visualStack) implements CustomPacketPayload {
+    /** One packet along a beam: the ME stack that moved (any type, or null) and its datapack tint, or -1. */
+    public record BeamPacketPulse(BlockPos emitterPos, @Nullable AEKey key, int tint) implements CustomPacketPayload {
         public static final Type<BeamPacketPulse> TYPE = new Type<>(AppliedHardlightMod.id("beam_packet_pulse"));
         public static final StreamCodec<RegistryFriendlyByteBuf, BeamPacketPulse> STREAM_CODEC = StreamCodec.composite(
                 BlockPos.STREAM_CODEC, BeamPacketPulse::emitterPos,
-                ItemStack.OPTIONAL_STREAM_CODEC, BeamPacketPulse::visualStack,
+                AEKey.OPTIONAL_STREAM_CODEC, BeamPacketPulse::key,
+                ByteBufCodecs.INT, BeamPacketPulse::tint,
                 BeamPacketPulse::new
         );
 
@@ -91,7 +94,7 @@ public final class AHNetwork {
     }
 
     public static void registerPayloads(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("1");
+        PayloadRegistrar registrar = event.registrar("2");
         registrar.playToClient(BeamPacketPulse.TYPE, BeamPacketPulse.STREAM_CODEC, AHNetwork::handleBeamPulse);
         registrar.playToClient(FluxPulse.TYPE, FluxPulse.STREAM_CODEC, AHNetwork::handleFluxPulse);
         registrar.playToClient(DataSync.TYPE, DataSync.STREAM_CODEC, AHNetwork::handleDataSync);
@@ -106,7 +109,7 @@ public final class AHNetwork {
     private static void handleBeamPulse(BeamPacketPulse payload, IPayloadContext ctx) {
         ctx.enqueueWork(() -> {
             if (ctx.player() != null && ctx.player().level().getBlockEntity(payload.emitterPos()) instanceof HardlightEmitterBlockEntity emitter) {
-                emitter.spawnClientPacket(payload.visualStack());
+                emitter.spawnClientPacket(payload.key(), payload.tint());
             }
         });
     }

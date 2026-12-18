@@ -7,7 +7,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
@@ -18,7 +17,6 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -82,13 +80,14 @@ public class HoloPedestalBlock extends BaseEntityBlock {
 
     /**
      * Vanilla skips the block when a sneaking player holds an item, so the bucket would be poured instead.
-     * A sneak click with a filled bucket on an empty pedestal shows the bucket item itself.
+     * A sneak click with a filled container (a bucket, an essentia phial, any container AE2 can read) on an empty
+     * pedestal shows the container item itself.
      */
     public static void onSneakBucketUse(PlayerInteractEvent.RightClickBlock event) {
         Player player = event.getEntity();
         ItemStack held = event.getItemStack();
         if (player.isShiftKeyDown()
-                && held.getItem() instanceof BucketItem bucket && bucket.content != Fluids.EMPTY
+                && HoloPedestalBlockEntity.containedKey(held) != null
                 && event.getLevel().getBlockEntity(event.getPos()) instanceof HoloPedestalBlockEntity be
                 && be.getConfiguredKey() == null) {
             if (!event.getLevel().isClientSide()) {

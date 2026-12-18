@@ -6,22 +6,20 @@ import dev.oculifelis.appliedhardlight.block.entity.HoloCoreBlockEntity;
 import dev.oculifelis.appliedhardlight.client.HardlightSparks;
 import dev.oculifelis.appliedhardlight.client.DisplayFx;
 import dev.oculifelis.appliedhardlight.client.HardlightVfx;
+import dev.oculifelis.appliedhardlight.client.KeyRender;
 import dev.oculifelis.appliedhardlight.client.SoftBeam;
 import dev.oculifelis.appliedhardlight.config.AHConfig;
 import dev.oculifelis.appliedhardlight.config.DisplayEffect;
 import dev.oculifelis.appliedhardlight.data.AHDataReload;
 import dev.oculifelis.appliedhardlight.data.CraftOverride;
 import dev.oculifelis.appliedhardlight.data.HardlightTheme;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
-import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -39,7 +37,7 @@ public class HoloCoreBER implements BlockEntityRenderer<HoloCoreBlockEntity, Hol
     private static final double[] NO_ARCS = new double[0];
 
     public static final class State extends BlockEntityRenderState {
-        final ItemStackRenderState shownItem = new ItemStackRenderState();
+        final KeyRender.Slot shownItem = new KeyRender.Slot();
         HardlightTheme theme = HardlightTheme.DEFAULT;
         float ovScale = 1.0f;
         double time;
@@ -50,6 +48,7 @@ public class HoloCoreBER implements BlockEntityRenderer<HoloCoreBlockEntity, Hol
         boolean extraArcs;
         boolean epicBurst;
         double[] arcs = NO_ARCS;
+        int[] arcColors = new int[0];
         double camX, camY, camZ;
     }
 
@@ -89,8 +88,7 @@ public class HoloCoreBER implements BlockEntityRenderer<HoloCoreBlockEntity, Hol
         ItemStack shown = isPrinting ? active : (!stasis.isEmpty() ? stasis : showcase);
         if (shown.isEmpty()) return;
 
-        Minecraft.getInstance().getItemModelResolver()
-                .updateForTopItem(s.shownItem, shown, ItemDisplayContext.FIXED, be.getLevel(), null, 0);
+        KeyRender.extract(s.shownItem, shown, be.getLevel());
         CraftOverride ov = AHDataReload.getCraftOverride(shown.getItem());
         s.theme = ov.themeId() != null ? AHDataReload.getTheme(ov.themeId()) : be.getTheme();
         s.ovScale = ov.scale();
@@ -107,13 +105,17 @@ public class HoloCoreBER implements BlockEntityRenderer<HoloCoreBlockEntity, Hol
             BlockPos origin = be.getBlockPos();
             List<BlockPos> list = be.getAssemblerArcs();
             double[] arcs = new double[list.size() * 3];
+            int[] colors = new int[list.size()];
             int n = 0;
-            for (BlockPos asmPos : list) {
+            for (int i = 0; i < list.size(); i++) {
+                BlockPos asmPos = list.get(i);
                 arcs[n++] = asmPos.getX() - origin.getX() + 0.5;
                 arcs[n++] = asmPos.getY() - origin.getY() + 0.5;
                 arcs[n++] = asmPos.getZ() - origin.getZ() + 0.5;
+                colors[i] = be.getArcColor(i);
             }
             s.arcs = arcs;
+            s.arcColors = colors;
         }
 
         // Spark burst when a print completes.
@@ -157,6 +159,7 @@ public class HoloCoreBER implements BlockEntityRenderer<HoloCoreBlockEntity, Hol
         boolean extraArcs = s.extraArcs;
         boolean epic = s.epicBurst;
         double[] arcs = s.arcs;
+        int[] arcColors = s.arcColors;
         double centerY = 1.32 + Math.sin(time * 0.08) * 0.05;
         float scale = (float) (0.66f * ovs * (0.50f + 0.50f * progress));
         int glow = theme.glowColor();
@@ -224,10 +227,11 @@ public class HoloCoreBER implements BlockEntityRenderer<HoloCoreBlockEntity, Hol
                 }
             }
 
-            // Arcs from participating molecular assemblers.
+            // Arcs from participating assemblers; arcane and infusion machines arc in their aspect color.
             for (int i = 0; i + 2 < arcs.length; i += 3) {
+                int c = i / 3 < arcColors.length ? arcColors[i / 3] : -1;
                 HardlightVfx.bezierArc(p, vc, arcs[i], arcs[i + 1], arcs[i + 2],
-                        0.5, centerY, 0.5, 0.85, theme, 0.88f, scroll);
+                        0.5, centerY, 0.5, 0.85, theme.tinted(c), 0.88f, scroll);
             }
         });
 
@@ -243,7 +247,7 @@ public class HoloCoreBER implements BlockEntityRenderer<HoloCoreBlockEntity, Hol
         pose.translate(0.5, centerY, 0.5);
         pose.mulPose(Axis.YP.rotationDegrees((float) (time * 2.5 % 360.0)));
         pose.scale(scale, scale, scale);
-        s.shownItem.submit(pose, collector, HardlightVfx.fullBright(), HardlightVfx.noOverlay(), 0);
+        KeyRender.submit(s.shownItem, pose, collector);
         pose.popPose();
     }
 

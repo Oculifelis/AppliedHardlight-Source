@@ -92,7 +92,7 @@ public class AppliedHardlightMod {
      */
     private void addFeaturePacks(AddPackFindersEvent event) {
         for (AHFeatures f : AHFeatures.values()) {
-            if (f.on()) continue;
+            if (f.on() || !f.hasGuidePack()) continue;
             event.addPackFinders(id("featurepacks/" + f.key()), PackType.CLIENT_RESOURCES,
                     Component.translatable("pack.appliedhardlight.feature_off." + f.key()),
                     PackSource.BUILT_IN, true, Pack.Position.TOP);

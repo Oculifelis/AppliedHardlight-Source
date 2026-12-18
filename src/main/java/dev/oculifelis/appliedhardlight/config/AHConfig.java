@@ -14,6 +14,7 @@ public final class AHConfig {
     public static final ModConfigSpec.BooleanValue HARDLIGHT_BRIDGES;
     public static final ModConfigSpec.BooleanValue GRID_HOLOTABLE;
     public static final ModConfigSpec.BooleanValue PRISM_DYE_CARD;
+    public static final ModConfigSpec.BooleanValue APPLIED_THAUMATURGE_COMPAT;
 
     public static final ModConfigSpec.IntValue MAX_BEAM_RANGE;
     public static final ModConfigSpec.IntValue MAX_MIRROR_HOPS;
@@ -54,6 +55,11 @@ public final class AHConfig {
         PRISM_DYE_CARD = features.comment("The Prism Theme Card, which sets the color theme of hardlight blocks.",
                         "With it off, the Optic Linker still copies colors between blocks.")
                 .define("prismDyeCard", true);
+        APPLIED_THAUMATURGE_COMPAT = features.comment("Applied Thaumaturge support: essentia in ME shows in its aspect color on optical beams,",
+                        "the Holo-Pedestal and the Flux Conduit Lens, and Arcane Assemblers and Infusion Providers",
+                        "send arcs to the Holo-Core. Does nothing unless Applied Thaumaturge is installed.",
+                        "Aspect colors are datapack JSON (appliedhardlight/key_colors).")
+                .define("appliedThaumaturgeCompat", true);
         features.pop();
         FEATURES_SPEC = features.build();
 

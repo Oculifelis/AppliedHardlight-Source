@@ -7,16 +7,15 @@ import appeng.api.networking.IGridNode;
 import appeng.api.networking.IManagedGridNode;
 import appeng.api.networking.IStackWatcher;
 import appeng.api.networking.storage.IStorageWatcherNode;
-import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.AEKey;
 import dev.oculifelis.appliedhardlight.config.AHConfig;
+import dev.oculifelis.appliedhardlight.data.KeyColors;
 import dev.oculifelis.appliedhardlight.network.AHNetwork;
 import dev.oculifelis.appliedhardlight.registry.AHBlockEntities;
 import dev.oculifelis.appliedhardlight.registry.AHTags;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.ProblemReporter;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.TagValueInput;
@@ -32,7 +31,8 @@ import java.util.Deque;
 import java.util.List;
 
 public class HardlightEmitterBlockEntity extends UpgradableHardlightGridBE {
-    public record FlyingPacket(ItemStack stack, long spawnGameTime, int durationTicks) {}
+    /** A packet drawn along the beam: the stack it carries (any ME type, or null), its tint or KeyColors.NONE. */
+    public record FlyingPacket(@Nullable AEKey key, int tint, long spawnGameTime, int durationTicks) {}
 
     @Nullable private BlockPos nextHopPos;
     public static final int CAPACITY_SLOTS = 1;
@@ -68,19 +68,19 @@ public class HardlightEmitterBlockEntity extends UpgradableHardlightGridBE {
             long now = sl.getGameTime();
             if (now - lastPacketSentTick < 6) return;
             lastPacketSentTick = now;
-            ItemStack visual = what instanceof AEItemKey itemKey ? itemKey.toStack(1) : ItemStack.EMPTY;
+            // Every stack type rides the beam with its own icon; datapack key colors tint the packet (essentia by aspect).
             PacketDistributor.sendToPlayersTrackingChunk(sl, sl.getChunkAt(worldPosition).getPos(),
-                    new AHNetwork.BeamPacketPulse(worldPosition, visual));
+                    new AHNetwork.BeamPacketPulse(worldPosition, what, KeyColors.tint(what)));
         }
     }
 
-    public void spawnClientPacket(ItemStack stack) {
+    public void spawnClientPacket(@Nullable AEKey key, int tint) {
         if (level == null) return;
         int cap = AHConfig.MAX_VISIBLE_PACKETS_PER_BEAM.get();
         while (clientPackets.size() >= cap) clientPackets.pollFirst();
         int totalDist = Math.max(4, estimatePathLength());
         int duration = Math.max(10, Math.min(60, totalDist * 2));
-        clientPackets.addLast(new FlyingPacket(stack, level.getGameTime(), duration));
+        clientPackets.addLast(new FlyingPacket(key, tint, level.getGameTime(), duration));
     }
 
     public Deque<FlyingPacket> getClientPackets() {

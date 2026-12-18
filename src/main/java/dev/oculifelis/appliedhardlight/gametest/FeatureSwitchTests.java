@@ -37,10 +37,10 @@ final class FeatureSwitchTests {
                     List.of("hardlight_emitter", "fluix_mirror", "flux_conduit_lens"), List.of("optical_bridge"), "optical-beams"),
             new Group(AHFeatures.HOLO_CRAFTING, List.of(AHBlocks.HOLO_CORE, AHItems.HOLO_CORE, AHBlockEntities.HOLO_CORE,
                     AHBlocks.HOLO_PEDESTAL, AHItems.HOLO_PEDESTAL, AHBlockEntities.HOLO_PEDESTAL),
-                    List.of("holo_core", "holo_pedestal"), List.of(), "holographic-crafting"),
+                    List.of("holo_core", "holo_pedestal"), List.of("holo_core"), "holographic-crafting"),
             new Group(AHFeatures.HARDLIGHT_BRIDGES, List.of(AHBlocks.BRIDGE_PROJECTOR, AHItems.BRIDGE_PROJECTOR,
                     AHBlockEntities.BRIDGE_PROJECTOR, AHBlocks.HARDLIGHT_TILE),
-                    List.of("bridge_projector"), List.of(), "hardlight-bridges"),
+                    List.of("bridge_projector"), List.of("hardlight_bridge"), "hardlight-bridges"),
             new Group(AHFeatures.GRID_HOLOTABLE, List.of(AHBlocks.GRID_HOLOTABLE, AHItems.GRID_HOLOTABLE, AHBlockEntities.GRID_HOLOTABLE),
                     List.of("grid_holotable"), List.of("grid_holotable"), "grid-holotable"),
             new Group(AHFeatures.PRISM_DYE_CARD, List.of(AHItems.PRISM_DYE_CARD),
@@ -74,12 +74,19 @@ final class FeatureSwitchTests {
                 }
             }
         }
-        // child advancements need their own group and the optical network they hang under
-        boolean bridgeAdv = AHFeatures.OPTICAL_NETWORK.on() && AHFeatures.HARDLIGHT_BRIDGES.on();
-        boolean holoAdv = AHFeatures.OPTICAL_NETWORK.on() && AHFeatures.HOLO_CRAFTING.on();
-        if ((server.getAdvancements().get(AppliedHardlightMod.id("hardlight_bridge")) != null) != bridgeAdv
-                || (server.getAdvancements().get(AppliedHardlightMod.id("holo_core")) != null) != holoAdv) {
-            helper.fail("hardlight_bridge or holo_core advancement does not follow its groups");
+        // the bridge and Holo-Core advancements hang off the root, so they stay earnable with the optical network off
+        for (String child : List.of("hardlight_bridge", "holo_core")) {
+            var adv = server.getAdvancements().get(AppliedHardlightMod.id(child));
+            if (adv != null && !adv.value().parent().map(AppliedHardlightMod.id("root")::equals).orElse(false)) {
+                helper.fail("Advancement appliedhardlight:" + child + " should hang off appliedhardlight:root");
+                return;
+            }
+        }
+        // the compat group is off in the all-off run, and on whenever its mod is loaded and its switch is on
+        boolean atLoaded = net.neoforged.fml.ModList.get().isLoaded("appliedthaumaturge");
+        if (AHFeatures.APPLIED_THAUMATURGE_COMPAT.on() != (atLoaded && AHFeatures.APPLIED_THAUMATURGE_COMPAT.switchedOn())
+                || (EXPECT_ALL_OFF && AHFeatures.APPLIED_THAUMATURGE_COMPAT.on())) {
+            helper.fail("applied_thaumaturge_compat on=" + AHFeatures.APPLIED_THAUMATURGE_COMPAT.on() + " loaded=" + atLoaded);
             return;
         }
         // the Optic Linker, its recipe and the root advancement stay in every setup

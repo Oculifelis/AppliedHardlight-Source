@@ -5,6 +5,7 @@ import com.mojang.math.Axis;
 import dev.oculifelis.appliedhardlight.block.entity.HoloPedestalBlockEntity;
 import dev.oculifelis.appliedhardlight.client.DisplayFx;
 import dev.oculifelis.appliedhardlight.client.HardlightVfx;
+import dev.oculifelis.appliedhardlight.client.KeyRender;
 import dev.oculifelis.appliedhardlight.config.AHConfig;
 import dev.oculifelis.appliedhardlight.config.DisplayEffect;
 import dev.oculifelis.appliedhardlight.data.HardlightTheme;
@@ -30,6 +31,8 @@ public class HoloPedestalBER implements BlockEntityRenderer<HoloPedestalBlockEnt
 
     public static final class State extends BlockEntityRenderState {
         final ItemStackRenderState displayItem = new ItemStackRenderState();
+        // Icon of a shown stack that is not an item (fluid, essentia, any add-on type), drawn inside its column.
+        final KeyRender.Slot keyIcon = new KeyRender.Slot();
         boolean hasFluid;
         int fluidColor;
         HardlightTheme theme = HardlightTheme.DEFAULT;
@@ -52,13 +55,15 @@ public class HoloPedestalBER implements BlockEntityRenderer<HoloPedestalBlockEnt
                                    ModelFeatureRenderer.@Nullable CrumblingOverlay breakProgress) {
         BlockEntityRenderer.super.extractRenderState(be, s, partialTick, camera, breakProgress);
         s.displayItem.clear();
+        s.keyIcon.clear();
         s.hasFluid = false;
         s.label = "";
         if (be.getLevel() == null) return;
 
         ItemStack item = be.getDisplayItem();
         Fluid fluid = be.getDisplayFluid();
-        boolean hasFluid = fluid != Fluids.EMPTY;
+        // Any shown stack that is not an item gets a glowing column: fluids, essentia, other add-on types.
+        boolean hasFluid = be.getDisplayKey() != null;
         if (item.isEmpty() && !hasFluid) return;
 
         s.theme = be.getTheme();
@@ -68,14 +73,16 @@ public class HoloPedestalBER implements BlockEntityRenderer<HoloPedestalBlockEnt
 
         if (hasFluid) {
             s.fluidColor = s.theme.glowColor();
-            if (fluid == Fluids.LAVA || fluid == Fluids.FLOWING_LAVA) s.fluidColor = 0xFF6B1A;
+            if (be.getDisplayTint() >= 0) s.fluidColor = be.getDisplayTint();
+            else if (fluid == Fluids.LAVA || fluid == Fluids.FLOWING_LAVA) s.fluidColor = 0xFF6B1A;
             else if (fluid == Fluids.WATER || fluid == Fluids.FLOWING_WATER) s.fluidColor = 0x339EFF;
+            KeyRender.extractKey(s.keyIcon, be.getDisplayKey(), be.getLevel());
         } else {
             Minecraft.getInstance().getItemModelResolver()
                     .updateForTopItem(s.displayItem, item, ItemDisplayContext.FIXED, be.getLevel(), null, 0);
         }
 
-        String label = hasFluid ? formatFluid(be.getCachedAmount()) : formatCount(be.getCachedAmount());
+        String label = fluid != Fluids.EMPTY ? formatFluid(be.getCachedAmount()) : formatCount(be.getCachedAmount());
         if (be.isCraftable()) {
             label = be.getCachedAmount() == 0 ? "[CRAFT]" : label + " [+]";
         }
@@ -120,6 +127,15 @@ public class HoloPedestalBER implements BlockEntityRenderer<HoloPedestalBlockEnt
                 }
             }
         });
+
+        if (hasFluid && !s.keyIcon.isEmpty()) {
+            pose.pushPose();
+            pose.translate(0.5, 1.12 + bob, 0.5);
+            pose.mulPose(Axis.YP.rotationDegrees((float) (time * 1.9 % 360.0)));
+            pose.scale(0.40f, 0.40f, 0.40f);
+            KeyRender.submit(s.keyIcon, pose, collector);
+            pose.popPose();
+        }
 
         if (!hasFluid && !s.displayItem.isEmpty()) {
             pose.pushPose();
