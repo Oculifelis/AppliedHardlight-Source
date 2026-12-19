@@ -65,6 +65,8 @@ public class HoloGridProjectorBER implements BlockEntityRenderer<HoloGridProject
             int c = i % cols, r = i / cols;
             double x0 = left + c * (CELL + GAP), y1 = top - r * (CELL + GAP);
             double x1 = x0 + CELL, y0 = y1 - CELL;
+            // Item and text drawing end the glow buffer, so fetch it again for each cell.
+            vc = buf.getBuffer(HardlightVfx.GLOW);
             HoloPanels.rect(p, vc, x0, y0, x1, y1, 0, HardlightVfx.rgba(glow, 0.16f));
             HoloPanels.frame(p, vc, x0, y0, x1, y1, 0.002, 0.02, HardlightVfx.rgba(HardlightVfx.whiten(glow, 0.45f), 0.8f));
             double cx = (x0 + x1) / 2;
