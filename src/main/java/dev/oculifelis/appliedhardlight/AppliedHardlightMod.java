@@ -78,11 +78,8 @@ public class AppliedHardlightMod {
         if (AHFeatures.HOLO_CRAFTING.on()) {
             NeoForge.EVENT_BUS.addListener(dev.oculifelis.appliedhardlight.block.HoloPedestalBlock::onSneakBucketUse);
         }
-        if (AHFeatures.HARDLIGHT_BRIDGES.on() || AHFeatures.HARDLIGHT_BARRIERS.on()) {
+        if (AHFeatures.HARDLIGHT_BRIDGES.on()) {
             NeoForge.EVENT_BUS.addListener(BridgeClaims::onLevelTick);
-        }
-        if (AHFeatures.HARDLIGHT_BARRIERS.on()) {
-            NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGH, dev.oculifelis.appliedhardlight.block.HardlightBarrierBlock::onWrenchUse);
         }
         if (AHFeatures.HARDLIGHT_BRIDGES.on()) {
             NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGH, dev.oculifelis.appliedhardlight.block.BridgeProjectorBlock::onWrenchUse);
@@ -114,8 +111,6 @@ public class AppliedHardlightMod {
                 Upgrades.add(AEItems.CAPACITY_CARD, AHBlocks.BRIDGE_PROJECTOR.get(), BridgeProjectorBlockEntity.CAPACITY_SLOTS);
             if (AHBlocks.HARDLIGHT_EMITTER.isBound())
                 Upgrades.add(AEItems.CAPACITY_CARD, AHBlocks.HARDLIGHT_EMITTER.get(), HardlightEmitterBlockEntity.CAPACITY_SLOTS);
-            if (AHBlocks.HARDLIGHT_BARRIER.isBound())
-                Upgrades.add(AEItems.CAPACITY_CARD, AHBlocks.HARDLIGHT_BARRIER.get(), dev.oculifelis.appliedhardlight.block.entity.HardlightBarrierBlockEntity.CAPACITY_SLOTS);
             if (AHBlocks.HOLO_CORE.isBound())
                 Upgrades.add(AEItems.SPEED_CARD, AHBlocks.HOLO_CORE.get(), dev.oculifelis.appliedhardlight.block.entity.HoloCoreBlockEntity.ACCELERATION_SLOTS);
         });
@@ -136,9 +131,6 @@ public class AppliedHardlightMod {
         }
         if (AHFeatures.GRID_HOLOTABLE.on()) {
             event.registerBlockEntity(AECapabilities.IN_WORLD_GRID_NODE_HOST, AHBlockEntities.GRID_HOLOTABLE.get(), (be, ctx) -> be);
-        }
-        if (AHFeatures.HARDLIGHT_BARRIERS.on()) {
-            event.registerBlockEntity(AECapabilities.IN_WORLD_GRID_NODE_HOST, AHBlockEntities.HARDLIGHT_BARRIER.get(), (be, ctx) -> be);
         }
         if (AHFeatures.HOLO_SIGNS.on()) {
             event.registerBlockEntity(AECapabilities.IN_WORLD_GRID_NODE_HOST, AHBlockEntities.HOLO_SIGN.get(), (be, ctx) -> be);

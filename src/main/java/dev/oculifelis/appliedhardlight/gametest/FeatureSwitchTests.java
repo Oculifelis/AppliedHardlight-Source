@@ -25,7 +25,7 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 final class FeatureSwitchTests {
     static final boolean EXPECT_ALL_OFF = Boolean.getBoolean("appliedhardlight.expectAllOff");
     private static final List<String> PAGES = List.of("appliedhardlight-index", "optical-beams", "holographic-crafting",
-            "hardlight-bridges", "grid-holotable", "prism-themes", "hardlight-barriers", "holo-signs");
+            "hardlight-bridges", "grid-holotable", "prism-themes", "holo-signs");
 
     private record Group(AHFeatures feature, List<DeferredHolder<?, ?>> holders, List<String> recipes,
                          List<String> advancements, String guidePage) {}
@@ -39,15 +39,12 @@ final class FeatureSwitchTests {
                     AHBlocks.HOLO_PEDESTAL, AHItems.HOLO_PEDESTAL, AHBlockEntities.HOLO_PEDESTAL),
                     List.of("holo_core", "holo_pedestal"), List.of("holo_core"), "holographic-crafting"),
             new Group(AHFeatures.HARDLIGHT_BRIDGES, List.of(AHBlocks.BRIDGE_PROJECTOR, AHItems.BRIDGE_PROJECTOR,
-                    AHBlockEntities.BRIDGE_PROJECTOR, AHBlocks.HARDLIGHT_TILE),
+                    AHBlockEntities.BRIDGE_PROJECTOR, AHBlocks.HARDLIGHT_TILE, AHBlocks.HARDLIGHT_FIELD),
                     List.of("bridge_projector"), List.of("hardlight_bridge"), "hardlight-bridges"),
             new Group(AHFeatures.GRID_HOLOTABLE, List.of(AHBlocks.GRID_HOLOTABLE, AHItems.GRID_HOLOTABLE, AHBlockEntities.GRID_HOLOTABLE),
                     List.of("grid_holotable"), List.of("grid_holotable"), "grid-holotable"),
             new Group(AHFeatures.PRISM_DYE_CARD, List.of(AHItems.PRISM_DYE_CARD),
                     List.of("prism_dye_card"), List.of("prism_theme"), "prism-themes"),
-            new Group(AHFeatures.HARDLIGHT_BARRIERS, List.of(AHBlocks.HARDLIGHT_BARRIER, AHItems.HARDLIGHT_BARRIER,
-                    AHBlockEntities.HARDLIGHT_BARRIER, AHBlocks.HARDLIGHT_FIELD),
-                    List.of("hardlight_barrier"), List.of(), "hardlight-barriers"),
             new Group(AHFeatures.HOLO_SIGNS, List.of(AHBlocks.HOLO_SIGN, AHItems.HOLO_SIGN, AHBlockEntities.HOLO_SIGN,
                     AHBlocks.HOLO_GRID_PROJECTOR, AHItems.HOLO_GRID_PROJECTOR, AHBlockEntities.HOLO_GRID_PROJECTOR),
                     List.of("holo_sign", "holo_grid_projector"), List.of(), "holo-signs"));

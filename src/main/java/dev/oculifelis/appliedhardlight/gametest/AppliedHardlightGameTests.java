@@ -84,7 +84,9 @@ public final class AppliedHardlightGameTests {
         TESTS.put("holo_core_prints_and_cancels_fluid_job", StackTypeTests::holoCorePrintsFluidJob);
         TESTS.put("holo_pedestal_shows_any_stack_type", StackTypeTests::holoPedestalShowsAnyStackType);
         TESTS.put("key_colors_follow_compat_group", StackTypeTests::keyColorsFollowCompatGroup);
-        build("barrier_wall_stops_mobs_and_arrows_not_owners", BuildTests::barrierWallStopsMobsAndArrowsNotOwners, 140);
+        build("projector_barrier_standing_wall", BuildTests::projectorBarrierStandingWall, 200);
+        build("projector_barrier_flat_field", BuildTests::projectorBarrierFlatField, 160);
+        build("projector_mode_defaults_and_saves", BuildTests::projectorModeDefaultsAndSaves, 80);
         build("room_seal_fills_door_and_window", BuildTests::roomSealFillsDoorAndWindow, 200);
         build("room_seal_refuses_open_ground", BuildTests::roomSealRefusesOpenGround, 40);
         build("holo_signs_join_and_show_stock", BuildTests::holoSignsJoinAndShowStock, 260);

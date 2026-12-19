@@ -8,7 +8,6 @@ import dev.oculifelis.appliedhardlight.block.entity.GridHolotableBlockEntity;
 import dev.oculifelis.appliedhardlight.block.entity.HardlightEmitterBlockEntity;
 import dev.oculifelis.appliedhardlight.block.entity.HoloCoreBlockEntity;
 import dev.oculifelis.appliedhardlight.block.entity.HoloPedestalBlockEntity;
-import dev.oculifelis.appliedhardlight.block.entity.HardlightBarrierBlockEntity;
 import dev.oculifelis.appliedhardlight.block.entity.HoloGridProjectorBlockEntity;
 import dev.oculifelis.appliedhardlight.block.entity.HoloSignBlockEntity;
 import dev.oculifelis.appliedhardlight.config.AHFeatures;
@@ -48,9 +47,6 @@ public final class AHBlockEntities {
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<FluxConduitLensBlockEntity>> FLUX_CONDUIT_LENS =
             type(AHFeatures.OPTICAL_NETWORK, "flux_conduit_lens", () -> new BlockEntityType<>(FluxConduitLensBlockEntity::new, AHBlocks.FLUX_CONDUIT_LENS.get()));
-
-    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<HardlightBarrierBlockEntity>> HARDLIGHT_BARRIER =
-            type(AHFeatures.HARDLIGHT_BARRIERS, "hardlight_barrier", () -> new BlockEntityType<>(HardlightBarrierBlockEntity::new, AHBlocks.HARDLIGHT_BARRIER.get()));
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<HoloSignBlockEntity>> HOLO_SIGN =
             type(AHFeatures.HOLO_SIGNS, "holo_sign", () -> new BlockEntityType<>(HoloSignBlockEntity::new, AHBlocks.HOLO_SIGN.get()));
