@@ -84,13 +84,11 @@ public final class AppliedHardlightGameTests {
         TESTS.put("holo_core_prints_and_cancels_fluid_job", StackTypeTests::holoCorePrintsFluidJob);
         TESTS.put("holo_pedestal_shows_any_stack_type", StackTypeTests::holoPedestalShowsAnyStackType);
         TESTS.put("key_colors_follow_compat_group", StackTypeTests::keyColorsFollowCompatGroup);
-        build("ramp_up_climbs_half_a_block_per_row", BuildTests::rampUpClimbsHalfABlockPerRow, 160);
-        build("ramp_down_and_back_to_flat", BuildTests::rampDownAndBackToFlat, 160);
-        build("ramp_steps_stay_walkable", BuildTests::rampStepsStayWalkable, 20);
         build("barrier_wall_stops_mobs_and_arrows_not_owners", BuildTests::barrierWallStopsMobsAndArrowsNotOwners, 140);
         build("room_seal_fills_door_and_window", BuildTests::roomSealFillsDoorAndWindow, 200);
         build("room_seal_refuses_open_ground", BuildTests::roomSealRefusesOpenGround, 40);
         build("holo_signs_join_and_show_stock", BuildTests::holoSignsJoinAndShowStock, 260);
+        build("holo_sign_inside_corners_and_shapes", BuildTests::holoSignInsideCornersAndShapes, 100);
         if (net.neoforged.fml.ModList.get().isLoaded("appliedthaumaturge")) {
             TESTS.put("applied_thaumaturge_essentia_colors", StackTypeTests::appliedThaumaturgeEssentiaColors);
             TESTS.put("applied_thaumaturge_holo_core_arcs", StackTypeTests::appliedThaumaturgeHoloCoreArcs);

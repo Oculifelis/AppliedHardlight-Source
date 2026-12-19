@@ -11,6 +11,42 @@
     {
       "when": {
         "facing": "north",
+        "corner_ul": "true"
+      },
+      "apply": {
+        "model": "appliedhardlight:block/holo_sign_corner_ul"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "corner_ur": "true"
+      },
+      "apply": {
+        "model": "appliedhardlight:block/holo_sign_corner_ur"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "corner_dl": "true"
+      },
+      "apply": {
+        "model": "appliedhardlight:block/holo_sign_corner_dl"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "corner_dr": "true"
+      },
+      "apply": {
+        "model": "appliedhardlight:block/holo_sign_corner_dr"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
         "up": "false"
       },
       "apply": {
@@ -50,6 +86,46 @@
       },
       "apply": {
         "model": "appliedhardlight:block/holo_sign",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "corner_ul": "true"
+      },
+      "apply": {
+        "model": "appliedhardlight:block/holo_sign_corner_ul",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "corner_ur": "true"
+      },
+      "apply": {
+        "model": "appliedhardlight:block/holo_sign_corner_ur",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "corner_dl": "true"
+      },
+      "apply": {
+        "model": "appliedhardlight:block/holo_sign_corner_dl",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "corner_dr": "true"
+      },
+      "apply": {
+        "model": "appliedhardlight:block/holo_sign_corner_dr",
         "y": 90
       }
     },
@@ -105,6 +181,46 @@
     {
       "when": {
         "facing": "south",
+        "corner_ul": "true"
+      },
+      "apply": {
+        "model": "appliedhardlight:block/holo_sign_corner_ul",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "corner_ur": "true"
+      },
+      "apply": {
+        "model": "appliedhardlight:block/holo_sign_corner_ur",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "corner_dl": "true"
+      },
+      "apply": {
+        "model": "appliedhardlight:block/holo_sign_corner_dl",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "corner_dr": "true"
+      },
+      "apply": {
+        "model": "appliedhardlight:block/holo_sign_corner_dr",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
         "up": "false"
       },
       "apply": {
@@ -148,6 +264,46 @@
       },
       "apply": {
         "model": "appliedhardlight:block/holo_sign",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "corner_ul": "true"
+      },
+      "apply": {
+        "model": "appliedhardlight:block/holo_sign_corner_ul",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "corner_ur": "true"
+      },
+      "apply": {
+        "model": "appliedhardlight:block/holo_sign_corner_ur",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "corner_dl": "true"
+      },
+      "apply": {
+        "model": "appliedhardlight:block/holo_sign_corner_dl",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "corner_dr": "true"
+      },
+      "apply": {
+        "model": "appliedhardlight:block/holo_sign_corner_dr",
         "y": 270
       }
     },

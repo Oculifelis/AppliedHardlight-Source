@@ -32,7 +32,7 @@ public class HoloSignBER implements BlockEntityRenderer<HoloSignBlockEntity, Hol
     public static final class State extends BlockEntityRenderState {
         float yRot;
         int core, glow;
-        boolean single, screen;
+        boolean single, screen, scrollBar;
         final HoloPanels.Cell item = new HoloPanels.Cell();
         int trend;
         int width, height, page, pages;
@@ -68,18 +68,21 @@ public class HoloSignBER implements BlockEntityRenderer<HoloSignBlockEntity, Hol
         } else if (be.isScreenOrigin()) {
             int w = be.getScreenWidth(), h = be.getScreenHeight();
             List<HoloStock.Line> lines = be.getLines();
-            int perPage = w * h;
+            // A page fills the whole screen; this rectangle draws its own stretch of it.
+            int perPage = Math.max(be.getScreenTotal(), w * h);
             if (lines.isEmpty() || perPage <= 0) return;
             s.screen = true;
             s.width = w;
             s.height = h;
             s.pages = (lines.size() + perPage - 1) / perPage;
             s.page = (int) ((level.getGameTime() / PAGE_TICKS) % s.pages);
-            int shown = Math.min(perPage, lines.size() - s.page * perPage);
+            s.scrollBar = s.pages > 1 && be.hasPageBar();
+            int first = s.page * perPage + be.getScreenOffset();
+            int shown = Math.max(0, Math.min(w * h, lines.size() - first));
             while (s.cells.size() < shown) s.cells.add(new HoloPanels.Cell());
             while (s.cells.size() > shown) s.cells.removeLast();
             for (int i = 0; i < shown; i++) {
-                HoloStock.Line line = lines.get(s.page * perPage + i);
+                HoloStock.Line line = lines.get(first + i);
                 HoloPanels.extract(s.cells.get(i).icon, line.key(), level);
                 s.cells.get(i).label = HoloPanels.label(line.amount());
             }
@@ -110,7 +113,7 @@ public class HoloSignBER implements BlockEntityRenderer<HoloSignBlockEntity, Hol
                 HoloPanels.icon(cell.icon, x, y + 0.1, FACE + 0.02, 0.46f, pose, collector);
                 HoloPanels.count(font, cell.label, x, y - 0.25, FACE + 0.01, 0.15f, s.core, pose, collector);
             }
-            if (s.pages > 1) {
+            if (s.scrollBar) {
                 // Scroll bar down the right edge of the screen, with the shown page lit.
                 int page = s.page, pages = s.pages, glow = s.glow;
                 collector.submitCustomGeometry(pose, HardlightVfx.GLOW, (p, vc) -> {

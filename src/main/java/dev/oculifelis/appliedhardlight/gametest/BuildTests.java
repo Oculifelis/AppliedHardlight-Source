@@ -7,12 +7,9 @@ import appeng.api.stacks.AEItemKey;
 import appeng.blockentity.storage.MEChestBlockEntity;
 import appeng.core.definitions.AEBlocks;
 import appeng.core.definitions.AEItems;
-import dev.oculifelis.appliedhardlight.block.BridgeProjectorBlock;
 import dev.oculifelis.appliedhardlight.block.HardlightBarrierBlock;
 import dev.oculifelis.appliedhardlight.block.HardlightFieldBlock;
-import dev.oculifelis.appliedhardlight.block.HardlightRampBlock;
 import dev.oculifelis.appliedhardlight.block.HoloSignBlock;
-import dev.oculifelis.appliedhardlight.block.entity.BridgeProjectorBlockEntity;
 import dev.oculifelis.appliedhardlight.block.entity.HardlightBarrierBlockEntity;
 import dev.oculifelis.appliedhardlight.block.entity.HoloGridProjectorBlockEntity;
 import dev.oculifelis.appliedhardlight.block.entity.HoloSignBlockEntity;
@@ -23,93 +20,15 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 
-/** Ramps, barriers, Holo Signs and the Holo Grid Projector (hardlight-builds round). */
+/** Barriers, Holo Signs and the Holo Grid Projector (hardlight-builds round). */
 final class BuildTests {
-
-    // ------------------------------------------------------------------ ramps
-
-    private static BridgeProjectorBlockEntity rampProjector(GameTestHelper helper, BlockPos pProj, BridgeProjectorBlockEntity.Pitch pitch) {
-        helper.setBlock(pProj.north(), AEBlocks.CREATIVE_ENERGY_CELL.block().defaultBlockState());
-        helper.setBlock(pProj, AHBlocks.BRIDGE_PROJECTOR.get().defaultBlockState().setValue(BridgeProjectorBlock.FACING, Direction.SOUTH));
-        BridgeProjectorBlockEntity be = helper.getBlockEntity(pProj, BridgeProjectorBlockEntity.class);
-        be.setPitch(pitch);
-        return be;
-    }
-
-    static void rampUpClimbsHalfABlockPerRow(GameTestHelper helper) {
-        BlockPos pProj = new BlockPos(5, 2, 1);
-        rampProjector(helper, pProj, BridgeProjectorBlockEntity.Pitch.UP);
-        // A block on row 7 stops the ramp at six rows, inside the test area.
-        helper.setBlock(new BlockPos(5, 5, 8), Blocks.STONE.defaultBlockState());
-        helper.runAfterDelay(40, () -> {
-            for (int d = 1; d <= 6; d++) {
-                BlockPos cell = BridgeProjectorBlockEntity.cellCenter(pProj, Direction.SOUTH, BridgeProjectorBlockEntity.Pitch.UP, d);
-                BlockState st = helper.getBlockState(cell);
-                helper.assertTrue(st.is(AHBlocks.HARDLIGHT_RAMP.get()), "Row " + d + " should hold a ramp cell at " + cell + ", got " + st);
-                helper.assertTrue(st.getValue(HardlightRampBlock.FACING) == Direction.SOUTH, "Row " + d + " should climb south");
-                helper.assertTrue(st.getValue(HardlightRampBlock.HALF) == (d % 2 == 1 ? HardlightRampBlock.Half.LOWER : HardlightRampBlock.Half.UPPER),
-                        "Row " + d + " has the wrong half");
-                helper.assertTrue(cell.getY() == 2 + (d - 1) / 2, "Row " + d + " should sit " + (d - 1) / 2 + " blocks up");
-            }
-            helper.assertTrue(helper.getBlockEntity(pProj, BridgeProjectorBlockEntity.class).getStatus() == BridgeProjectorBlockEntity.Status.OBSTRUCTED,
-                    "The block on row 7 should stop the ramp");
-            // A still pig pushed up the ramp: every step is small enough to walk, no jump.
-            var pig = helper.spawnWithNoFreeWill(EntityType.PIG, new Vec3(5.5, 2.15, 2.4));
-            pig.setNoGravity(false);
-            double startY = pig.getY();
-            for (int i = 0; i < 70; i++) pig.move(MoverType.SELF, new Vec3(0, -0.12, 0.12));
-            helper.assertTrue(pig.getY() > startY + 2.6, "A pig walked up the ramp should end near its top; rose " + (pig.getY() - startY));
-            helper.succeed();
-        });
-    }
-
-    static void rampDownAndBackToFlat(GameTestHelper helper) {
-        BlockPos pProj = new BlockPos(5, 6, 1);
-        BridgeProjectorBlockEntity be = rampProjector(helper, pProj, BridgeProjectorBlockEntity.Pitch.DOWN);
-        helper.setBlock(new BlockPos(5, 3, 8), Blocks.STONE.defaultBlockState());
-        helper.runAfterDelay(40, () -> {
-            for (int d = 1; d <= 6; d++) {
-                BlockPos cell = BridgeProjectorBlockEntity.cellCenter(pProj, Direction.SOUTH, BridgeProjectorBlockEntity.Pitch.DOWN, d);
-                BlockState st = helper.getBlockState(cell);
-                helper.assertTrue(st.is(AHBlocks.HARDLIGHT_RAMP.get()) && st.getValue(HardlightRampBlock.FACING) == Direction.NORTH,
-                        "Down row " + d + " should be a ramp cell climbing back north, got " + st);
-                helper.assertTrue(st.getValue(HardlightRampBlock.HALF) == (d % 2 == 1 ? HardlightRampBlock.Half.UPPER : HardlightRampBlock.Half.LOWER),
-                        "Down row " + d + " has the wrong half");
-            }
-            // The first down cell's ribbon meets the projector's top edge.
-            BlockPos first = BridgeProjectorBlockEntity.cellCenter(pProj, Direction.SOUTH, BridgeProjectorBlockEntity.Pitch.DOWN, 1);
-            double top = helper.getBlockState(first).getCollisionShape(helper.getLevel(), helper.absolutePos(first)).max(Direction.Axis.Y);
-            helper.assertTrue(Math.abs(top - 1.0) < 1e-6, "The first down cell should reach the projector top, got " + top);
-            be.setPitch(BridgeProjectorBlockEntity.Pitch.FLAT);
-        });
-        helper.runAfterDelay(80, () -> {
-            helper.assertBlockPresent(AHBlocks.HARDLIGHT_TILE.get(), new BlockPos(5, 6, 3));
-            helper.assertBlockNotPresent(AHBlocks.HARDLIGHT_RAMP.get(), new BlockPos(5, 5, 4));
-            helper.succeed();
-        });
-    }
-
-    static void rampStepsStayWalkable(GameTestHelper helper) {
-        // Each step rises one pixel; the top of a lower half meets the bottom step of the upper half.
-        for (HardlightRampBlock.Half h : HardlightRampBlock.Half.values()) {
-            for (int i = 1; i < HardlightRampBlock.STEPS; i++) {
-                helper.assertTrue(HardlightRampBlock.stepTop(h, i) - HardlightRampBlock.stepTop(h, i - 1) == 1, "Steps must rise one pixel");
-            }
-        }
-        helper.assertTrue(HardlightRampBlock.stepTop(HardlightRampBlock.Half.UPPER, 0) - HardlightRampBlock.stepTop(HardlightRampBlock.Half.LOWER, 7) == 1,
-                "The lower half should hand over to the upper half one pixel up");
-        helper.assertTrue(HardlightRampBlock.stepTop(HardlightRampBlock.Half.UPPER, 7) == 16, "An upper half should end at the block top");
-        helper.succeed();
-    }
 
     // ------------------------------------------------------------------ barrier
 
@@ -288,6 +207,64 @@ final class BuildTests {
             HoloSignBlockEntity single = helper.getBlockEntity(new BlockPos(3, 3, 2), HoloSignBlockEntity.class);
             helper.assertTrue(single.getAmount() == 69, "The iron sign should count 69, got " + single.getAmount());
             helper.assertTrue(single.getTrend() == 1, "Stock went up, so the arrow should point up; got " + single.getTrend());
+            helper.succeed();
+        });
+    }
+
+    /** Seen from the front of a north-facing sign, x 5 is the left column. */
+    private static void sign(GameTestHelper helper, int x, int y, int z) {
+        helper.setBlock(new BlockPos(x, y, z), AHBlocks.HOLO_SIGN.get().defaultBlockState().setValue(HoloSignBlock.FACING, Direction.NORTH));
+    }
+
+    private static void corners(GameTestHelper helper, BlockPos p, boolean ul, boolean ur, boolean dl, boolean dr) {
+        BlockState st = helper.getBlockState(p);
+        helper.assertTrue(st.getValue(HoloSignBlock.CORNER_UL) == ul && st.getValue(HoloSignBlock.CORNER_UR) == ur
+                && st.getValue(HoloSignBlock.CORNER_DL) == dl && st.getValue(HoloSignBlock.CORNER_DR) == dr,
+                "Inside corner pieces at " + p + " should be ul " + ul + " ur " + ur + " dl " + dl + " dr " + dr + ", got " + st);
+    }
+
+    private static void layout(GameTestHelper helper, BlockPos p, int w, int h, int offset, int total) {
+        HoloSignBlockEntity be = helper.getBlockEntity(p, HoloSignBlockEntity.class);
+        helper.assertTrue(be.getScreenWidth() == w && be.getScreenHeight() == h && (w == 0 || (be.getScreenOffset() == offset && be.getScreenTotal() == total)),
+                "Panel " + p + " should draw " + w + "x" + h + " from " + offset + " of " + total + ", got " + be.getScreenWidth() + "x"
+                        + be.getScreenHeight() + " from " + be.getScreenOffset() + " of " + be.getScreenTotal());
+    }
+
+    static void holoSignInsideCornersAndShapes(GameTestHelper helper) {
+        // An L: three panels along the bottom, one above the left end.
+        sign(helper, 5, 2, 2); sign(helper, 4, 2, 2); sign(helper, 3, 2, 2); sign(helper, 5, 3, 2);
+        // A Γ: three panels along the top, one below the left end.
+        sign(helper, 5, 3, 5); sign(helper, 4, 3, 5); sign(helper, 3, 3, 5); sign(helper, 5, 2, 5);
+        helper.runAfterDelay(25, () -> {
+            // The bezel gap sits where the L turns: the panel with joined neighbours up and right but none up-right.
+            corners(helper, new BlockPos(5, 2, 2), false, true, false, false);
+            corners(helper, new BlockPos(4, 2, 2), false, false, false, false);
+            corners(helper, new BlockPos(5, 3, 2), false, false, false, false);
+            corners(helper, new BlockPos(3, 2, 2), false, false, false, false);
+            corners(helper, new BlockPos(5, 3, 5), false, false, false, true);
+            corners(helper, new BlockPos(5, 2, 5), false, false, false, false);
+            // Every panel of an L or Γ draws part of the screen, the list running on from one part to the next.
+            layout(helper, new BlockPos(5, 2, 2), 3, 1, 0, 4);
+            layout(helper, new BlockPos(5, 3, 2), 1, 1, 3, 4);
+            layout(helper, new BlockPos(4, 2, 2), 0, 0, 0, 0);
+            layout(helper, new BlockPos(5, 2, 5), 1, 2, 0, 4);
+            layout(helper, new BlockPos(4, 3, 5), 2, 1, 2, 4);
+            layout(helper, new BlockPos(3, 3, 5), 0, 0, 0, 0);
+            // The page bar runs down the screen's right edge, not through the middle of an L or a Γ.
+            helper.assertTrue(helper.getBlockEntity(new BlockPos(5, 2, 2), HoloSignBlockEntity.class).hasPageBar() && !helper.getBlockEntity(new BlockPos(5, 3, 2), HoloSignBlockEntity.class).hasPageBar(), "The L's bottom row should carry the page bar");
+            helper.assertTrue(helper.getBlockEntity(new BlockPos(4, 3, 5), HoloSignBlockEntity.class).hasPageBar() && !helper.getBlockEntity(new BlockPos(5, 2, 5), HoloSignBlockEntity.class).hasPageBar(), "The Γ's top row should carry the page bar");
+            // Filling the L's corner closes it and moves the inside corner one panel right.
+            sign(helper, 4, 3, 2);
+        });
+        helper.runAfterDelay(60, () -> {
+            corners(helper, new BlockPos(5, 2, 2), false, false, false, false);
+            corners(helper, new BlockPos(4, 2, 2), false, true, false, false);
+            layout(helper, new BlockPos(5, 2, 2), 3, 1, 0, 5);
+            layout(helper, new BlockPos(5, 3, 2), 2, 1, 3, 5);
+            // Taking it out again brings the first corner piece back.
+            helper.setBlock(new BlockPos(4, 3, 2), Blocks.AIR.defaultBlockState());
+            corners(helper, new BlockPos(5, 2, 2), false, true, false, false);
+            corners(helper, new BlockPos(4, 2, 2), false, false, false, false);
             helper.succeed();
         });
     }

@@ -17,18 +17,48 @@
       ],
       "faces": {
         "north": {
+          "uv": [
+            4,
+            0,
+            5,
+            1
+          ],
           "texture": "#bezel"
         },
         "east": {
+          "uv": [
+            4,
+            0,
+            5,
+            1
+          ],
           "texture": "#bezel"
         },
         "west": {
+          "uv": [
+            4,
+            0,
+            5,
+            1
+          ],
           "texture": "#bezel"
         },
         "up": {
+          "uv": [
+            4,
+            0,
+            5,
+            1
+          ],
           "texture": "#bezel"
         },
         "down": {
+          "uv": [
+            4,
+            0,
+            5,
+            1
+          ],
           "texture": "#bezel"
         }
       }

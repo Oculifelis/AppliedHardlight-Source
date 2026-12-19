@@ -8,7 +8,12 @@ import appeng.api.stacks.AEKey;
 import dev.oculifelis.appliedhardlight.block.HoloSignBlock;
 import dev.oculifelis.appliedhardlight.registry.AHBlockEntities;
 import dev.oculifelis.appliedhardlight.registry.AHBlocks;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
@@ -27,8 +32,9 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Holo Sign panel. Given a stack type (right-click with it) it is a single-item sign: icon, live count and a
  * rising/falling arrow, and a left-click takes one out. Panels with nothing set join their empty neighbours on the
- * same wall into one screen of up to 8x4 panels that lists the network's most-stocked items and pages through the
- * rest. The bottom-left panel of a screen (as seen from the front) holds the list for the whole screen.
+ * same wall into one screen that lists the network's most-stocked items and pages through the rest. A screen of any
+ * shape is cut into rectangles of up to 8x4 panels; the bottom-left panel of each rectangle (as seen from the front)
+ * holds the list and draws that rectangle's part of it, so the list runs on from one rectangle into the next.
  */
 public class HoloSignBlockEntity extends AbstractHardlightGridBE {
     public static final int MAX_WIDTH = 8;
@@ -36,12 +42,18 @@ public class HoloSignBlockEntity extends AbstractHardlightGridBE {
     /** Stock lines a screen keeps for paging. */
     public static final int MAX_LINES = 64;
     private static final int TREND_TICKS = 100;
+    /** Most panels one screen search follows. */
+    private static final int MAX_GROUP = 256;
 
     @Nullable private AEKey key;
     private long amount;
     private long lastSample = -1;
     private int trend;
     private int width, height;
+    /** Panels of the screen drawn before this rectangle, and panels in the whole screen. */
+    private int offset, total;
+    /** This rectangle reaches the screen's right edge, so it draws the page bar. */
+    private boolean pageBar;
     private List<HoloStock.Line> lines = List.of();
     private int tickCounter;
 
@@ -55,6 +67,9 @@ public class HoloSignBlockEntity extends AbstractHardlightGridBE {
     public int getTrend() { return trend; }
     public int getScreenWidth() { return width; }
     public int getScreenHeight() { return height; }
+    public int getScreenOffset() { return offset; }
+    public int getScreenTotal() { return total; }
+    public boolean hasPageBar() { return pageBar; }
     public List<HoloStock.Line> getLines() { return lines; }
     public boolean isScreenOrigin() { return key == null && width > 0; }
 
@@ -64,7 +79,8 @@ public class HoloSignBlockEntity extends AbstractHardlightGridBE {
         lastSample = -1;
         trend = 0;
         lines = List.of();
-        width = height = 0;
+        width = height = offset = total = 0;
+        pageBar = false;
         syncToClient();
     }
 
@@ -92,10 +108,14 @@ public class HoloSignBlockEntity extends AbstractHardlightGridBE {
                 }
             }
         } else {
-            int[] size = be.screenSize(level, state);
-            if (size[0] != be.width || size[1] != be.height) {
-                be.width = size[0];
-                be.height = size[1];
+            int[] layout = be.screenLayout(level, state);
+            boolean bar = layout[4] != 0;
+            if (layout[0] != be.width || layout[1] != be.height || layout[2] != be.offset || layout[3] != be.total || bar != be.pageBar) {
+                be.width = layout[0];
+                be.height = layout[1];
+                be.offset = layout[2];
+                be.total = layout[3];
+                be.pageBar = bar;
                 dirty = true;
             }
             List<HoloStock.Line> next = be.width > 0 && online ? HoloStock.top(grid, MAX_LINES) : List.of();
@@ -115,26 +135,74 @@ public class HoloSignBlockEntity extends AbstractHardlightGridBE {
     }
 
     /**
-     * Width and height of the screen this panel starts, or 0x0 when it is not a screen's bottom-left panel.
-     * The screen is the largest rectangle of empty panels going right and up from it, capped at 8x4.
+     * The part of a screen this panel draws: {width, height, offset, total, page bar}, with width 0 when it draws
+     * none. The page bar goes on the lowest rectangle that reaches the screen's right edge.
+     * Every empty panel joined to this one on the same wall belongs to one screen. The screen is cut into rectangles
+     * row by row from the bottom-left (as seen from the front): each uncovered panel starts a rectangle that runs right
+     * and then up as far as the screen goes, up to 8x4. So an L or any other shape is filled, and every panel of the
+     * group works out the same cut. {@code offset} counts the panels of the rectangles before this one.
      */
-    public int[] screenSize(Level level, BlockState state) {
+    public int[] screenLayout(Level level, BlockState state) {
         Direction facing = state.getValue(HoloSignBlock.FACING);
         Direction right = HoloSignBlock.right(facing);
-        if (blank(level, worldPosition.relative(right.getOpposite()), facing) || blank(level, worldPosition.below(), facing)) {
-            return new int[]{0, 0};
-        }
-        int w = 1;
-        while (w < MAX_WIDTH && blank(level, worldPosition.relative(right, w), facing)) w++;
-        int h = 1;
-        rows:
-        while (h < MAX_HEIGHT) {
-            for (int i = 0; i < w; i++) {
-                if (!blank(level, worldPosition.relative(right, i).above(h), facing)) break rows;
+        // Panels of the group as (u, v): u to the right, v up, from this panel.
+        Set<Long> group = new HashSet<>();
+        ArrayDeque<int[]> queue = new ArrayDeque<>();
+        group.add(pack(0, 0));
+        queue.add(new int[]{0, 0});
+        int[][] steps = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+        while (!queue.isEmpty() && group.size() < MAX_GROUP) {
+            int[] c = queue.poll();
+            for (int[] st : steps) {
+                int u = c[0] + st[0], v = c[1] + st[1];
+                if (group.contains(pack(u, v))) continue;
+                if (!blank(level, worldPosition.relative(right, u).above(v), facing)) continue;
+                group.add(pack(u, v));
+                queue.add(new int[]{u, v});
             }
-            h++;
         }
-        return new int[]{w, h};
+        List<int[]> cells = new ArrayList<>();
+        for (long k : group) cells.add(new int[]{(int) (k >> 32), (int) k});
+        cells.sort(Comparator.<int[]>comparingInt(c -> c[1]).thenComparingInt(c -> c[0]));
+        Set<Long> covered = new HashSet<>();
+        int[] mine = {0, 0, 0, 0, 0};
+        int drawn = 0;
+        int rightEdge = Integer.MIN_VALUE;
+        int[] barStart = null;
+        for (int[] c : cells) {
+            if (covered.contains(pack(c[0], c[1]))) continue;
+            int w = 1;
+            while (w < MAX_WIDTH && free(group, covered, c[0] + w, c[1])) w++;
+            int h = 1;
+            rows:
+            while (h < MAX_HEIGHT) {
+                for (int i = 0; i < w; i++) {
+                    if (!free(group, covered, c[0] + i, c[1] + h)) break rows;
+                }
+                h++;
+            }
+            for (int i = 0; i < w; i++) for (int j = 0; j < h; j++) covered.add(pack(c[0] + i, c[1] + j));
+            if (c[0] == 0 && c[1] == 0) mine = new int[]{w, h, drawn, 0, 0};
+            if (c[0] + w > rightEdge) {
+                rightEdge = c[0] + w;
+                barStart = c;
+            }
+            drawn += w * h;
+        }
+        if (mine[0] > 0) {
+            mine[3] = drawn;
+            mine[4] = barStart != null && barStart[0] == 0 && barStart[1] == 0 ? 1 : 0;
+        }
+        return mine;
+    }
+
+    private static boolean free(Set<Long> group, Set<Long> covered, int u, int v) {
+        long k = pack(u, v);
+        return group.contains(k) && !covered.contains(k);
+    }
+
+    private static long pack(int u, int v) {
+        return ((long) u << 32) | (v & 0xFFFFFFFFL);
     }
 
     /** Client guess of whether a right-click is used, from synced state only. */
@@ -193,6 +261,9 @@ public class HoloSignBlockEntity extends AbstractHardlightGridBE {
         output.putInt("Trend", trend);
         output.putInt("Width", width);
         output.putInt("Height", height);
+        output.putInt("Offset", offset);
+        output.putInt("Total", total);
+        output.putBoolean("PageBar", pageBar);
         HoloStock.save(output, "Lines", lines);
     }
 
@@ -204,6 +275,9 @@ public class HoloSignBlockEntity extends AbstractHardlightGridBE {
         trend = input.getIntOr("Trend", 0);
         width = input.getIntOr("Width", 0);
         height = input.getIntOr("Height", 0);
+        offset = input.getIntOr("Offset", 0);
+        total = input.getIntOr("Total", 0);
+        pageBar = input.getBooleanOr("PageBar", false);
         lines = HoloStock.load(input, "Lines");
     }
 }

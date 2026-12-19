@@ -53,7 +53,7 @@ public final class AHConfig {
                 .define("opticalNetwork", true);
         HOLO_CRAFTING = features.comment("The ME Holo-Core (crafting for Pattern Providers and the job display) and the ME Holo-Pedestal.")
                 .define("holoCrafting", true);
-        HARDLIGHT_BRIDGES = features.comment("The ME Hardlight Bridge Projector, its bridge, ramp and wall tiles, wall climbing and wrench turning.")
+        HARDLIGHT_BRIDGES = features.comment("The ME Hardlight Bridge Projector, its bridge and wall tiles, wall climbing and wrench turning.")
                 .define("hardlightBridges", true);
         GRID_HOLOTABLE = features.comment("The ME Grid Holotable and its live network map.")
                 .define("gridHolotable", true);

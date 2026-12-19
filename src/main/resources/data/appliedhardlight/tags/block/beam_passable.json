@@ -17,10 +17,6 @@
     },
     "minecraft:iron_bars",
     {
-      "id": "appliedhardlight:hardlight_ramp",
-      "required": false
-    },
-    {
       "id": "appliedhardlight:hardlight_field",
       "required": false
     }
