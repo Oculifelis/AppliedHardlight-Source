@@ -3,7 +3,9 @@ package dev.oculifelis.appliedhardlight.block.entity;
 import appeng.api.config.Actionable;
 import appeng.api.config.PowerMultiplier;
 import appeng.api.networking.IGrid;
+import appeng.api.networking.IGridNode;
 import dev.oculifelis.appliedhardlight.block.BridgeProjectorBlock;
+import dev.oculifelis.appliedhardlight.block.HardlightFieldBlock;
 import dev.oculifelis.appliedhardlight.config.AHConfig;
 import dev.oculifelis.appliedhardlight.data.BridgeClaims;
 import dev.oculifelis.appliedhardlight.registry.AHBlockEntities;
@@ -14,12 +16,15 @@ import net.minecraft.util.StringRepresentable;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.IntArrayTag;
+import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -27,11 +32,37 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
+import java.util.WeakHashMap;
+import java.util.concurrent.ConcurrentHashMap;
 
+/**
+ * ME Hardlight Bridge Projector. BRIDGE mode projects walkable hardlight tiles. BARRIER mode projects the same shape
+ * as a field that stops mobs, arrows and strangers while players who own a part of the projector's ME network pass
+ * through. ROOM_SEAL mode looks for every opening of the closed room around the projector and fills each with field.
+ */
 public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE {
+    public enum Mode implements StringRepresentable {
+        BRIDGE, BARRIER, ROOM_SEAL;
+
+        @Override
+        public String getSerializedName() { return name().toLowerCase(Locale.ROOT); }
+
+        public Mode next() { return values()[(ordinal() + 1) % values().length]; }
+
+        static Mode parse(String s) {
+            for (Mode m : values()) if (m.getSerializedName().equals(s)) return m;
+            return BRIDGE;
+        }
+    }
+
     public enum Status implements StringRepresentable {
         UNPOWERED("unpowered"), ACTIVE("active"), OBSTRUCTED("obstructed");
 
@@ -51,6 +82,17 @@ public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE {
     private int bootHoldTicks = 0;
     /** Width axis of an up or down bridge (X or Z). Level bridges always widen to the projector's right. */
     private Direction.Axis wallAxis = Direction.Axis.X;
+    private Mode mode = Mode.BRIDGE;
+    private RoomSeal.Seal seal = RoomSeal.Seal.NONE;
+    /** Pane normal of each room seal cell (barrier cells take theirs from the projector's facing). */
+    private final Map<BlockPos, Direction.Axis> roomAxes = new HashMap<>();
+    /** Players let through the field: the owners of the network's parts, plus any added by hand. */
+    private final Set<UUID> allowed = new HashSet<>();
+    private final Set<UUID> addedByHand = new HashSet<>();
+    private int tickCounter = 0;
+    private boolean rescanNow = true;
+    private boolean cellsChanged = false;
+    private static final int ROOM_SCAN_TICKS = 100;
 
     /** Longest stretch the bridge keeps its tiles while its ME node boots (30 seconds). */
     public static final int MAX_BOOT_HOLD_TICKS = 600;
@@ -73,12 +115,105 @@ public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE {
     }
 
     public int getBridgeHalfWidth() { return getCapacityCardCount(); }
+    public Mode getMode() { return mode; }
+    public RoomSeal.Seal getSeal() { return seal; }
+    public List<BlockPos> getProjectedCells() { return Collections.unmodifiableList(projectedTiles); }
     public boolean isInvertRedstone() { return invertRedstone; }
     public Status getStatus() { return status; }
 
     @Override
     protected void capacityCardsChanged(ServerLevel server) {
         clearProjectedTiles();
+        rescanNow = true;
+    }
+
+    /** Switches between bridge, barrier and room seal. The old cells go at once; the new ones follow. */
+    public void setMode(Mode next) {
+        if (next == mode) return;
+        clearProjectedTiles();
+        mode = next;
+        seal = RoomSeal.Seal.NONE;
+        rescanNow = true;
+        reindex();
+        syncToClient();
+    }
+
+    public void cycleMode(Player player) {
+        setMode(mode.next());
+        player.displayClientMessage(Component.translatable("message.appliedhardlight.projector_mode." + mode.getSerializedName()), true);
+    }
+
+    /** Lets a player through the field by hand (tests, or a network whose parts have no owner). */
+    public void allowPlayer(UUID id) {
+        addedByHand.add(id);
+        if (allowed.add(id)) syncToClient();
+    }
+
+    public boolean allows(Player player) {
+        return allowed.contains(player.getUUID());
+    }
+
+    public void setPlacedBy(@org.jetbrains.annotations.Nullable Player placer) {
+        if (placer != null) mainNode.setOwningPlayer(placer);
+    }
+
+    // --- field cells, for collision on both sides ----------------------------------------------------------------
+
+    private static final Map<Level, Map<BlockPos, BridgeProjectorBlockEntity>> FIELD_OWNERS =
+            Collections.synchronizedMap(new WeakHashMap<>());
+
+    /** True when the projector owning the field cell at {@code pos} lets this entity through. */
+    public static boolean lets(BlockPos pos, Entity entity) {
+        if (!(entity instanceof Player player)) return false;
+        Map<BlockPos, BridgeProjectorBlockEntity> map = FIELD_OWNERS.get(entity.level());
+        if (map == null) return false;
+        BridgeProjectorBlockEntity owner = map.get(pos);
+        return owner != null && !owner.isRemoved() && owner.allows(player);
+    }
+
+    private void reindex() {
+        if (level == null) return;
+        Map<BlockPos, BridgeProjectorBlockEntity> map = FIELD_OWNERS.computeIfAbsent(level, l -> new ConcurrentHashMap<>());
+        map.values().removeIf(be -> be == this);
+        if (!isRemoved() && mode != Mode.BRIDGE) for (BlockPos cell : projectedTiles) map.put(cell.immutable(), this);
+    }
+
+    private void unindex() {
+        if (level == null) return;
+        Map<BlockPos, BridgeProjectorBlockEntity> map = FIELD_OWNERS.get(level);
+        if (map != null) map.values().removeIf(be -> be == this);
+    }
+
+    private void refreshAllowed(IGrid grid) {
+        Set<UUID> now = new HashSet<>(addedByHand);
+        IGridNode own = mainNode.getNode();
+        if (own != null && own.getOwningPlayerProfileId() != null) now.add(own.getOwningPlayerProfileId());
+        for (IGridNode node : grid.getNodes()) {
+            UUID id = node.getOwningPlayerProfileId();
+            if (id != null) now.add(id);
+        }
+        if (!now.equals(allowed)) {
+            allowed.clear();
+            allowed.addAll(now);
+            syncToClient();
+        }
+    }
+
+    /** Pane normal of a barrier: a level projector lays its field flat, an up or down one stands it as a wall. */
+    private Direction.Axis barrierAxis() {
+        Direction facing = getBlockState().getValue(BridgeProjectorBlock.FACING);
+        if (facing.getAxis() != Direction.Axis.Y) return Direction.Axis.Y;
+        return wallAxis == Direction.Axis.Z ? Direction.Axis.X : Direction.Axis.Z;
+    }
+
+    private BlockState cellState(Level level, BlockPos tile) {
+        if (mode == Mode.BRIDGE) return AHBlocks.HARDLIGHT_TILE.get().connectedState(level, tile);
+        Direction.Axis axis = mode == Mode.ROOM_SEAL ? roomAxes.getOrDefault(tile, Direction.Axis.Y) : barrierAxis();
+        return AHBlocks.HARDLIGHT_FIELD.get().defaultBlockState().setValue(HardlightFieldBlock.AXIS, axis);
+    }
+
+    private boolean isOwnCell(BlockState st) {
+        return mode == Mode.BRIDGE ? st.is(AHBlocks.HARDLIGHT_TILE.get()) : st.is(AHBlocks.HARDLIGHT_FIELD.get());
     }
 
     public void toggleRedstoneMode(Player player) {
@@ -114,6 +249,7 @@ public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE {
         Direction current = state.getValue(BridgeProjectorBlock.FACING);
         Direction next = BridgeProjectorBlock.nextFacing(current);
         clearProjectedTiles();
+        rescanNow = true;
         if (current.getAxis() != Direction.Axis.Y && next.getAxis() == Direction.Axis.Y) {
             wallAxis = current.getClockWise().getAxis();
         }
@@ -140,24 +276,44 @@ public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE {
         if (booted || !redstoneEnabled) be.bootHoldTicks = 0;
         if (action == TickAction.RETRACT) {
             be.retractStep(server, 2);
+            be.flushCells();
             be.updateStatus(server, Status.UNPOWERED);
             return;
         }
 
         int maxSpan = AHConfig.MAX_BRIDGE_SPAN.get();
-        double costPerTile = AHConfig.BRIDGE_TILE_POWER.get();
+        double costPerTile = be.mode == Mode.BRIDGE ? AHConfig.BRIDGE_TILE_POWER.get() : AHConfig.FIELD_CELL_POWER.get();
         double needed = Math.max(1.0, be.projectedTiles.size()) * costPerTile;
         double available = grid.getEnergyService().extractAEPower(needed, Actionable.SIMULATE, PowerMultiplier.CONFIG);
         if (available < needed * 0.9) {
             be.retractStep(server, 2);
+            be.flushCells();
             be.updateStatus(server, Status.UNPOWERED);
             return;
         }
         grid.getEnergyService().extractAEPower(needed, Actionable.MODULATE, PowerMultiplier.CONFIG);
 
+        if (be.mode != Mode.BRIDGE) {
+            be.tickCounter++;
+            if (be.tickCounter % 40 == 1) be.refreshAllowed(grid);
+        }
+        if (be.mode == Mode.ROOM_SEAL) {
+            if (be.rescanNow || be.tickCounter % ROOM_SCAN_TICKS == 0) {
+                be.rescanNow = false;
+                be.applyRoom(server);
+            } else if (level.getGameTime() % 20L == 0L) {
+                for (BlockPos tile : be.projectedTiles) {
+                    if (be.canOccupy(level, tile)) be.ensureTile(server, tile);
+                }
+            }
+            be.flushCells();
+            be.updateStatus(server, be.seal == RoomSeal.Seal.SEALED ? Status.ACTIVE : Status.OBSTRUCTED);
+            return;
+        }
+
         if (level.getGameTime() % 20L == 0L) {
             for (BlockPos tile : be.projectedTiles) {
-                if (canOccupy(level, tile)) {
+                if (be.canOccupy(level, tile)) {
                     be.ensureTile(server, tile);
                 }
             }
@@ -167,6 +323,7 @@ public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE {
         if (be.currentSpan > maxSpan) {
             // The span limit was lowered: pull the far rows back to it.
             be.retractStep(server, 2);
+            be.flushCells();
             be.updateStatus(server, Status.ACTIVE);
             return;
         }
@@ -180,7 +337,7 @@ public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE {
             int nextDist = be.currentSpan + 1;
             BlockPos center = pos.relative(facing, nextDist);
             if (!level.isLoaded(center)) break;
-            if (!canOccupy(level, center)) {
+            if (!be.canOccupy(level, center)) {
                 blocked = true;
                 break;
             }
@@ -189,8 +346,8 @@ public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE {
             for (int offset = 1; offset <= halfWidth; offset++) {
                 BlockPos left = center.relative(sideAxis, offset);
                 BlockPos right = center.relative(sideAxis, -offset);
-                if (canOccupy(level, left)) be.addTile(server, left);
-                if (canOccupy(level, right)) be.addTile(server, right);
+                if (be.canOccupy(level, left)) be.addTile(server, left);
+                if (be.canOccupy(level, right)) be.addTile(server, right);
             }
             be.currentSpan = nextDist;
             extendedNow = true;
@@ -199,7 +356,51 @@ public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE {
         if (extendedNow && be.currentSpan == 1) {
             level.playSound(null, pos, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 0.35f, 1.75f);
         }
+        be.flushCells();
         be.updateStatus(server, blocked ? Status.OBSTRUCTED : Status.ACTIVE);
+    }
+
+    /** Field cells changed this tick: the collision index and the client follow. */
+    private void flushCells() {
+        if (!cellsChanged) return;
+        cellsChanged = false;
+        if (mode != Mode.BRIDGE) {
+            reindex();
+            syncToClient();
+        }
+    }
+
+    /** Room seal: fills each opening of the closed room around the projector, takes back the rest. */
+    private void applyRoom(ServerLevel level) {
+        RoomSeal.Scan scan = RoomSeal.scan(level, worldPosition, AHConfig.ROOM_SEAL_RANGE.get(), AHConfig.ROOM_SEAL_MAX_OPENINGS.get());
+        if (scan.seal() != seal) {
+            seal = scan.seal();
+            syncToClient();
+        }
+        Map<BlockPos, Direction.Axis> want = scan.seal() == RoomSeal.Seal.SEALED ? scan.openings() : Map.of();
+        BridgeClaims claims = BridgeClaims.get(level);
+        var it = projectedTiles.iterator();
+        while (it.hasNext()) {
+            BlockPos cell = it.next();
+            if (want.get(cell) != roomAxes.get(cell)) {
+                it.remove();
+                roomAxes.remove(cell);
+                claims.release(level, worldPosition, cell);
+                cellsChanged = true;
+            }
+        }
+        for (var e : want.entrySet()) {
+            BlockPos cell = e.getKey().immutable();
+            if (projectedTiles.contains(cell) || !canOccupy(level, cell)) continue;
+            roomAxes.put(cell, e.getValue());
+            if (!ensureTile(level, cell)) {
+                roomAxes.remove(cell);
+                continue;
+            }
+            projectedTiles.add(cell);
+            cellsChanged = true;
+        }
+        if (cellsChanged) setChanged();
     }
 
     private void updateStatus(ServerLevel level, Status next) {
@@ -214,10 +415,10 @@ public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE {
         }
     }
 
-    private static boolean canOccupy(Level level, BlockPos p) {
+    private boolean canOccupy(Level level, BlockPos p) {
         if (!level.isLoaded(p)) return false;
         BlockState st = level.getBlockState(p);
-        return st.isAir() || st.is(AHTags.BRIDGE_REPLACEABLE) || st.is(AHBlocks.HARDLIGHT_TILE.get());
+        return st.isAir() || st.is(AHTags.BRIDGE_REPLACEABLE) || isOwnCell(st);
     }
 
     /** Row number of a cell, counted from the projector along its facing. */
@@ -234,6 +435,7 @@ public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE {
         int i = projectedTiles.size();
         while (i > 0 && rowOf(projectedTiles.get(i - 1)) > row) i--;
         projectedTiles.add(i, tile);
+        cellsChanged = true;
         return true;
     }
 
@@ -259,8 +461,9 @@ public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE {
     }
 
     private boolean ensureTile(ServerLevel level, BlockPos tile) {
-        if (!level.getBlockState(tile).is(AHBlocks.HARDLIGHT_TILE.get())
-                && !level.setBlock(tile, AHBlocks.HARDLIGHT_TILE.get().connectedState(level, tile), Block.UPDATE_ALL)) {
+        BlockState have = level.getBlockState(tile);
+        boolean right = mode == Mode.BRIDGE ? have.is(AHBlocks.HARDLIGHT_TILE.get()) : have.equals(cellState(level, tile));
+        if (!right && !level.setBlock(tile, cellState(level, tile), Block.UPDATE_ALL)) {
             return false;
         }
         BridgeClaims.get(level).claim(worldPosition, tile);
@@ -271,11 +474,16 @@ public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE {
         int removed = 0;
         while (!projectedTiles.isEmpty() && removed < tilesPerTick) {
             BlockPos last = projectedTiles.remove(projectedTiles.size() - 1);
+            roomAxes.remove(last);
             BridgeClaims.get(level).release(level, worldPosition, last);
             removed++;
         }
-        currentSpan = projectedTiles.isEmpty() ? 0 : rowOf(projectedTiles.getLast());
-        if (removed > 0) setChanged();
+        currentSpan = projectedTiles.isEmpty() || mode == Mode.ROOM_SEAL ? 0 : rowOf(projectedTiles.getLast());
+        if (removed > 0) {
+            setChanged();
+            cellsChanged = true;
+            rescanNow = true;
+        }
     }
 
     @Override
@@ -288,6 +496,19 @@ public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE {
                 claims.claim(worldPosition, tile);
             }
         }
+        reindex();
+    }
+
+    @Override
+    public void setRemoved() {
+        unindex();
+        super.setRemoved();
+    }
+
+    @Override
+    public void onChunkUnloaded() {
+        unindex();
+        super.onChunkUnloaded();
     }
 
     public void clearProjectedTiles() {
@@ -298,8 +519,11 @@ public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE {
             }
         }
         projectedTiles.clear();
+        roomAxes.clear();
         currentSpan = 0;
         setChanged();
+        reindex();
+        if (mode != Mode.BRIDGE) syncToClient();
     }
 
     @Override
@@ -312,6 +536,30 @@ public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE {
         ListTag tiles = new ListTag();
         for (BlockPos p : projectedTiles) tiles.add(NbtUtils.writeBlockPos(p));
         tag.put("ProjectedTiles", tiles);
+        tag.putString("Mode", mode.getSerializedName());
+        tag.putString("Seal", seal.name());
+        ListTag axes = new ListTag();
+        for (var e : roomAxes.entrySet()) {
+            BlockPos p = e.getKey();
+            axes.add(new IntArrayTag(new int[]{p.getX(), p.getY(), p.getZ(), e.getValue().ordinal()}));
+        }
+        tag.put("RoomAxes", axes);
+        ListTag players = new ListTag();
+        for (UUID id : allowed) players.add(StringTag.valueOf(id.toString()));
+        tag.put("Allowed", players);
+        ListTag hand = new ListTag();
+        for (UUID id : addedByHand) hand.add(StringTag.valueOf(id.toString()));
+        tag.put("AllowedByHand", hand);
+    }
+
+    private static void readIds(ListTag list, Set<UUID> into) {
+        into.clear();
+        for (int i = 0; i < list.size(); i++) {
+            try {
+                into.add(UUID.fromString(list.getString(i)));
+            } catch (IllegalArgumentException ignored) {
+            }
+        }
     }
 
     @Override
@@ -333,5 +581,20 @@ public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE {
                 if (arr.length == 3) projectedTiles.add(new BlockPos(arr[0], arr[1], arr[2]));
             }
         }
+        mode = Mode.parse(tag.getString("Mode"));
+        try {
+            seal = RoomSeal.Seal.valueOf(tag.getString("Seal"));
+        } catch (Exception e) {
+            seal = RoomSeal.Seal.NONE;
+        }
+        roomAxes.clear();
+        ListTag axes = tag.getList("RoomAxes", Tag.TAG_INT_ARRAY);
+        for (int i = 0; i < axes.size(); i++) {
+            int[] a = axes.getIntArray(i);
+            if (a.length == 4) roomAxes.put(new BlockPos(a[0], a[1], a[2]), Direction.Axis.values()[Math.floorMod(a[3], 3)]);
+        }
+        readIds(tag.getList("Allowed", Tag.TAG_STRING), allowed);
+        readIds(tag.getList("AllowedByHand", Tag.TAG_STRING), addedByHand);
+        reindex();
     }
 }

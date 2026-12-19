@@ -1,6 +1,6 @@
 package dev.oculifelis.appliedhardlight.block;
 
-import dev.oculifelis.appliedhardlight.block.entity.HardlightBarrierBlockEntity;
+import dev.oculifelis.appliedhardlight.block.entity.BridgeProjectorBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.entity.Entity;
@@ -17,9 +17,9 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
- * One cell of a Hardlight Barrier: a flat hex pane across the cell, AXIS being the pane's normal. It stops mobs,
- * arrows and every other entity; players the barrier's ME network lets through (anyone who owns a part of that
- * network) pass it. The answer comes from the barrier that owns the cell, on both server and client.
+ * One cell of a Bridge Projector's barrier or room seal: a flat hex pane across the cell, AXIS being the pane's
+ * normal. It stops mobs, arrows and every other entity; players the projector's ME network lets through (anyone who
+ * owns a part of that network) pass it. The answer comes from the projector that owns the cell, on both sides.
  */
 public class HardlightFieldBlock extends HalfTransparentBlock {
     public static final EnumProperty<Direction.Axis> AXIS = BlockStateProperties.AXIS;
@@ -54,7 +54,7 @@ public class HardlightFieldBlock extends HalfTransparentBlock {
     protected VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext ctx) {
         if (ctx instanceof EntityCollisionContext ec) {
             Entity entity = ec.getEntity();
-            if (entity != null && HardlightBarrierBlockEntity.lets(level, pos, entity)) return Shapes.empty();
+            if (entity != null && BridgeProjectorBlockEntity.lets(pos, entity)) return Shapes.empty();
         }
         return pane(state.getValue(AXIS));
     }

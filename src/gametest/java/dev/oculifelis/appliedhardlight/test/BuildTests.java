@@ -7,10 +7,11 @@ import appeng.api.stacks.AEItemKey;
 import appeng.blockentity.storage.MEChestBlockEntity;
 import appeng.core.definitions.AEBlocks;
 import appeng.core.definitions.AEItems;
-import dev.oculifelis.appliedhardlight.block.HardlightBarrierBlock;
+import dev.oculifelis.appliedhardlight.block.BridgeProjectorBlock;
 import dev.oculifelis.appliedhardlight.block.HardlightFieldBlock;
 import dev.oculifelis.appliedhardlight.block.HoloSignBlock;
-import dev.oculifelis.appliedhardlight.block.entity.HardlightBarrierBlockEntity;
+import dev.oculifelis.appliedhardlight.block.entity.BridgeProjectorBlockEntity;
+import dev.oculifelis.appliedhardlight.block.entity.RoomSeal;
 import dev.oculifelis.appliedhardlight.block.entity.HoloGridProjectorBlockEntity;
 import dev.oculifelis.appliedhardlight.block.entity.HoloSignBlockEntity;
 import dev.oculifelis.appliedhardlight.block.entity.HoloStock;
@@ -20,7 +21,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Arrow;
@@ -28,63 +31,184 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
-/** Barriers, Holo Signs and the Holo Grid Projector (hardlight-builds round). */
+/** Projector barrier and room seal modes, Holo Signs and the Holo Grid Projector. */
 @GameTestHolder("appliedhardlight_test")
 @PrefixGameTestTemplate(false)
 public class BuildTests {
 
-    // ------------------------------------------------------------------ barrier
+    // ------------------------------------------------------------------ projector barrier and room seal
 
-    @GameTest(template = "empty", timeoutTicks = 140)
-    public static void barrierWallStopsMobsAndArrowsNotOwners(GameTestHelper helper) {
-        BlockPos pCell = new BlockPos(5, 4, 1);
-        BlockPos pBarrier = new BlockPos(5, 4, 2);
-        helper.setBlock(pCell, AEBlocks.CREATIVE_ENERGY_CELL.block().defaultBlockState());
-        helper.setBlock(pBarrier, AHBlocks.HARDLIGHT_BARRIER.get().defaultBlockState().setValue(HardlightBarrierBlock.FACING, Direction.SOUTH));
+    private static BridgeProjectorBlockEntity projector(GameTestHelper helper, BlockPos p) {
+        return helper.getBlockEntity(p);
+    }
+
+    /** Moves an entity by {@code delta} the way it walks (with block collisions) and returns where it ended up. */
+    private static Vec3 push(GameTestHelper helper, Entity e, Vec3 from, Vec3 delta) {
+        Vec3 abs = helper.absoluteVec(from);
+        e.setPos(abs.x, abs.y, abs.z);
+        e.setDeltaMovement(Vec3.ZERO);
+        e.move(MoverType.SELF, delta);
+        return helper.relativeVec(e.position());
+    }
+
+    /**
+     * Checks a field pane at {@code cell}: mobs, strangers and arrows are stopped by moving into it, the owner
+     * moves through. {@code from} is a point in front of the pane and {@code delta} crosses it along its normal.
+     */
+    private static void assertGate(GameTestHelper helper, BlockPos cell, Player owner, Player stranger,
+                                   Vec3 from, Vec3 delta, Direction.Axis normal, String what) {
+        double plane = normal.choose(cell.getX(), cell.getY(), cell.getZ()) + 0.5;
+        double startSide = Math.signum(normal.choose(from.x, from.y, from.z) - plane);
+        Zombie zombie = helper.spawnWithNoFreeWill(EntityType.ZOMBIE, BlockPos.containing(from));
+        for (Entity e : List.of(zombie, stranger, owner)) {
+            Vec3 end = push(helper, e, from, delta);
+            double side = Math.signum(normal.choose(end.x, end.y, end.z) - plane);
+            boolean through = side != startSide;
+            if (e == owner) {
+                helper.assertTrue(through, what + ": the network owner should pass through, ended at " + end);
+            } else {
+                helper.assertFalse(through, what + ": " + e.getName().getString() + " should be stopped, ended at " + end);
+            }
+        }
+        zombie.discard();
+        BlockPos abs = helper.absolutePos(cell);
+        BlockState st = helper.getLevel().getBlockState(abs);
+        helper.assertFalse(st.getCollisionShape(helper.getLevel(), abs, CollisionContext.empty()).isEmpty(),
+                what + ": path finding should see a wall");
+    }
+
+    /** Fires an arrow at the pane and checks it does not get past. */
+    private static Arrow fireAt(GameTestHelper helper, Vec3 from, Vec3 velocity) {
+        Arrow arrow = helper.spawn(EntityType.ARROW, BlockPos.containing(from));
+        Vec3 abs = helper.absoluteVec(from);
+        arrow.setPos(abs.x, abs.y, abs.z);
+        arrow.setDeltaMovement(velocity);
+        return arrow;
+    }
+
+    private static void assertArrowStopped(GameTestHelper helper, Arrow arrow, BlockPos cell, Direction.Axis normal,
+                                           double startSide, String what) {
+        Vec3 at = helper.relativeVec(arrow.position());
+        double plane = normal.choose(cell.getX(), cell.getY(), cell.getZ()) + 0.5;
+        helper.assertTrue(Math.signum(normal.choose(at.x, at.y, at.z) - plane) == startSide,
+                what + ": the arrow should be stopped, it is at " + at);
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 200)
+    public static void projectorBarrierStandingWall(GameTestHelper helper) {
+        // Facing up, one Capacity Card: a wall 3 wide along X and 3 high (a stone cap stops it), panes facing Z.
+        BlockPos pProj = new BlockPos(5, 2, 5);
+        helper.setBlock(pProj.below(), AEBlocks.CREATIVE_ENERGY_CELL.block().defaultBlockState());
+        helper.setBlock(pProj, AHBlocks.BRIDGE_PROJECTOR.get().defaultBlockState().setValue(BridgeProjectorBlock.FACING, Direction.UP));
+        helper.setBlock(pProj.above(4), Blocks.STONE.defaultBlockState());
         Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
         Player stranger = helper.makeMockPlayer(GameType.SURVIVAL);
         helper.runAfterDelay(5, () -> {
-            HardlightBarrierBlockEntity be = helper.getBlockEntity(pBarrier);
+            BridgeProjectorBlockEntity be = projector(helper, pProj);
+            helper.assertTrue(be.getMode() == BridgeProjectorBlockEntity.Mode.BRIDGE, "A new projector starts in bridge mode");
             helper.assertTrue(be.getUpgrades().insertItem(0, AEItems.CAPACITY_CARD.stack(), false).isEmpty(), "A Capacity Card should fit");
+            be.setMode(BridgeProjectorBlockEntity.Mode.BARRIER);
             be.allowPlayer(owner.getUUID());
         });
-        helper.runAfterDelay(45, () -> {
-            HardlightBarrierBlockEntity be = helper.getBlockEntity(pBarrier);
-            helper.assertTrue(be.getCellCount() == 25, "One card should give a 5x5 wall, got " + be.getCellCount());
-            BlockPos center = pBarrier.south();
-            for (int a = -2; a <= 2; a++) {
-                for (int b = -2; b <= 2; b++) {
-                    BlockPos p = center.east(a).above(b);
-                    BlockState st = helper.getBlockState(p);
+        helper.runAfterDelay(50, () -> {
+            BridgeProjectorBlockEntity be = projector(helper, pProj);
+            helper.assertTrue(be.getProjectedCount() == 9, "Expected a 3x3 standing barrier, got " + be.getProjectedCells());
+            for (int x = 4; x <= 6; x++) {
+                for (int y = 3; y <= 5; y++) {
+                    BlockState st = helper.getBlockState(new BlockPos(x, y, 5));
                     helper.assertTrue(st.is(AHBlocks.HARDLIGHT_FIELD.get()) && st.getValue(HardlightFieldBlock.AXIS) == Direction.Axis.Z,
-                            "Expected a wall pane at " + p + ", got " + st);
+                            "Expected a standing pane at " + x + "," + y + ", got " + st);
                 }
             }
-            BlockPos abs = helper.absolutePos(center);
-            BlockState st = helper.getLevel().getBlockState(abs);
-            Zombie zombie = helper.spawnWithNoFreeWill(EntityType.ZOMBIE, center.south(2));
-            Arrow arrow = helper.spawn(EntityType.ARROW, center.south(2));
-            helper.assertFalse(st.getCollisionShape(helper.getLevel(), abs, CollisionContext.of(zombie)).isEmpty(), "A zombie must be stopped");
-            helper.assertFalse(st.getCollisionShape(helper.getLevel(), abs, CollisionContext.of(arrow)).isEmpty(), "An arrow must be stopped");
-            helper.assertFalse(st.getCollisionShape(helper.getLevel(), abs, CollisionContext.of(stranger)).isEmpty(), "A stranger must be stopped");
-            helper.assertTrue(st.getCollisionShape(helper.getLevel(), abs, CollisionContext.of(owner)).isEmpty(), "A network owner should walk through");
-            helper.assertFalse(st.getCollisionShape(helper.getLevel(), abs, CollisionContext.empty()).isEmpty(), "Path finding sees a wall");
-            helper.setBlock(pBarrier.west(), Blocks.REDSTONE_BLOCK.defaultBlockState());
+            helper.assertBlockNotPresent(AHBlocks.HARDLIGHT_TILE.get(), new BlockPos(5, 3, 5));
+            assertGate(helper, new BlockPos(5, 3, 5), owner, stranger, new Vec3(5.5, 3.0, 7.0), new Vec3(0, 0, -3),
+                    Direction.Axis.Z, "Standing barrier");
+            fireAt(helper, new Vec3(5.5, 4.5, 8.5), new Vec3(0, 0.05, -1.6));
+        });
+        helper.runAfterDelay(70, () -> {
+            List<Arrow> arrows = helper.getLevel().getEntitiesOfClass(Arrow.class, new net.minecraft.world.phys.AABB(helper.absolutePos(BlockPos.ZERO)).inflate(16));
+            helper.assertTrue(!arrows.isEmpty(), "The test arrow should still exist");
+            for (Arrow a : arrows) assertArrowStopped(helper, a, new BlockPos(5, 4, 5), Direction.Axis.Z, 1, "Standing barrier");
+            helper.setBlock(pProj.east(), Blocks.REDSTONE_BLOCK.defaultBlockState());
+        });
+        helper.runAfterDelay(90, () -> {
+            helper.assertTrue(projector(helper, pProj).getProjectedCount() == 0, "A redstone signal should take the barrier down");
+            helper.assertBlockNotPresent(AHBlocks.HARDLIGHT_FIELD.get(), new BlockPos(5, 3, 5));
+            helper.setBlock(pProj.east(), Blocks.AIR.defaultBlockState());
+        });
+        helper.runAfterDelay(130, () -> {
+            helper.assertBlockPresent(AHBlocks.HARDLIGHT_FIELD.get(), new BlockPos(5, 3, 5));
+            helper.destroyBlock(pProj);
+            helper.assertBlockNotPresent(AHBlocks.HARDLIGHT_FIELD.get(), new BlockPos(5, 3, 5));
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 160)
+    public static void projectorBarrierFlatField(GameTestHelper helper) {
+        // Facing south: a flat field 1 wide and 3 long (a stone block stops it), panes facing up.
+        BlockPos pProj = new BlockPos(5, 3, 2);
+        helper.setBlock(pProj.north(), AEBlocks.CREATIVE_ENERGY_CELL.block().defaultBlockState());
+        helper.setBlock(pProj, AHBlocks.BRIDGE_PROJECTOR.get().defaultBlockState().setValue(BridgeProjectorBlock.FACING, Direction.SOUTH));
+        helper.setBlock(new BlockPos(5, 3, 6), Blocks.STONE.defaultBlockState());
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        Player stranger = helper.makeMockPlayer(GameType.SURVIVAL);
+        helper.runAfterDelay(5, () -> {
+            BridgeProjectorBlockEntity be = projector(helper, pProj);
+            be.setMode(BridgeProjectorBlockEntity.Mode.BARRIER);
+            be.allowPlayer(owner.getUUID());
+        });
+        helper.runAfterDelay(40, () -> {
+            BridgeProjectorBlockEntity be = projector(helper, pProj);
+            helper.assertTrue(be.getProjectedCount() == 3, "Expected a 1x3 flat field, got " + be.getProjectedCells());
+            for (int z = 3; z <= 5; z++) {
+                BlockState st = helper.getBlockState(new BlockPos(5, 3, z));
+                helper.assertTrue(st.is(AHBlocks.HARDLIGHT_FIELD.get()) && st.getValue(HardlightFieldBlock.AXIS) == Direction.Axis.Y,
+                        "Expected a flat pane at z " + z + ", got " + st);
+            }
+            assertGate(helper, new BlockPos(5, 3, 4), owner, stranger, new Vec3(5.5, 4.5, 4.5), new Vec3(0, -3, 0),
+                    Direction.Axis.Y, "Flat barrier");
+            fireAt(helper, new Vec3(5.5, 6.5, 4.5), new Vec3(0, -1.6, 0));
         });
         helper.runAfterDelay(60, () -> {
-            HardlightBarrierBlockEntity be = helper.getBlockEntity(pBarrier);
-            helper.assertTrue(be.getCellCount() == 0, "A redstone signal should open the barrier");
-            helper.assertBlockNotPresent(AHBlocks.HARDLIGHT_FIELD.get(), pBarrier.south());
-            helper.setBlock(pBarrier.west(), Blocks.AIR.defaultBlockState());
+            List<Arrow> arrows = helper.getLevel().getEntitiesOfClass(Arrow.class, new net.minecraft.world.phys.AABB(helper.absolutePos(BlockPos.ZERO)).inflate(16));
+            helper.assertTrue(!arrows.isEmpty(), "The test arrow should still exist");
+            for (Arrow a : arrows) assertArrowStopped(helper, a, new BlockPos(5, 3, 4), Direction.Axis.Y, 1, "Flat barrier");
+            helper.succeed();
         });
-        helper.runAfterDelay(100, () -> {
-            helper.assertBlockPresent(AHBlocks.HARDLIGHT_FIELD.get(), pBarrier.south());
-            helper.destroyBlock(pBarrier);
-            helper.assertBlockNotPresent(AHBlocks.HARDLIGHT_FIELD.get(), pBarrier.south());
+    }
+
+    /** Bridge mode is unchanged, and the chosen mode is kept in the projector's saved data. */
+    @GameTest(template = "empty", timeoutTicks = 80)
+    public static void projectorModeDefaultsAndSaves(GameTestHelper helper) {
+        BlockPos pProj = new BlockPos(5, 3, 2);
+        helper.setBlock(pProj.north(), AEBlocks.CREATIVE_ENERGY_CELL.block().defaultBlockState());
+        helper.setBlock(pProj, AHBlocks.BRIDGE_PROJECTOR.get().defaultBlockState().setValue(BridgeProjectorBlock.FACING, Direction.SOUTH));
+        helper.setBlock(new BlockPos(5, 3, 5), Blocks.STONE.defaultBlockState());
+        helper.runAfterDelay(30, () -> {
+            BridgeProjectorBlockEntity be = projector(helper, pProj);
+            helper.assertTrue(be.getMode() == BridgeProjectorBlockEntity.Mode.BRIDGE, "Bridge is the default mode");
+            helper.assertBlockPresent(AHBlocks.HARDLIGHT_TILE.get(), new BlockPos(5, 3, 3));
+            helper.assertBlockPresent(AHBlocks.HARDLIGHT_TILE.get(), new BlockPos(5, 3, 4));
+            be.setMode(BridgeProjectorBlockEntity.Mode.ROOM_SEAL);
+            be.setMode(BridgeProjectorBlockEntity.Mode.BARRIER);
+            helper.assertBlockNotPresent(AHBlocks.HARDLIGHT_TILE.get(), new BlockPos(5, 3, 3));
+            var registries = helper.getLevel().registryAccess();
+            var tag = be.saveWithoutMetadata(registries);
+            helper.assertTrue("barrier".equals(tag.getString("Mode")), "The mode should be saved, got " + tag.getString("Mode"));
+            BridgeProjectorBlockEntity copy = new BridgeProjectorBlockEntity(be.getBlockPos(), be.getBlockState());
+            copy.loadWithComponents(tag, registries);
+            helper.assertTrue(copy.getMode() == BridgeProjectorBlockEntity.Mode.BARRIER, "A saved mode should load back");
+        });
+        helper.runAfterDelay(60, () -> {
+            helper.assertBlockPresent(AHBlocks.HARDLIGHT_FIELD.get(), new BlockPos(5, 3, 3));
+            projector(helper, pProj).setMode(BridgeProjectorBlockEntity.Mode.BRIDGE);
+            helper.assertBlockNotPresent(AHBlocks.HARDLIGHT_FIELD.get(), new BlockPos(5, 3, 3));
             helper.succeed();
         });
     }
@@ -110,14 +234,20 @@ public class BuildTests {
     @GameTest(template = "empty", timeoutTicks = 200)
     public static void roomSealFillsDoorAndWindow(GameTestHelper helper) {
         buildRoom(helper, true);
-        BlockPos pBarrier = new BlockPos(3, 2, 3);
+        BlockPos pProj = new BlockPos(3, 2, 3);
         helper.setBlock(new BlockPos(3, 2, 4), AEBlocks.CREATIVE_ENERGY_CELL.block().defaultBlockState());
-        helper.setBlock(pBarrier, AHBlocks.HARDLIGHT_BARRIER.get().defaultBlockState());
-        helper.runAfterDelay(5, () -> ((HardlightBarrierBlockEntity) helper.getBlockEntity(pBarrier)).setMode(HardlightBarrierBlockEntity.Mode.ROOM));
+        helper.setBlock(pProj, AHBlocks.BRIDGE_PROJECTOR.get().defaultBlockState().setValue(BridgeProjectorBlock.FACING, Direction.UP));
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        Player stranger = helper.makeMockPlayer(GameType.SURVIVAL);
+        helper.runAfterDelay(5, () -> {
+            BridgeProjectorBlockEntity be = projector(helper, pProj);
+            be.setMode(BridgeProjectorBlockEntity.Mode.ROOM_SEAL);
+            be.allowPlayer(owner.getUUID());
+        });
         helper.runAfterDelay(60, () -> {
-            HardlightBarrierBlockEntity be = helper.getBlockEntity(pBarrier);
-            helper.assertTrue(be.getSeal() == HardlightBarrierBlockEntity.Seal.SEALED, "The room should count as closed, got " + be.getSeal());
-            helper.assertTrue(be.getCellCount() == 3, "Expected 3 panes (two doorway, one window), got " + be.getCellCount() + " " + be.getCells());
+            BridgeProjectorBlockEntity be = projector(helper, pProj);
+            helper.assertTrue(be.getSeal() == RoomSeal.Seal.SEALED, "The room should count as closed, got " + be.getSeal());
+            helper.assertTrue(be.getProjectedCount() == 3, "Expected 3 panes (two doorway, one window), got " + be.getProjectedCells());
             for (BlockPos p : List.of(new BlockPos(4, 2, 1), new BlockPos(4, 3, 1))) {
                 BlockState st = helper.getBlockState(p);
                 helper.assertTrue(st.is(AHBlocks.HARDLIGHT_FIELD.get()) && st.getValue(HardlightFieldBlock.AXIS) == Direction.Axis.Z,
@@ -127,26 +257,33 @@ public class BuildTests {
             helper.assertTrue(window.is(AHBlocks.HARDLIGHT_FIELD.get()) && window.getValue(HardlightFieldBlock.AXIS) == Direction.Axis.X,
                     "The window should get a pane across it, got " + window);
             helper.assertBlockPresent(Blocks.AIR, new BlockPos(4, 2, 2));
+            helper.assertBlockPresent(Blocks.AIR, new BlockPos(3, 3, 3));
+            // Walking out through the doorway: mobs and strangers stay in, the owner leaves.
+            assertGate(helper, new BlockPos(4, 2, 1), owner, stranger, new Vec3(4.5, 2.0, 2.5), new Vec3(0, 0, -2.5),
+                    Direction.Axis.Z, "Room seal doorway");
+            fireAt(helper, new Vec3(4.5, 3.5, 3.5), new Vec3(0, 0.05, -1.5));
+        });
+        helper.runAfterDelay(80, () -> {
+            List<Arrow> arrows = helper.getLevel().getEntitiesOfClass(Arrow.class, new net.minecraft.world.phys.AABB(helper.absolutePos(BlockPos.ZERO)).inflate(16));
+            helper.assertTrue(!arrows.isEmpty(), "The test arrow should still exist");
+            for (Arrow a : arrows) assertArrowStopped(helper, a, new BlockPos(4, 3, 1), Direction.Axis.Z, 1, "Room seal doorway");
             helper.succeed();
         });
     }
 
     @GameTest(template = "empty", timeoutTicks = 40)
     public static void roomSealRefusesOpenGround(GameTestHelper helper) {
-        BlockPos pBarrier = new BlockPos(5, 2, 5);
+        BlockPos pProj = new BlockPos(5, 2, 5);
         for (int x = 0; x < 12; x++) for (int z = 0; z < 12; z++) helper.setBlock(new BlockPos(x, 1, z), Blocks.STONE.defaultBlockState());
-        helper.setBlock(pBarrier.north(), AEBlocks.CREATIVE_ENERGY_CELL.block().defaultBlockState());
-        helper.setBlock(pBarrier, AHBlocks.HARDLIGHT_BARRIER.get().defaultBlockState());
         // A small range keeps the search inside this test's own space.
-        HardlightBarrierBlockEntity.RoomScan scan = HardlightBarrierBlockEntity.scanRoom(helper.getLevel(), helper.absolutePos(pBarrier), 6, 256);
-        helper.assertTrue(scan.seal() == HardlightBarrierBlockEntity.Seal.OPEN, "Open ground is not a room, got " + scan.seal() + " " + scan.openings());
-        // The barrier and its energy cell standing alone are no door frame.
+        RoomSeal.Scan scan = RoomSeal.scan(helper.getLevel(), helper.absolutePos(pProj), 6, 256);
+        helper.assertTrue(scan.seal() == RoomSeal.Seal.OPEN, "Open ground is not a room, got " + scan.seal() + " " + scan.openings());
         buildRoom(helper, true);
         helper.setBlock(new BlockPos(4, 2, 1), Blocks.STONE.defaultBlockState());
         helper.setBlock(new BlockPos(4, 3, 1), Blocks.STONE.defaultBlockState());
         helper.setBlock(new BlockPos(7, 3, 4), Blocks.STONE.defaultBlockState());
-        scan = HardlightBarrierBlockEntity.scanRoom(helper.getLevel(), helper.absolutePos(new BlockPos(3, 2, 3)), 6, 256);
-        helper.assertTrue(scan.seal() == HardlightBarrierBlockEntity.Seal.SEALED && scan.openings().isEmpty(),
+        scan = RoomSeal.scan(helper.getLevel(), helper.absolutePos(new BlockPos(3, 2, 3)), 6, 256);
+        helper.assertTrue(scan.seal() == RoomSeal.Seal.SEALED && scan.openings().isEmpty(),
                 "A closed room has nothing to fill, got " + scan.seal() + " " + scan.openings());
         helper.succeed();
     }

@@ -69,6 +69,7 @@ public class BridgeProjectorBlock extends BaseEntityBlock {
         super.setPlacedBy(level, pos, state, placer, stack);
         if (placer != null && level.getBlockEntity(pos) instanceof BridgeProjectorBlockEntity be) {
             be.setWallAxis(placer.getDirection().getClockWise().getAxis());
+            if (placer instanceof Player player) be.setPlacedBy(player);
         }
     }
 
@@ -161,7 +162,11 @@ public class BridgeProjectorBlock extends BaseEntityBlock {
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (level.getBlockEntity(pos) instanceof BridgeProjectorBlockEntity be) {
             if (player.isShiftKeyDown()) {
-                if (!level.isClientSide) be.toggleRedstoneMode(player);
+                // The front face switches bridge, barrier and room seal; any other face flips the redstone mode.
+                if (!level.isClientSide) {
+                    if (hit.getDirection() == state.getValue(FACING)) be.cycleMode(player);
+                    else be.toggleRedstoneMode(player);
+                }
             } else {
                 HardlightUpgradeMenu.open(player, be);
             }

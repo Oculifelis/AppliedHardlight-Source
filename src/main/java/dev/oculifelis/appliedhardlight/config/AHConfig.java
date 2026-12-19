@@ -14,7 +14,6 @@ public final class AHConfig {
     public static final ModConfigSpec.BooleanValue HARDLIGHT_BRIDGES;
     public static final ModConfigSpec.BooleanValue GRID_HOLOTABLE;
     public static final ModConfigSpec.BooleanValue PRISM_DYE_CARD;
-    public static final ModConfigSpec.BooleanValue HARDLIGHT_BARRIERS;
     public static final ModConfigSpec.BooleanValue HOLO_SIGNS;
 
     public static final ModConfigSpec.IntValue MAX_BEAM_RANGE;
@@ -25,7 +24,7 @@ public final class AHConfig {
     public static final ModConfigSpec.DoubleValue EMITTER_POWER_PER_BLOCK;
     public static final ModConfigSpec.DoubleValue BRIDGE_TILE_POWER;
     public static final ModConfigSpec.DoubleValue CRADLE_SPEED_MULTIPLIER;
-    public static final ModConfigSpec.DoubleValue BARRIER_CELL_POWER;
+    public static final ModConfigSpec.DoubleValue FIELD_CELL_POWER;
     public static final ModConfigSpec.IntValue ROOM_SEAL_RANGE;
     public static final ModConfigSpec.IntValue ROOM_SEAL_MAX_OPENINGS;
 
@@ -52,15 +51,13 @@ public final class AHConfig {
                 .define("opticalNetwork", true);
         HOLO_CRAFTING = features.comment("The ME Holo-Core (crafting for Pattern Providers and the job display) and the ME Holo-Pedestal.")
                 .define("holoCrafting", true);
-        HARDLIGHT_BRIDGES = features.comment("The ME Hardlight Bridge Projector, its bridge and wall tiles, wall climbing and wrench turning.")
+        HARDLIGHT_BRIDGES = features.comment("The ME Hardlight Bridge Projector, its bridge and wall tiles, barrier and room seal modes, wall climbing and wrench turning.")
                 .define("hardlightBridges", true);
         GRID_HOLOTABLE = features.comment("The ME Grid Holotable and its live network map.")
                 .define("gridHolotable", true);
         PRISM_DYE_CARD = features.comment("The Prism Theme Card, which sets the color theme of hardlight blocks.",
                         "With it off, the Optic Linker still copies colors between blocks.")
                 .define("prismDyeCard", true);
-        HARDLIGHT_BARRIERS = features.comment("The ME Hardlight Barrier: flat walls and room seals that keep out mobs and arrows.")
-                .define("hardlightBarriers", true);
         HOLO_SIGNS = features.comment("Holo Signs (single-item signs and joined stock screens) and the Holo Grid Projector.")
                 .define("holoSigns", true);
         features.pop();
@@ -87,10 +84,10 @@ public final class AHConfig {
                 .defineInRange("holotableScanRadius", 16, 4, 48);
         server.pop();
 
-        server.push("hardlight_barrier");
-        BARRIER_CELL_POWER = server.comment("AE/t drawn per active Hardlight Barrier field cell.")
-                .defineInRange("barrierCellPower", 1.0, 0.0, 100.0);
-        ROOM_SEAL_RANGE = server.comment("How far a Hardlight Barrier in room seal mode searches for openings, in blocks.")
+        server.push("hardlight_field");
+        FIELD_CELL_POWER = server.comment("AE/t drawn per active barrier or room seal field cell of a Bridge Projector.")
+                .defineInRange("fieldCellPower", 1.0, 0.0, 100.0);
+        ROOM_SEAL_RANGE = server.comment("How far a Bridge Projector in room seal mode searches for openings, in blocks.")
                 .defineInRange("roomSealRange", 64, 4, 64);
         ROOM_SEAL_MAX_OPENINGS = server.comment("Most field cells one room seal fills.")
                 .defineInRange("roomSealMaxOpenings", 256, 1, 1024);

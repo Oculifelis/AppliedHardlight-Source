@@ -34,8 +34,6 @@ public final class AHItems {
     public static final DeferredItem<BlockItem> FLUX_CONDUIT_LENS = item(AHFeatures.OPTICAL_NETWORK, "flux_conduit_lens",
             () -> new TooltipBlockItem(AHBlocks.FLUX_CONDUIT_LENS.get(), new Item.Properties(), "tooltip.appliedhardlight.flux_conduit_lens"));
 
-    public static final DeferredItem<BlockItem> HARDLIGHT_BARRIER = item(AHFeatures.HARDLIGHT_BARRIERS, "hardlight_barrier",
-            () -> new TooltipBlockItem(AHBlocks.HARDLIGHT_BARRIER.get(), new Item.Properties(), "tooltip.appliedhardlight.hardlight_barrier"));
     public static final DeferredItem<BlockItem> HOLO_SIGN = item(AHFeatures.HOLO_SIGNS, "holo_sign",
             () -> new TooltipBlockItem(AHBlocks.HOLO_SIGN.get(), new Item.Properties(), "tooltip.appliedhardlight.holo_sign"));
     public static final DeferredItem<BlockItem> HOLO_GRID_PROJECTOR = item(AHFeatures.HOLO_SIGNS, "holo_grid_projector",

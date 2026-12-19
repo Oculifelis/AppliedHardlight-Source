@@ -9,7 +9,6 @@ import dev.oculifelis.appliedhardlight.block.HardlightEmitterBlock;
 import dev.oculifelis.appliedhardlight.block.HardlightTileBlock;
 import dev.oculifelis.appliedhardlight.block.HoloCoreBlock;
 import dev.oculifelis.appliedhardlight.block.HoloPedestalBlock;
-import dev.oculifelis.appliedhardlight.block.HardlightBarrierBlock;
 import dev.oculifelis.appliedhardlight.block.HardlightFieldBlock;
 import dev.oculifelis.appliedhardlight.block.HoloGridProjectorBlock;
 import dev.oculifelis.appliedhardlight.block.HoloSignBlock;
@@ -85,11 +84,8 @@ public final class AHBlocks {
                 .noLootTable();
     }
 
-    public static final DeferredBlock<HardlightBarrierBlock> HARDLIGHT_BARRIER =
-            block(AHFeatures.HARDLIGHT_BARRIERS, "hardlight_barrier", () -> new HardlightBarrierBlock(machineProps()));
-
     public static final DeferredBlock<HardlightFieldBlock> HARDLIGHT_FIELD =
-            block(AHFeatures.HARDLIGHT_BARRIERS, "hardlight_field", () -> new HardlightFieldBlock(cellProps()));
+            block(AHFeatures.HARDLIGHT_BRIDGES, "hardlight_field", () -> new HardlightFieldBlock(cellProps()));
 
     public static final DeferredBlock<HoloSignBlock> HOLO_SIGN =
             block(AHFeatures.HOLO_SIGNS, "holo_sign", () -> new HoloSignBlock(machineProps().strength(1.5f, 6.0f)));

@@ -259,36 +259,6 @@
         }
       ]
     },
-    "appliedhardlight:hardlight_barrier": {
-      "neoforge:conditions": [
-        {
-          "type": "neoforge:mod_loaded",
-          "modid": "thaumaturge"
-        },
-        {
-          "type": "appliedhardlight:feature",
-          "feature": "hardlight_barriers"
-        }
-      ],
-      "value": [
-        {
-          "aspect": "thaumaturge:praemunio",
-          "amount": 10
-        },
-        {
-          "aspect": "thaumaturge:lux",
-          "amount": 5
-        },
-        {
-          "aspect": "thaumaturge:machina",
-          "amount": 5
-        },
-        {
-          "aspect": "thaumaturge:vitreus",
-          "amount": 3
-        }
-      ]
-    },
     "appliedhardlight:holo_sign": {
       "neoforge:conditions": [
         {
