@@ -34,6 +34,8 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Holo Sign: a thin screen panel on a wall. FACING is the way its screen looks. UP, DOWN, LEFT and RIGHT (seen from
  * the front) record a neighbouring panel on the same wall, so joined panels drop their bezel between them.
+ * The four corner flags mark an inside corner: both neighbours on that corner's sides are panels but the diagonal one
+ * is not, so a one pixel bezel piece closes the gap where the two bezels around the corner meet.
  */
 public class HoloSignBlock extends BaseEntityBlock {
     public static final MapCodec<HoloSignBlock> CODEC = simpleCodec(HoloSignBlock::new);
@@ -42,6 +44,10 @@ public class HoloSignBlock extends BaseEntityBlock {
     public static final BooleanProperty DOWN = BlockStateProperties.DOWN;
     public static final BooleanProperty LEFT = BooleanProperty.create("left");
     public static final BooleanProperty RIGHT = BooleanProperty.create("right");
+    public static final BooleanProperty CORNER_UL = BooleanProperty.create("corner_ul");
+    public static final BooleanProperty CORNER_UR = BooleanProperty.create("corner_ur");
+    public static final BooleanProperty CORNER_DL = BooleanProperty.create("corner_dl");
+    public static final BooleanProperty CORNER_DR = BooleanProperty.create("corner_dr");
     private static final Map<Direction, VoxelShape> SHAPES = Map.of(
             Direction.NORTH, Block.box(0, 0, 14, 16, 16, 16),
             Direction.SOUTH, Block.box(0, 0, 0, 16, 16, 2),
@@ -51,14 +57,15 @@ public class HoloSignBlock extends BaseEntityBlock {
     public HoloSignBlock(Properties props) {
         super(props);
         registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH)
-                .setValue(UP, false).setValue(DOWN, false).setValue(LEFT, false).setValue(RIGHT, false));
+                .setValue(UP, false).setValue(DOWN, false).setValue(LEFT, false).setValue(RIGHT, false)
+                .setValue(CORNER_UL, false).setValue(CORNER_UR, false).setValue(CORNER_DL, false).setValue(CORNER_DR, false));
     }
 
     @Override protected MapCodec<? extends BaseEntityBlock> codec() { return CODEC; }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(FACING, UP, DOWN, LEFT, RIGHT);
+        builder.add(FACING, UP, DOWN, LEFT, RIGHT, CORNER_UL, CORNER_UR, CORNER_DL, CORNER_DR);
     }
 
     /** Right as seen by someone reading the screen. */
@@ -74,12 +81,19 @@ public class HoloSignBlock extends BaseEntityBlock {
         return connect(defaultBlockState().setValue(FACING, facing), ctx.getLevel(), ctx.getClickedPos());
     }
 
-    private BlockState connect(BlockState state, BlockGetter level, BlockPos pos) {
+    /** Sets the four side flags and the four inside corner flags from the panels around {@code pos}. */
+    public BlockState connect(BlockState state, BlockGetter level, BlockPos pos) {
         Direction f = state.getValue(FACING);
-        return state.setValue(UP, joins(level.getBlockState(pos.above()), f))
-                .setValue(DOWN, joins(level.getBlockState(pos.below()), f))
-                .setValue(LEFT, joins(level.getBlockState(pos.relative(right(f).getOpposite())), f))
-                .setValue(RIGHT, joins(level.getBlockState(pos.relative(right(f))), f));
+        Direction r = right(f), l = r.getOpposite();
+        boolean up = joins(level.getBlockState(pos.above()), f);
+        boolean down = joins(level.getBlockState(pos.below()), f);
+        boolean left = joins(level.getBlockState(pos.relative(l)), f);
+        boolean right = joins(level.getBlockState(pos.relative(r)), f);
+        return state.setValue(UP, up).setValue(DOWN, down).setValue(LEFT, left).setValue(RIGHT, right)
+                .setValue(CORNER_UL, up && left && !joins(level.getBlockState(pos.above().relative(l)), f))
+                .setValue(CORNER_UR, up && right && !joins(level.getBlockState(pos.above().relative(r)), f))
+                .setValue(CORNER_DL, down && left && !joins(level.getBlockState(pos.below().relative(l)), f))
+                .setValue(CORNER_DR, down && right && !joins(level.getBlockState(pos.below().relative(r)), f));
     }
 
     private boolean joins(BlockState other, Direction facing) {
@@ -88,13 +102,19 @@ public class HoloSignBlock extends BaseEntityBlock {
 
     @Override
     protected BlockState updateShape(BlockState state, Direction dir, BlockState neighbor, LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
+        // A side neighbour changing can also mean its diagonal neighbour changed (that changes the side panel's own
+        // flags), so every flag is read again from the level.
         Direction f = state.getValue(FACING);
-        boolean j = joins(neighbor, f);
-        if (dir == Direction.UP) return state.setValue(UP, j);
-        if (dir == Direction.DOWN) return state.setValue(DOWN, j);
-        if (dir == right(f)) return state.setValue(RIGHT, j);
-        if (dir == right(f).getOpposite()) return state.setValue(LEFT, j);
-        return state;
+        if (dir.getAxis() == f.getAxis()) return state;
+        return connect(state, level, pos);
+    }
+
+    /** Placed by a command, a structure or other code instead of by hand: the joins are worked out here too. */
+    @Override
+    protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean movedByPiston) {
+        super.onPlace(state, level, pos, oldState, movedByPiston);
+        BlockState joined = connect(state, level, pos);
+        if (joined != state) level.setBlock(pos, joined, Block.UPDATE_CLIENTS);
     }
 
     @Override

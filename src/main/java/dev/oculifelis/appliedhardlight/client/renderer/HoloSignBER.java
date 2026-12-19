@@ -55,12 +55,13 @@ public class HoloSignBER implements BlockEntityRenderer<HoloSignBlockEntity> {
     private void drawScreen(HoloSignBlockEntity be, Level level, HardlightTheme theme, PoseStack pose, MultiBufferSource buf) {
         int w = be.getScreenWidth(), h = be.getScreenHeight();
         List<HoloStock.Line> lines = be.getLines();
-        int perPage = w * h;
+        // A page fills the whole screen; this rectangle draws its own stretch of it.
+        int perPage = Math.max(be.getScreenTotal(), w * h);
         if (lines.isEmpty() || perPage <= 0) return;
         int pages = (lines.size() + perPage - 1) / perPage;
         int page = (int) ((level.getGameTime() / PAGE_TICKS) % pages);
-        for (int i = 0; i < perPage; i++) {
-            int idx = page * perPage + i;
+        for (int i = 0; i < w * h; i++) {
+            int idx = page * perPage + be.getScreenOffset() + i;
             if (idx >= lines.size()) break;
             HoloStock.Line line = lines.get(idx);
             double x = i % w;
@@ -68,7 +69,7 @@ public class HoloSignBER implements BlockEntityRenderer<HoloSignBlockEntity> {
             HoloPanels.icon(line.key(), x, y + 0.1, FACE + 0.02, 0.46f, pose, buf, level);
             HoloPanels.count(font, line.amount(), x, y - 0.25, FACE + 0.01, 0.15f, theme.coreColor(), pose, buf);
         }
-        if (pages > 1) {
+        if (pages > 1 && be.hasPageBar()) {
             // Scroll bar down the right edge of the screen, with the shown page lit.
             VertexConsumer vc = buf.getBuffer(HardlightVfx.GLOW);
             double x1 = w - 1 + 0.44, x0 = x1 - 0.035;

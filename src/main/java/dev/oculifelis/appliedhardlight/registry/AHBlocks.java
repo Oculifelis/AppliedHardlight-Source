@@ -11,7 +11,6 @@ import dev.oculifelis.appliedhardlight.block.HoloCoreBlock;
 import dev.oculifelis.appliedhardlight.block.HoloPedestalBlock;
 import dev.oculifelis.appliedhardlight.block.HardlightBarrierBlock;
 import dev.oculifelis.appliedhardlight.block.HardlightFieldBlock;
-import dev.oculifelis.appliedhardlight.block.HardlightRampBlock;
 import dev.oculifelis.appliedhardlight.block.HoloGridProjectorBlock;
 import dev.oculifelis.appliedhardlight.block.HoloSignBlock;
 import dev.oculifelis.appliedhardlight.config.AHFeatures;
@@ -85,9 +84,6 @@ public final class AHBlocks {
                 .isValidSpawn((s, l, p, t) -> false)
                 .noLootTable();
     }
-
-    public static final DeferredBlock<HardlightRampBlock> HARDLIGHT_RAMP =
-            block(AHFeatures.HARDLIGHT_BRIDGES, "hardlight_ramp", () -> new HardlightRampBlock(cellProps()));
 
     public static final DeferredBlock<HardlightBarrierBlock> HARDLIGHT_BARRIER =
             block(AHFeatures.HARDLIGHT_BARRIERS, "hardlight_barrier", () -> new HardlightBarrierBlock(machineProps()));

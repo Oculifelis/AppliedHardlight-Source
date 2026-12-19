@@ -42,7 +42,7 @@ public class FeatureSwitchTests {
                     AHBlocks.HOLO_PEDESTAL, AHItems.HOLO_PEDESTAL, AHBlockEntities.HOLO_PEDESTAL),
                     List.of("holo_core", "holo_pedestal"), List.of("holo_core"), "holographic-crafting"),
             new Group(AHFeatures.HARDLIGHT_BRIDGES, List.of(AHBlocks.BRIDGE_PROJECTOR, AHItems.BRIDGE_PROJECTOR,
-                    AHBlockEntities.BRIDGE_PROJECTOR, AHBlocks.HARDLIGHT_TILE, AHBlocks.HARDLIGHT_RAMP),
+                    AHBlockEntities.BRIDGE_PROJECTOR, AHBlocks.HARDLIGHT_TILE),
                     List.of("bridge_projector"), List.of("hardlight_bridge"), "hardlight-bridges"),
             new Group(AHFeatures.GRID_HOLOTABLE, List.of(AHBlocks.GRID_HOLOTABLE, AHItems.GRID_HOLOTABLE, AHBlockEntities.GRID_HOLOTABLE),
                     List.of("grid_holotable"), List.of("grid_holotable"), "grid-holotable"),
