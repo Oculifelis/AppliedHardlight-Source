@@ -43,6 +43,19 @@ public abstract class UpgradableHardlightGridBE extends AbstractHardlightGridBE 
         }
     }
 
+    /** Empties the card slots and hands back what was in them (wrench pickup puts them in the player's inventory). */
+    public final java.util.List<net.minecraft.world.item.ItemStack> takeCards() {
+        java.util.List<net.minecraft.world.item.ItemStack> out = new java.util.ArrayList<>();
+        for (int i = 0; i < upgrades.size(); i++) {
+            var stack = upgrades.getStackInSlot(i);
+            if (!stack.isEmpty()) {
+                out.add(stack.copy());
+                upgrades.setItemDirect(i, net.minecraft.world.item.ItemStack.EMPTY);
+            }
+        }
+        return out;
+    }
+
     public final void dropCapacityCards(Level level, BlockPos pos) {
         if (level instanceof ServerLevel) {
             Containers.dropContents(level, pos, upgrades.toContainer());

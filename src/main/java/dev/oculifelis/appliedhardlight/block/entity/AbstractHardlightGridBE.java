@@ -8,6 +8,10 @@ import appeng.api.networking.IInWorldGridNodeHost;
 import appeng.api.networking.IManagedGridNode;
 import appeng.api.networking.security.IActionHost;
 import appeng.api.util.AECableType;
+import appeng.items.tools.MemoryCardItem;
+import dev.oculifelis.appliedhardlight.registry.AHDataComponents;
+import net.minecraft.core.component.DataComponentMap;
+import net.minecraft.world.entity.player.Player;
 import dev.oculifelis.appliedhardlight.data.AHDataReload;
 import dev.oculifelis.appliedhardlight.data.HardlightTheme;
 import net.minecraft.core.BlockPos;
@@ -121,6 +125,22 @@ public abstract class AbstractHardlightGridBE extends BlockEntity implements IIn
         this.themeId = id != null ? id : HardlightTheme.DEFAULT_ID;
         setChanged();
         syncToClient();
+    }
+
+    /**
+     * What a Memory Card takes from this block, as AE2 machines do: Capacity and Acceleration Cards and AE2 settings
+     * (through AE2's own helper), plus the Prism theme.
+     */
+    public void exportSettings(DataComponentMap.Builder builder) {
+        MemoryCardItem.exportGenericSettings(this, builder);
+        builder.set(AHDataComponents.EXPORTED_THEME.get(), themeId);
+    }
+
+    /** Pastes a Memory Card saved from the same kind of block. Cards come from the player's inventory, as in AE2. */
+    public void importSettings(DataComponentMap input, @Nullable Player player) {
+        MemoryCardItem.importGenericSettings(this, input, player);
+        ResourceLocation theme = input.get(AHDataComponents.EXPORTED_THEME.get());
+        if (theme != null) setThemeId(theme);
     }
 
     public void syncToClient() {

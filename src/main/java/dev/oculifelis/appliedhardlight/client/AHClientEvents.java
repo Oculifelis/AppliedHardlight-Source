@@ -51,6 +51,10 @@ public final class AHClientEvents {
                 HardlightUpgradeMenu.CAPACITY.get(), (menu, inventory, title) ->
                 new UpgradeableScreen<>(menu, inventory, title,
                         StyleManager.loadStyleDoc("/screens/appliedhardlight_capacity.json")));
+        event.<dev.oculifelis.appliedhardlight.menu.BridgeProjectorMenu, dev.oculifelis.appliedhardlight.client.gui.BridgeProjectorScreen>register(
+                HardlightUpgradeMenu.BRIDGE_PROJECTOR.get(), (menu, inventory, title) ->
+                new dev.oculifelis.appliedhardlight.client.gui.BridgeProjectorScreen(menu, inventory, title,
+                        StyleManager.loadStyleDoc("/screens/appliedhardlight_bridge_projector.json")));
         event.<dev.oculifelis.appliedhardlight.menu.HoloCoreUpgradeMenu, UpgradeableScreen<dev.oculifelis.appliedhardlight.menu.HoloCoreUpgradeMenu>>register(
                 HardlightUpgradeMenu.HOLO_CORE.get(), (menu, inventory, title) ->
                 new UpgradeableScreen<>(menu, inventory, title,

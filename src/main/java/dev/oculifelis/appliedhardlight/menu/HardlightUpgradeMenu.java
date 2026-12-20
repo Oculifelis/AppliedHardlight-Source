@@ -33,6 +33,12 @@ public final class HardlightUpgradeMenu extends UpgradeableMenu<UpgradableHardli
                     .withMenuTitle(host -> host.getBlockState().getBlock().getName())
                     .buildUnregistered(AppliedHardlightMod.id("holo_core_upgrades")));
 
+    public static final DeferredHolder<MenuType<?>, MenuType<BridgeProjectorMenu>> BRIDGE_PROJECTOR =
+            MENUS.register("bridge_projector", () -> MenuTypeBuilder
+                    .create(BridgeProjectorMenu::new, dev.oculifelis.appliedhardlight.block.entity.BridgeProjectorBlockEntity.class)
+                    .withMenuTitle(host -> host.getBlockState().getBlock().getName())
+                    .buildUnregistered(AppliedHardlightMod.id("bridge_projector")));
+
     public HardlightUpgradeMenu(MenuType<HardlightUpgradeMenu> type, int id, Inventory inventory,
                                 UpgradableHardlightGridBE host) {
         super(type, id, inventory, host);
@@ -51,6 +57,8 @@ public final class HardlightUpgradeMenu extends UpgradeableMenu<UpgradableHardli
     }
 
     public static void onCapacityCardUse(PlayerInteractEvent.RightClickBlock event) {
+        // A plain right-click with a card opens the window; sneak-right-click installs it through AE2's own card use.
+        if (event.getEntity().isShiftKeyDown()) return;
         if (AEItems.SPEED_CARD.is(event.getItemStack())
                 && event.getLevel().getBlockEntity(event.getPos()) instanceof HoloCoreBlockEntity core) {
             openHoloCore(event.getEntity(), core);
@@ -60,8 +68,11 @@ public final class HardlightUpgradeMenu extends UpgradeableMenu<UpgradableHardli
         }
         if (AEItems.CAPACITY_CARD.is(event.getItemStack())
                 && event.getLevel().getBlockEntity(event.getPos()) instanceof UpgradableHardlightGridBE host) {
-            // Handle this before the card's AE2 sneak-use shortcut can install it directly.
-            open(event.getEntity(), host);
+            if (host instanceof dev.oculifelis.appliedhardlight.block.entity.BridgeProjectorBlockEntity projector) {
+                BridgeProjectorMenu.open(event.getEntity(), projector);
+            } else {
+                open(event.getEntity(), host);
+            }
             event.setCancellationResult(InteractionResult.sidedSuccess(event.getLevel().isClientSide));
             event.setCanceled(true);
         }

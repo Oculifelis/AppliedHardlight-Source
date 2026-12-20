@@ -2,7 +2,7 @@ package dev.oculifelis.appliedhardlight.block;
 
 import com.mojang.serialization.MapCodec;
 import dev.oculifelis.appliedhardlight.block.entity.BridgeProjectorBlockEntity;
-import dev.oculifelis.appliedhardlight.menu.HardlightUpgradeMenu;
+import dev.oculifelis.appliedhardlight.menu.BridgeProjectorMenu;
 import dev.oculifelis.appliedhardlight.registry.AHBlockEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -94,9 +94,9 @@ public class BridgeProjectorBlock extends BaseEntityBlock {
     }
 
     /**
-     * Wrench on a Bridge Projector: a click turns it to the next facing and keeps its cards, settings and network;
-     * a sneak click takes it down into an item, as AE2 machines do. Runs before the block and item handlers, since
-     * vanilla skips the block entirely for a sneaking player holding an item.
+     * Wrench on a Bridge Projector, as on AE2 machines: a click turns it clockwise around the clicked face and keeps
+     * its cards, settings and network; a sneak click picks it up into the inventory with its cards. Runs before the
+     * block and item handlers, since vanilla skips the block entirely for a sneaking player holding an item.
      */
     public static void onWrenchUse(PlayerInteractEvent.RightClickBlock event) {
         ItemStack held = event.getItemStack();
@@ -107,11 +107,12 @@ public class BridgeProjectorBlock extends BaseEntityBlock {
         if (!(state.getBlock() instanceof BridgeProjectorBlock)
                 || !(level.getBlockEntity(pos) instanceof BridgeProjectorBlockEntity be)) return;
         Player player = event.getEntity();
+        if (!level.mayInteract(player, pos)) return;
         if (level instanceof ServerLevel server) {
             if (player.isShiftKeyDown()) {
                 dismantle(server, pos, state, be, player, held);
             } else {
-                be.rotate(server);
+                be.rotateAround(server, event.getHitVec().getDirection());
             }
         }
         event.setCancellationResult(InteractionResult.sidedSuccess(level.isClientSide));
@@ -120,14 +121,12 @@ public class BridgeProjectorBlock extends BaseEntityBlock {
 
     private static void dismantle(ServerLevel level, BlockPos pos, BlockState state, BridgeProjectorBlockEntity be,
                                   Player player, ItemStack tool) {
-        List<ItemStack> drops = Block.getDrops(state, level, pos, be, player, tool);
-        // Removing the block retracts the bridge and drops the Capacity Cards.
+        List<ItemStack> drops = new java.util.ArrayList<>(Block.getDrops(state, level, pos, be, player, tool));
+        // The cards go to the player with the block, as AE2's wrench does; removing the block retracts the bridge.
+        drops.addAll(be.takeCards());
         level.removeBlock(pos, false);
-        for (ItemStack drop : drops) {
-            if (!player.getInventory().add(drop)) Block.popResource(level, pos, drop);
-        }
-        SoundType sound = state.getSoundType(level, pos, player);
-        level.playSound(null, pos, sound.getBreakSound(), SoundSource.BLOCKS, (sound.getVolume() + 1.0f) / 2.0f, sound.getPitch() * 0.8f);
+        for (ItemStack drop : drops) player.getInventory().placeItemBackInInventory(drop);
+        level.playSound(null, pos, net.minecraft.sounds.SoundEvents.ITEM_FRAME_REMOVE_ITEM, SoundSource.BLOCKS, 0.7f, 1.0f);
     }
 
     @Override
@@ -155,21 +154,15 @@ public class BridgeProjectorBlock extends BaseEntityBlock {
 
     @Override
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
-        return stack.isEmpty() ? super.useItemOn(stack, state, level, pos, player, hand, hit) : ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
+        // As on AE2 machines, a right-click opens the window whatever is in hand (sneak to place blocks against it).
+        return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
     }
 
+    /** Right-click opens the projector's window: Capacity Cards, mode and redstone mode. */
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (level.getBlockEntity(pos) instanceof BridgeProjectorBlockEntity be) {
-            if (player.isShiftKeyDown()) {
-                // The front face switches bridge, barrier and room seal; any other face flips the redstone mode.
-                if (!level.isClientSide) {
-                    if (hit.getDirection() == state.getValue(FACING)) be.cycleMode(player);
-                    else be.toggleRedstoneMode(player);
-                }
-            } else {
-                HardlightUpgradeMenu.open(player, be);
-            }
+            BridgeProjectorMenu.open(player, be);
             return InteractionResult.sidedSuccess(level.isClientSide);
         }
         return InteractionResult.PASS;
