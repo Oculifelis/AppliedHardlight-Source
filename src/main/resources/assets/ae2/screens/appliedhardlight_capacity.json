@@ -16,7 +16,7 @@
   "text": {
     "dialog_title": {
       "text": {
-        "translate": "gui.appliedhardlight.capacity_upgrades"
+        "translate": "block.appliedhardlight.hardlight_emitter"
       },
       "position": {
         "left": 8,

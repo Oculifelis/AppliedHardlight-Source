@@ -75,6 +75,7 @@ public class AppliedHardlightMod {
         NeoForge.EVENT_BUS.addListener(this::onAddReloadListeners);
         NeoForge.EVENT_BUS.addListener(AHNetwork::onDatapackSync);
         NeoForge.EVENT_BUS.addListener(HardlightUpgradeMenu::onCapacityCardUse);
+        NeoForge.EVENT_BUS.addListener(dev.oculifelis.appliedhardlight.block.MemoryCards::onUse);
         if (AHFeatures.HOLO_CRAFTING.on()) {
             NeoForge.EVENT_BUS.addListener(dev.oculifelis.appliedhardlight.block.HoloPedestalBlock::onSneakBucketUse);
         }

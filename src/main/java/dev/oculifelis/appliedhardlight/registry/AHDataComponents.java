@@ -28,5 +28,11 @@ public final class AHDataComponents {
                     .persistent(GlobalPos.CODEC)
                     .networkSynchronized(GlobalPos.STREAM_CODEC));
 
+    /** The Prism theme a Memory Card carries from one Applied Hardlight block to another. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Identifier>> EXPORTED_THEME =
+            DATA_COMPONENTS.registerComponentType("exported_theme", builder -> builder
+                    .persistent(Identifier.CODEC)
+                    .networkSynchronized(Identifier.STREAM_CODEC));
+
     private AHDataComponents() {}
 }

@@ -87,6 +87,8 @@ public final class AppliedHardlightGameTests {
         build("projector_barrier_standing_wall", BuildTests::projectorBarrierStandingWall, 200);
         build("projector_barrier_flat_field", BuildTests::projectorBarrierFlatField, 160);
         build("projector_mode_defaults_and_saves", BuildTests::projectorModeDefaultsAndSaves, 80);
+        build("projector_old_save_keeps_settings", BuildTests::projectorOldSaveKeepsSettings, 40);
+        build("projector_memory_card_copies_settings", BuildTests::projectorMemoryCardCopiesSettings, 100);
         build("room_seal_fills_door_and_window", BuildTests::roomSealFillsDoorAndWindow, 200);
         build("room_seal_refuses_open_ground", BuildTests::roomSealRefusesOpenGround, 40);
         build("holo_signs_join_and_show_stock", BuildTests::holoSignsJoinAndShowStock, 260);
@@ -171,10 +173,15 @@ public final class AppliedHardlightGameTests {
 
     private static net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock clickBlock(
             GameTestHelper helper, net.minecraft.world.entity.player.Player player, BlockPos rel) {
+        return clickBlock(helper, player, rel, Direction.UP);
+    }
+
+    private static net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock clickBlock(
+            GameTestHelper helper, net.minecraft.world.entity.player.Player player, BlockPos rel, Direction face) {
         BlockPos abs = helper.absolutePos(rel);
         var event = new net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock(
                 player, net.minecraft.world.InteractionHand.MAIN_HAND, abs,
-                new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(abs), Direction.UP, abs, false));
+                new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(abs), face, abs, false));
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(event);
         return event;
     }
@@ -199,15 +206,15 @@ public final class AppliedHardlightGameTests {
         helper.runAfterDelay(30, () -> {
             helper.assertBlockPresent(AHBlocks.HARDLIGHT_TILE.get(), new BlockPos(5, 2, 4));
             IGrid before = helper.getBlockEntity(pProj, BridgeProjectorBlockEntity.class).getMainNode().getGrid();
-            // South -> west -> up, one wrench click each.
-            var first = clickBlock(helper, player, pProj);
+            // As in AE2, each click turns it clockwise around the clicked face: top face south -> west, south face west -> up.
+            var first = clickBlock(helper, player, pProj, Direction.UP);
             helper.assertTrue(first.isCanceled(), "A wrench click should be taken by the projector");
             helper.assertTrue(helper.getBlockState(pProj).getValue(BridgeProjectorBlock.FACING) == Direction.WEST,
-                    "One wrench click should turn the projector from south to west");
+                    "A wrench click on the top face should turn the projector from south to west");
             helper.assertBlockNotPresent(AHBlocks.HARDLIGHT_TILE.get(), new BlockPos(5, 2, 4));
-            clickBlock(helper, player, pProj);
+            clickBlock(helper, player, pProj, Direction.SOUTH);
             helper.assertTrue(helper.getBlockState(pProj).getValue(BridgeProjectorBlock.FACING) == Direction.UP,
-                    "A second wrench click should turn it from west to up");
+                    "A wrench click on the south face should turn it from west to up");
             BridgeProjectorBlockEntity be = helper.getBlockEntity(pProj, BridgeProjectorBlockEntity.class);
             helper.assertTrue(AEItems.CAPACITY_CARD.is(be.getUpgrades().getStackInSlot(0)),
                     "The Capacity Card should stay in the projector after turning");
@@ -225,10 +232,18 @@ public final class AppliedHardlightGameTests {
             helper.assertBlockPresent(AHBlocks.HARDLIGHT_TILE.get(), new BlockPos(5, 4, 1));
             helper.assertBlockPresent(AHBlocks.HARDLIGHT_TILE.get(), new BlockPos(5, 4, 3));
             helper.assertBlockNotPresent(AHBlocks.HARDLIGHT_TILE.get(), new BlockPos(4, 4, 2));
-            // Four more clicks run up -> down -> north -> east -> south: all six facings, back to the start.
-            for (int i = 0; i < 4; i++) clickBlock(helper, player, pProj);
+            // A click on the face it points out of turns the wall a quarter turn, like AE2's spin.
+            clickBlock(helper, player, pProj, Direction.UP);
+            BridgeProjectorBlockEntity spun = helper.getBlockEntity(pProj, BridgeProjectorBlockEntity.class);
+            helper.assertTrue(helper.getBlockState(pProj).getValue(BridgeProjectorBlock.FACING) == Direction.UP
+                    && spun.getWallAxis() == Direction.Axis.X, "A click on the top face of an up projector should turn its wall to east-west");
+            // North face: up -> west; then the top face three times: west -> north -> east -> south.
+            clickBlock(helper, player, pProj, Direction.NORTH);
+            helper.assertTrue(helper.getBlockState(pProj).getValue(BridgeProjectorBlock.FACING) == Direction.WEST,
+                    "A click on the north face should turn it from up to west");
+            for (int i = 0; i < 3; i++) clickBlock(helper, player, pProj, Direction.UP);
             helper.assertTrue(helper.getBlockState(pProj).getValue(BridgeProjectorBlock.FACING) == Direction.SOUTH,
-                    "Six wrench clicks should come back to south");
+                    "Three top-face clicks should turn it from west back to south");
             helper.assertBlockNotPresent(AHBlocks.HARDLIGHT_TILE.get(), new BlockPos(5, 3, 2));
         });
 
@@ -241,6 +256,8 @@ public final class AppliedHardlightGameTests {
             helper.assertBlockNotPresent(AHBlocks.HARDLIGHT_TILE.get(), new BlockPos(5, 2, 3));
             helper.assertTrue(player.getInventory().countItem(AHBlocks.BRIDGE_PROJECTOR.get().asItem()) == 1,
                     "A sneak wrench click should give the projector back as an item");
+            helper.assertTrue(player.getInventory().countItem(AEItems.CAPACITY_CARD.asItem()) == 1,
+                    "The Capacity Card should go to the player's inventory with it, as AE2's wrench does");
             helper.succeed();
         });
     }

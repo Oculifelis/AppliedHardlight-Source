@@ -2,6 +2,11 @@ package dev.oculifelis.appliedhardlight.block.entity;
 
 import appeng.api.config.Actionable;
 import appeng.api.config.PowerMultiplier;
+import appeng.api.config.RedstoneMode;
+import appeng.api.config.Setting;
+import appeng.api.config.Settings;
+import appeng.api.util.IConfigManager;
+import appeng.api.util.IConfigurableObject;
 import appeng.api.networking.IGrid;
 import appeng.api.networking.IGridNode;
 import dev.oculifelis.appliedhardlight.block.BridgeProjectorBlock;
@@ -46,7 +51,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * as a field that stops mobs, arrows and strangers while players who own a part of the projector's ME network pass
  * through. ROOM_SEAL mode looks for every opening of the closed room around the projector and fills each with field.
  */
-public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE {
+public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE implements IConfigurableObject {
     public enum Mode implements StringRepresentable {
         BRIDGE, BARRIER, ROOM_SEAL;
 
@@ -72,8 +77,16 @@ public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE {
         public String getSerializedName() { return id; }
     }
 
+    /** The projection mode, an AE2 setting so the window button and the Memory Card handle it like AE2's own. */
+    public static final Setting<Mode> PROJECTOR_MODE = new Setting<>("appliedhardlight_projector_mode", Mode.class);
+
     public static final int CAPACITY_SLOTS = 4;
-    private boolean invertRedstone = false;
+    /** Mode and redstone mode. Redstone defaults to "active without signal", the projector's behaviour before. */
+    private final IConfigManager config = IConfigManager.builder(this::onSettingChanged)
+            .registerSetting(Settings.REDSTONE_CONTROLLED, RedstoneMode.LOW_SIGNAL)
+            .registerSetting(PROJECTOR_MODE, Mode.BRIDGE)
+            .build();
+    private boolean loadingSettings = false;
     private Status status = Status.UNPOWERED;
     private final List<BlockPos> projectedTiles = new ArrayList<>();
     private int currentSpan = 0;
@@ -117,7 +130,33 @@ public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE {
     public Mode getMode() { return mode; }
     public RoomSeal.Seal getSeal() { return seal; }
     public List<BlockPos> getProjectedCells() { return Collections.unmodifiableList(projectedTiles); }
-    public boolean isInvertRedstone() { return invertRedstone; }
+    public RedstoneMode getRedstoneMode() { return config.getSetting(Settings.REDSTONE_CONTROLLED); }
+
+    @Override
+    public IConfigManager getConfigManager() { return config; }
+
+    /** Whether the redstone mode lets the projector run with or without a signal. Pulse counts as "with signal". */
+    public static boolean redstoneAllows(RedstoneMode rs, boolean hasSignal) {
+        return switch (rs) {
+            case IGNORE -> true;
+            case LOW_SIGNAL -> !hasSignal;
+            case HIGH_SIGNAL, SIGNAL_PULSE -> hasSignal;
+        };
+    }
+
+    private void onSettingChanged(IConfigManager manager, Setting<?> setting) {
+        if (loadingSettings) return;
+        if (setting == PROJECTOR_MODE) {
+            applyMode(manager.getSetting(PROJECTOR_MODE));
+        } else if (setting == Settings.REDSTONE_CONTROLLED) {
+            // A pulse mode copied from another AE2 machine works as "active with signal".
+            if (manager.getSetting(Settings.REDSTONE_CONTROLLED) == RedstoneMode.SIGNAL_PULSE) {
+                manager.putSetting(Settings.REDSTONE_CONTROLLED, RedstoneMode.HIGH_SIGNAL);
+                return;
+            }
+            syncToClient();
+        }
+    }
     public Status getStatus() { return status; }
 
     @Override
@@ -126,8 +165,17 @@ public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE {
         rescanNow = true;
     }
 
-    /** Switches between bridge, barrier and room seal. The old cells go at once; the new ones follow. */
+    /** Switches between bridge, barrier and room seal (the window button and the Memory Card come through here). */
     public void setMode(Mode next) {
+        config.putSetting(PROJECTOR_MODE, next);
+    }
+
+    public void setRedstoneMode(RedstoneMode rs) {
+        config.putSetting(Settings.REDSTONE_CONTROLLED, rs);
+    }
+
+    /** The old cells go at once; the new ones follow. */
+    private void applyMode(Mode next) {
         if (next == mode) return;
         clearProjectedTiles();
         mode = next;
@@ -135,11 +183,6 @@ public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE {
         rescanNow = true;
         reindex();
         syncToClient();
-    }
-
-    public void cycleMode(Player player) {
-        setMode(mode.next());
-        player.sendOverlayMessage(Component.translatable("message.appliedhardlight.projector_mode." + mode.getSerializedName()));
     }
 
     /** Lets a player through the field by hand (tests, or a network whose parts have no owner). */
@@ -215,13 +258,6 @@ public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE {
         return mode == Mode.BRIDGE ? st.is(AHBlocks.HARDLIGHT_TILE.get()) : st.is(AHBlocks.HARDLIGHT_FIELD.get());
     }
 
-    public void toggleRedstoneMode(Player player) {
-        invertRedstone = !invertRedstone;
-        syncToClient();
-        player.sendOverlayMessage(Component.translatable(
-                invertRedstone ? "message.appliedhardlight.bridge_redstone_on" : "message.appliedhardlight.bridge_redstone_off"));
-    }
-
     public int getProjectedCount() { return projectedTiles.size(); }
 
     public Direction.Axis getWallAxis() { return wallAxis; }
@@ -257,11 +293,39 @@ public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE {
         return next;
     }
 
+    /**
+     * Wrench turn as AE2 does it: the projector turns clockwise around the face that was clicked. Clicking the face
+     * it points out of (or its back) on an up or down projector turns its wall a quarter turn instead.
+     */
+    public void rotateAround(ServerLevel server, Direction clicked) {
+        BlockState state = getBlockState();
+        Direction current = state.getValue(BridgeProjectorBlock.FACING);
+        if (current.getAxis() == clicked.getAxis()) {
+            if (current.getAxis() == Direction.Axis.Y) {
+                clearProjectedTiles();
+                rescanNow = true;
+                wallAxis = wallAxis == Direction.Axis.X ? Direction.Axis.Z : Direction.Axis.X;
+                setChanged();
+                syncToClient();
+            }
+            return;
+        }
+        Direction next = clicked.getAxisDirection() == Direction.AxisDirection.POSITIVE
+                ? current.getClockWise(clicked.getAxis()) : current.getCounterClockWise(clicked.getAxis());
+        clearProjectedTiles();
+        rescanNow = true;
+        if (current.getAxis() != Direction.Axis.Y && next.getAxis() == Direction.Axis.Y) {
+            wallAxis = current.getClockWise().getAxis();
+        }
+        server.setBlock(worldPosition, state.setValue(BridgeProjectorBlock.FACING, next), Block.UPDATE_ALL);
+        syncToClient();
+    }
+
     public static void serverTick(Level level, BlockPos pos, BlockState state, BridgeProjectorBlockEntity be) {
         if (!(level instanceof ServerLevel server)) return;
 
         boolean hasSignal = level.hasNeighborSignal(pos);
-        boolean redstoneEnabled = be.invertRedstone ? hasSignal : !hasSignal;
+        boolean redstoneEnabled = redstoneAllows(be.getRedstoneMode(), hasSignal);
         IGrid grid = be.mainNode.getGrid();
         boolean nodeReady = be.mainNode.getNode() != null && grid != null;
         boolean booted = nodeReady && be.mainNode.hasGridBooted();
@@ -540,12 +604,11 @@ public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE {
     @Override
     protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
-        output.putBoolean("InvertRedstone", invertRedstone);
+        config.writeToNBT(output);
         output.putString("Status", status.name());
         output.putInt("CurrentSpan", currentSpan);
         output.putString("WallAxis", wallAxis.getSerializedName());
         output.store("ProjectedTiles", BlockPos.CODEC.listOf(), projectedTiles);
-        output.putString("Mode", mode.getSerializedName());
         output.putString("Seal", seal.name());
         List<AxisEntry> axes = new ArrayList<>();
         for (var e : roomAxes.entrySet()) axes.add(new AxisEntry(e.getKey(), e.getValue().ordinal()));
@@ -557,14 +620,27 @@ public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE {
     @Override
     protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
-        invertRedstone = input.getBooleanOr("InvertRedstone", false);
+        loadingSettings = true;
+        try {
+            config.readFromNBT(input);
+            // Projectors saved before the window buttons kept these two as their own fields.
+            if (input.getString(Settings.REDSTONE_CONTROLLED.getName()).isEmpty()) {
+                config.putSetting(Settings.REDSTONE_CONTROLLED,
+                        input.getBooleanOr("InvertRedstone", false) ? RedstoneMode.HIGH_SIGNAL : RedstoneMode.LOW_SIGNAL);
+            }
+            if (input.getString(PROJECTOR_MODE.getName()).isEmpty()) {
+                config.putSetting(PROJECTOR_MODE, Mode.parse(input.getStringOr("Mode", "bridge")));
+            }
+        } finally {
+            loadingSettings = false;
+        }
         try { status = Status.valueOf(input.getStringOr("Status", "UNPOWERED")); }
         catch (Exception e) { status = Status.UNPOWERED; }
         currentSpan = input.getIntOr("CurrentSpan", 0);
         wallAxis = "z".equals(input.getStringOr("WallAxis", "x")) ? Direction.Axis.Z : Direction.Axis.X;
         projectedTiles.clear();
         input.read("ProjectedTiles", BlockPos.CODEC.listOf()).ifPresent(projectedTiles::addAll);
-        mode = Mode.parse(input.getStringOr("Mode", "bridge"));
+        mode = config.getSetting(PROJECTOR_MODE);
         try {
             seal = RoomSeal.Seal.valueOf(input.getStringOr("Seal", "NONE"));
         } catch (Exception e) {

@@ -65,12 +65,13 @@ public class HardlightEmitterBlock extends BaseEntityBlock {
 
     @Override
     protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
-        return stack.isEmpty() ? InteractionResult.TRY_WITH_EMPTY_HAND : InteractionResult.PASS;
+        // As on AE2 machines, a right-click opens the window whatever is in hand (sneak to place blocks against it).
+        return InteractionResult.TRY_WITH_EMPTY_HAND;
     }
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (!player.isShiftKeyDown() && level.getBlockEntity(pos) instanceof HardlightEmitterBlockEntity be) {
+        if (level.getBlockEntity(pos) instanceof HardlightEmitterBlockEntity be) {
             HardlightUpgradeMenu.open(player, be);
             return InteractionResult.SUCCESS;
         }

@@ -1,6 +1,7 @@
 package dev.oculifelis.appliedhardlight.gametest;
 
 import appeng.api.config.Actionable;
+import appeng.api.config.RedstoneMode;
 import appeng.api.networking.IGrid;
 import appeng.api.networking.security.IActionSource;
 import appeng.api.stacks.AEItemKey;
@@ -190,7 +191,8 @@ final class BuildTests {
             helper.assertBlockNotPresent(AHBlocks.HARDLIGHT_TILE.get(), new BlockPos(5, 3, 3));
             var registries = helper.getLevel().registryAccess();
             var tag = be.saveWithoutMetadata(registries);
-            helper.assertTrue("barrier".equals(tag.getStringOr("Mode", "")), "The mode should be saved, got " + tag.getStringOr("Mode", ""));
+            String saved = tag.getStringOr(BridgeProjectorBlockEntity.PROJECTOR_MODE.getName(), "");
+            helper.assertTrue("BARRIER".equals(saved), "The mode should be saved, got " + saved);
             BridgeProjectorBlockEntity copy = new BridgeProjectorBlockEntity(be.getBlockPos(), be.getBlockState());
             copy.loadWithComponents(net.minecraft.world.level.storage.TagValueInput.create(
                     net.minecraft.util.ProblemReporter.DISCARDING, registries, tag));
@@ -200,6 +202,78 @@ final class BuildTests {
             helper.assertBlockPresent(AHBlocks.HARDLIGHT_FIELD.get(), new BlockPos(5, 3, 3));
             projector(helper, pProj).setMode(BridgeProjectorBlockEntity.Mode.BRIDGE);
             helper.assertBlockNotPresent(AHBlocks.HARDLIGHT_FIELD.get(), new BlockPos(5, 3, 3));
+            helper.succeed();
+        });
+    }
+
+    /** Projectors saved before the window buttons keep their mode and redstone mode. */
+    static void projectorOldSaveKeepsSettings(GameTestHelper helper) {
+        BlockPos pProj = new BlockPos(5, 3, 2);
+        helper.setBlock(pProj, AHBlocks.BRIDGE_PROJECTOR.get().defaultBlockState().setValue(BridgeProjectorBlock.FACING, Direction.SOUTH));
+        helper.runAfterDelay(2, () -> {
+            BridgeProjectorBlockEntity be = projector(helper, pProj);
+            var registries = helper.getLevel().registryAccess();
+            var old = new net.minecraft.nbt.CompoundTag();
+            old.putBoolean("InvertRedstone", true);
+            old.putString("Mode", "room_seal");
+            BridgeProjectorBlockEntity copy = new BridgeProjectorBlockEntity(be.getBlockPos(), be.getBlockState());
+            copy.loadWithComponents(net.minecraft.world.level.storage.TagValueInput.create(
+                    net.minecraft.util.ProblemReporter.DISCARDING, registries, old));
+            helper.assertTrue(copy.getMode() == BridgeProjectorBlockEntity.Mode.ROOM_SEAL, "An old room seal projector should stay one, got " + copy.getMode());
+            helper.assertTrue(copy.getRedstoneMode() == RedstoneMode.HIGH_SIGNAL, "An old security gate projector should stay active with signal, got " + copy.getRedstoneMode());
+            BridgeProjectorBlockEntity fresh = new BridgeProjectorBlockEntity(be.getBlockPos(), be.getBlockState());
+            fresh.loadWithComponents(net.minecraft.world.level.storage.TagValueInput.create(
+                    net.minecraft.util.ProblemReporter.DISCARDING, registries, new net.minecraft.nbt.CompoundTag()));
+            helper.assertTrue(fresh.getMode() == BridgeProjectorBlockEntity.Mode.BRIDGE && fresh.getRedstoneMode() == RedstoneMode.LOW_SIGNAL,
+                    "An old plain projector should stay a bridge that a signal switches off");
+            helper.assertTrue(BridgeProjectorBlockEntity.redstoneAllows(RedstoneMode.IGNORE, true)
+                    && BridgeProjectorBlockEntity.redstoneAllows(RedstoneMode.IGNORE, false)
+                    && !BridgeProjectorBlockEntity.redstoneAllows(RedstoneMode.LOW_SIGNAL, true)
+                    && BridgeProjectorBlockEntity.redstoneAllows(RedstoneMode.HIGH_SIGNAL, true), "Redstone modes");
+            helper.succeed();
+        });
+    }
+
+    /** The window buttons step through the modes; a Memory Card copies mode, redstone mode, cards and theme. */
+    static void projectorMemoryCardCopiesSettings(GameTestHelper helper) {
+        BlockPos pA = new BlockPos(2, 2, 2);
+        BlockPos pB = new BlockPos(7, 2, 2);
+        helper.setBlock(pA.north(), AEBlocks.CREATIVE_ENERGY_CELL.block().defaultBlockState());
+        helper.setBlock(pB.north(), AEBlocks.CREATIVE_ENERGY_CELL.block().defaultBlockState());
+        helper.setBlock(pA, AHBlocks.BRIDGE_PROJECTOR.get().defaultBlockState().setValue(BridgeProjectorBlock.FACING, Direction.SOUTH));
+        helper.setBlock(pB, AHBlocks.BRIDGE_PROJECTOR.get().defaultBlockState().setValue(BridgeProjectorBlock.FACING, Direction.SOUTH));
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        var amber = dev.oculifelis.appliedhardlight.AppliedHardlightMod.id("amber");
+        helper.runAfterDelay(5, () -> {
+            helper.assertTrue(dev.oculifelis.appliedhardlight.menu.BridgeProjectorMenu.stepMode(BridgeProjectorBlockEntity.Mode.BRIDGE, false) == BridgeProjectorBlockEntity.Mode.BARRIER
+                    && dev.oculifelis.appliedhardlight.menu.BridgeProjectorMenu.stepMode(BridgeProjectorBlockEntity.Mode.BRIDGE, true) == BridgeProjectorBlockEntity.Mode.ROOM_SEAL,
+                    "The mode button should step bridge -> barrier and back to room seal");
+            helper.assertTrue(dev.oculifelis.appliedhardlight.menu.BridgeProjectorMenu.stepRedstone(RedstoneMode.IGNORE, false) == RedstoneMode.LOW_SIGNAL,
+                    "The redstone button should wrap around");
+            BridgeProjectorBlockEntity a = projector(helper, pA);
+            helper.assertTrue(a.getUpgrades().insertItem(0, AEItems.CAPACITY_CARD.stack(), false).isEmpty()
+                    && a.getUpgrades().insertItem(1, AEItems.CAPACITY_CARD.stack(), false).isEmpty(), "Two Capacity Cards should fit");
+            a.setMode(BridgeProjectorBlockEntity.Mode.BARRIER);
+            a.setRedstoneMode(RedstoneMode.IGNORE);
+            a.setThemeId(amber);
+            var card = AEItems.MEMORY_CARD.stack();
+            player.setShiftKeyDown(true);
+            dev.oculifelis.appliedhardlight.block.MemoryCards.use(helper.getLevel(), helper.absolutePos(pA), player, card);
+            helper.assertTrue(card.has(appeng.api.ids.AEComponents.EXPORTED_SETTINGS_SOURCE), "A sneak click should save the projector to the card");
+            player.setShiftKeyDown(false);
+            player.getInventory().add(AEItems.CAPACITY_CARD.stack(2));
+            dev.oculifelis.appliedhardlight.block.MemoryCards.use(helper.getLevel(), helper.absolutePos(pB), player, card);
+            BridgeProjectorBlockEntity b = projector(helper, pB);
+            helper.assertTrue(b.getMode() == BridgeProjectorBlockEntity.Mode.BARRIER, "The card should paste the mode, got " + b.getMode());
+            helper.assertTrue(b.getRedstoneMode() == RedstoneMode.IGNORE, "The card should paste the redstone mode, got " + b.getRedstoneMode());
+            helper.assertTrue(amber.equals(b.getThemeId()), "The card should paste the theme");
+            helper.assertTrue(b.getUpgrades().getInstalledUpgrades(AEItems.CAPACITY_CARD) == 2, "The card should fit two Capacity Cards from the inventory");
+            helper.assertTrue(player.getInventory().countItem(AEItems.CAPACITY_CARD.asItem()) == 0, "The cards should come from the inventory");
+            helper.setBlock(pB.east(), Blocks.REDSTONE_BLOCK.defaultBlockState());
+        });
+        helper.runAfterDelay(60, () -> {
+            helper.assertTrue(projector(helper, pB).getProjectedCount() > 0, "A projector set to ignore redstone should keep its field under a signal");
+            helper.assertBlockPresent(AHBlocks.HARDLIGHT_FIELD.get(), new BlockPos(7, 2, 3));
             helper.succeed();
         });
     }
