@@ -30,6 +30,8 @@ public final class HardlightSparks {
         public int lastSpan = -1;
         /** Game tick when the bridge span last changed (bridge moving). */
         public long spanChangedAt = Long.MIN_VALUE;
+        /** The bridge tiles drawn by this projector, kept between frames. */
+        public final BridgeTiles.Cache tiles = new BridgeTiles.Cache();
     }
 
     private HardlightSparks() {}

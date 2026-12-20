@@ -13,13 +13,13 @@ The **ME Holo-Core** connects to an ME network and projects active autocrafting 
 
 {{multiblock appliedhardlight:guide/holo_core}}
 
-When a job finishes, right-click the Holo-Core with an empty hand to take the finished item. Sneak-right-click a Holo-Core while it shows a job to cancel that job.
+Right-click the Holo-Core to open its window. While it shows a job, the cancel button on the window's left edge cancels that job. When a job finishes, the finished item waits in the window's output slot, and taking it pulls one from ME storage.
 
-Right-click an idle Holo-Core with any item to loop the 3D laser-print sweep as a display piece. Right-click with an empty hand to clear it.
+An item set in the window's display slot loops the 3D laser-print sweep as a display piece while no job runs. The item is not used up. Click the slot with an empty hand to clear it.
 
-The Holo-Core also crafts for an adjacent **Pattern Provider**, just like a Molecular Assembler. It takes crafting, smithing and stonecutting patterns and sends the result back to the provider. Right-click it with an empty hand, or with an **Acceleration Card**, to open its 4 card slots. With the same number of cards it crafts 1.25 times as fast as a Molecular Assembler. The server config sets that speed boost.
+The Holo-Core also crafts for an adjacent **Pattern Provider**, just like a Molecular Assembler. It takes crafting, smithing and stonecutting patterns and sends the result back to the provider. Its window also holds 4 **Acceleration Card** slots. With the same number of cards it crafts 1.25 times as fast as a Molecular Assembler. The server config sets that speed boost.
 
-The **ME Holo-Pedestal** projects a live 3D hologram and stock count for any ME item or fluid. Right-click an empty pedestal with an item to choose what it shows. Left-click to take one item, or sneak-left-click to take a full stack. Right-click with matching items to deposit them. Sneak-right-click with an empty hand to queue an autocraft if a pattern exists.
+The **ME Holo-Pedestal** projects a live 3D hologram and stock count for any ME item or fluid. It works like an AE2 Conversion Monitor. Right-click an empty pedestal with an item to choose what it shows, or with a filled bucket to show the fluid. Right-click with matching items to deposit them. Left-click takes a full stack, sneak-left-click takes one. Right-click with an empty hand to open its window, where the slot sets the shown stack (a bucket there shows the bucket itself) and the craft button opens AE2's own crafting window when a pattern exists.
 
 {{multiblock appliedhardlight:guide/holo_pedestal}}
 

@@ -90,7 +90,9 @@ public final class AHNetwork {
     /** Fires for a joining player and for everyone after /reload. */
     public static void onDatapackSync(OnDatapackSyncEvent event) {
         DataSync payload = DataSync.fromServer();
-        event.getRelevantPlayers().forEach(player -> PacketDistributor.sendToPlayer(player, payload));
+        event.getRelevantPlayers()
+                .filter(player -> player.connection != null && player.connection.hasChannel(DataSync.TYPE))
+                .forEach(player -> PacketDistributor.sendToPlayer(player, payload));
     }
 
     public static void registerPayloads(RegisterPayloadHandlersEvent event) {

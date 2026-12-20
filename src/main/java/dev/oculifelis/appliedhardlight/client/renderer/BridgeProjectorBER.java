@@ -87,7 +87,7 @@ public class BridgeProjectorBER implements BlockEntityRenderer<BridgeProjectorBl
             s.skin = tileSkins.skin(style, s.theme.id());
             if (s.skin != null) {
                 BlockPos pos = be.getBlockPos();
-                BridgeTiles.collect(level, pos, s.facing, s.side, s.halfWidth, s.span, s.tiles);
+                s.tiles.addAll(BridgeTiles.cached(slot.tiles, level, pos, s.facing, s.side, s.halfWidth, s.span, gameTime));
                 s.preview = level != Minecraft.getInstance().level;
                 s.camX = s.preview ? BridgeTiles.NO_CAMERA : camera.x - pos.getX();
                 s.camY = camera.y - pos.getY();

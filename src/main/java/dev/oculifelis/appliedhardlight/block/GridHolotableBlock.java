@@ -44,8 +44,8 @@ public class GridHolotableBlock extends BaseEntityBlock {
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (!level.isClientSide() && level.getBlockEntity(pos) instanceof GridHolotableBlockEntity be) {
-            be.cycleZoom(player);
+        if (level.getBlockEntity(pos) instanceof GridHolotableBlockEntity be) {
+            dev.oculifelis.appliedhardlight.menu.GridHolotableMenu.open(player, be);
         }
         return InteractionResult.SUCCESS;
     }

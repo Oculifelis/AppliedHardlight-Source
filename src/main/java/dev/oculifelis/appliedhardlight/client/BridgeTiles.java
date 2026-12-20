@@ -110,20 +110,95 @@ public final class BridgeTiles {
                 int dy = facing.getStepY() * k + side.getStepY() * w;
                 int dz = facing.getStepZ() * k + side.getStepZ() * w;
                 m.setWithOffset(origin, dx, dy, dz);
-                BlockState st = level.getBlockState(m);
-                if (!st.is(AHBlocks.HARDLIGHT_TILE.get())) continue;
-                int open = 0;
-                for (Direction d : Direction.values()) {
-                    n.setWithOffset(m, d);
-                    BlockState ns = level.getBlockState(n);
-                    if (!ns.is(AHBlocks.HARDLIGHT_TILE.get()) && !ns.isSolidRender()) open |= 1 << d.ordinal();
-                }
-                int rims = 0;
-                if (!st.getValue(HardlightTileBlock.NORTH)) rims |= 1;
-                if (!st.getValue(HardlightTileBlock.EAST)) rims |= 2;
-                if (!st.getValue(HardlightTileBlock.SOUTH)) rims |= 4;
-                if (!st.getValue(HardlightTileBlock.WEST)) rims |= 8;
-                out.add(new Tile(dx, dy, dz, open, rims));
+                Tile t = tileAt(level, m, n, dx, dy, dz);
+                if (t != null) out.add(t);
+            }
+        }
+    }
+
+    /** The tile in the cell at {@code m}, drawn at offset dx/dy/dz, or null when the cell holds no tile. */
+    @Nullable
+    static Tile tileAt(Level level, BlockPos m, BlockPos.MutableBlockPos n, int dx, int dy, int dz) {
+        BlockState st = level.getBlockState(m);
+        if (!st.is(AHBlocks.HARDLIGHT_TILE.get())) return null;
+        int open = 0;
+        for (Direction d : Direction.values()) {
+            n.setWithOffset(m, d);
+            BlockState ns = level.getBlockState(n);
+            if (!ns.is(AHBlocks.HARDLIGHT_TILE.get()) && !ns.isSolidRender()) open |= 1 << d.ordinal();
+        }
+        return new Tile(dx, dy, dz, open, rimsOf(st));
+    }
+
+    private static int rimsOf(BlockState st) {
+        int rims = 0;
+        if (!st.getValue(HardlightTileBlock.NORTH)) rims |= 1;
+        if (!st.getValue(HardlightTileBlock.EAST)) rims |= 2;
+        if (!st.getValue(HardlightTileBlock.SOUTH)) rims |= 4;
+        if (!st.getValue(HardlightTileBlock.WEST)) rims |= 8;
+        return rims;
+    }
+
+    /** Ticks between full re-reads of a projector's tiles; in between, only the tiles themselves are checked once a tick. */
+    private static final int REFRESH_TICKS = 20;
+    /** Caches drawn recently, so the fallback for tiles without a loaded projector skips their cells. */
+    private static final Map<Cache, Boolean> LIVE = new java.util.WeakHashMap<>();
+
+    /** One projector's tiles, kept between frames instead of read from the world for every frame. */
+    public static final class Cache {
+        private final List<Tile> tiles = new java.util.ArrayList<>();
+        private long key = Long.MIN_VALUE;
+        private long collectedAt = Long.MIN_VALUE;
+        private long checkedAt = Long.MIN_VALUE;
+        private long usedAt = Long.MIN_VALUE;
+        @Nullable
+        private Level level;
+        private BlockPos origin = BlockPos.ZERO;
+    }
+
+    /**
+     * The tiles in front of a projector. A full read happens when the bridge's span, width or facing changes, when one
+     * of its tiles changes (checked once a tick), and every {@link #REFRESH_TICKS} ticks for blocks placed beside it.
+     */
+    public static List<Tile> cached(Cache c, Level level, BlockPos origin, Direction facing, Direction side, int halfWidth,
+                                    int span, long gameTime) {
+        long key = (((long) span * 64 + halfWidth) * 8 + facing.ordinal()) * 8 + side.ordinal();
+        boolean stale = key != c.key || level != c.level || !origin.equals(c.origin)
+                || gameTime < c.collectedAt || gameTime - c.collectedAt >= REFRESH_TICKS;
+        if (!stale && gameTime != c.checkedAt) {
+            c.checkedAt = gameTime;
+            stale = changed(c, level);
+        }
+        if (stale) {
+            collect(level, origin, facing, side, halfWidth, span, c.tiles);
+            c.key = key;
+            c.level = level;
+            c.origin = origin.immutable();
+            c.collectedAt = gameTime;
+            c.checkedAt = gameTime;
+        }
+        c.usedAt = gameTime;
+        synchronized (LIVE) {
+            LIVE.put(c, Boolean.TRUE);
+        }
+        return c.tiles;
+    }
+
+    private static boolean changed(Cache c, Level level) {
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        for (Tile t : c.tiles) {
+            BlockState st = level.getBlockState(m.setWithOffset(c.origin, t.dx(), t.dy(), t.dz()));
+            if (!st.is(AHBlocks.HARDLIGHT_TILE.get()) || rimsOf(st) != t.rims()) return true;
+        }
+        return false;
+    }
+
+    /** Adds the cells a loaded projector in this level drew in the last two seconds. */
+    static void coveredCells(Level level, long gameTime, java.util.Set<Long> out) {
+        synchronized (LIVE) {
+            for (Cache c : LIVE.keySet()) {
+                if (c.level != level || gameTime - c.usedAt > 40 || gameTime < c.usedAt) continue;
+                for (Tile t : c.tiles) out.add(BlockPos.asLong(c.origin.getX() + t.dx(), c.origin.getY() + t.dy(), c.origin.getZ() + t.dz()));
             }
         }
     }

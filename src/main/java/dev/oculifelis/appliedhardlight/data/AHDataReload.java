@@ -91,6 +91,15 @@ public final class AHDataReload {
         return Collections.unmodifiableList(new ArrayList<>(THEME_MAP.keySet()));
     }
 
+    /** Steps through the loaded themes, forwards or backwards, wrapping round. */
+    public static Identifier stepTheme(Identifier current, int step) {
+        List<Identifier> ids = getAllThemeIds();
+        if (ids.isEmpty()) return HardlightTheme.DEFAULT_ID;
+        int idx = ids.indexOf(current);
+        if (idx < 0) idx = step > 0 ? -1 : 0;
+        return ids.get(Math.floorMod(idx + step, ids.size()));
+    }
+
     public static Identifier nextTheme(Identifier current) {
         List<Identifier> ids = getAllThemeIds();
         if (ids.isEmpty()) return HardlightTheme.DEFAULT_ID;

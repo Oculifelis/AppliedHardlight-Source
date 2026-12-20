@@ -39,7 +39,7 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.concurrent.Future;
 
-public class HoloPedestalBlockEntity extends AbstractHardlightGridBE implements ICraftingSimulationRequester, ICraftingRequester {
+public class HoloPedestalBlockEntity extends AbstractHardlightGridBE implements ICraftingSimulationRequester, ICraftingRequester, appeng.api.storage.ISubMenuHost {
     private ItemStack displayItem = ItemStack.EMPTY;
     // A shown stack that is not an item: a fluid, essentia, or any other ME stack type.
     @Nullable private AEKey displayKey;
@@ -104,7 +104,7 @@ public class HoloPedestalBlockEntity extends AbstractHardlightGridBE implements 
 
     /** Client-side guess of whether {@link #handleRightClick} uses the click, from synced state only. */
     public boolean wouldHandle(ItemStack held, boolean sneaking) {
-        if (held.isEmpty()) return sneaking;
+        if (held.isEmpty()) return false;
         if (getConfiguredKey() == null) return true;
         return !displayItem.isEmpty() && ItemStack.isSameItemSameComponents(displayItem, held);
     }
@@ -115,35 +115,12 @@ public class HoloPedestalBlockEntity extends AbstractHardlightGridBE implements 
         if (level.isClientSide()) return wouldHandle(held, sneaking);
         IGrid grid = mainNode.getGrid();
 
-        if (held.isEmpty()) {
-            if (sneaking) {
-                AEKey key = getConfiguredKey();
-                if (key != null && grid != null && mainNode.isActive() && grid.getCraftingService().isCraftable(key)) {
-                    if (key instanceof AEItemKey ik && ik.toStack().is(AHTags.HOLO_PEDESTAL_BLACKLIST)) return false;
-                    if (pendingPlan == null) {
-                        // One unit of the stack type: an item, a bucket of fluid, one essentia.
-                        long amt = Math.max(1L, key.getAmountPerUnit());
-                        pendingPlan = grid.getCraftingService().beginCraftingCalculation(
-                                level, this, key, amt, CalculationStrategy.REPORT_MISSING_ITEMS);
-                        player.sendOverlayMessage(Component.translatable("message.appliedhardlight.craft_requested"));
-                        level.playSound(null, worldPosition, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 0.5f, 1.5f);
-                    }
-                    return true;
-                }
-                displayItem = ItemStack.EMPTY;
-                displayKey = null;
-                displayTint = KeyColors.NONE;
-                cachedAmount = 0L;
-                syncToClient();
-                return true;
-            }
-            return false;
-        }
+        if (held.isEmpty()) return false;
 
         if (getConfiguredKey() == null) {
-            // Plain click with a filled container (a bucket, an essentia phial, any add-on container) shows what is
-            // inside; a sneak click shows the container item itself.
-            AEKey contained = sneaking ? null : containedKey(held);
+            // A filled container (a bucket, an essentia phial, any add-on container) shows what is inside; the
+            // window's slot can show the container item itself.
+            AEKey contained = containedKey(held);
             if (contained != null) {
                 displayKey = contained;
                 displayItem = ItemStack.EMPTY;
@@ -171,6 +148,33 @@ public class HoloPedestalBlockEntity extends AbstractHardlightGridBE implements 
         return false;
     }
 
+    /** Whether the window's craft button may start an AE2 crafting request for the shown stack. */
+    public boolean canRequestCraft() {
+        AEKey key = getConfiguredKey();
+        IGrid grid = mainNode.getGrid();
+        if (key == null || grid == null || !mainNode.isActive()) return false;
+        if (key instanceof AEItemKey ik && ik.toStack().is(AHTags.HOLO_PEDESTAL_BLACKLIST)) return false;
+        return grid.getCraftingService().isCraftable(key);
+    }
+
+    /** Opens AE2's own craft amount window for the shown stack, the same one a terminal opens. */
+    public void openCraftAmount(net.minecraft.server.level.ServerPlayer player) {
+        AEKey key = getConfiguredKey();
+        if (key == null || !canRequestCraft()) return;
+        appeng.menu.me.crafting.CraftAmountMenu.open(player, appeng.menu.locator.MenuLocators.forBlockEntity(this), key,
+                (int) Math.max(1L, key.getAmountPerUnit()));
+    }
+
+    @Override
+    public void returnToMainMenu(Player player, appeng.menu.ISubMenu subMenu) {
+        dev.oculifelis.appliedhardlight.menu.HoloPedestalMenu.open(player, this);
+    }
+
+    @Override
+    public ItemStack getMainMenuIcon() {
+        return new ItemStack(getBlockState().getBlock());
+    }
+
     public void handleLeftClick(Player player) {
         if (level == null || level.isClientSide()) return;
         IGrid grid = mainNode.getGrid();
@@ -178,7 +182,8 @@ public class HoloPedestalBlockEntity extends AbstractHardlightGridBE implements 
 
         AEKey key = getConfiguredKey();
         if (key instanceof AEItemKey itemKey) {
-            int want = player.isShiftKeyDown() ? itemKey.getMaxStackSize() : 1;
+            // As AE2's Conversion Monitor: a left-click takes a stack, a sneak-left-click takes one.
+            int want = player.isShiftKeyDown() ? 1 : itemKey.getMaxStackSize();
             long extracted = grid.getStorageService().getInventory().extract(
                     itemKey, want, Actionable.MODULATE, IActionSource.ofPlayer(player, this));
             if (extracted > 0) {

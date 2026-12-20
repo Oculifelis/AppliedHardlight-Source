@@ -48,7 +48,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
-public class HoloCoreBlockEntity extends AbstractHardlightGridBE implements IUpgradeableObject, ICraftingMachine {
+public class HoloCoreBlockEntity extends AbstractHardlightGridBE implements IUpgradeableObject, ICraftingMachine, WrenchContents {
     public static final int ACCELERATION_SLOTS = 4;
     /** Molecular Assembler progress per tick for 0-4 Acceleration Cards; a craft finishes at 100. */
     public static final int[] ASSEMBLER_SPEED = {10, 13, 17, 20, 25};
@@ -216,6 +216,25 @@ public class HoloCoreBlockEntity extends AbstractHardlightGridBE implements IUpg
     }
 
     /** Drops cards, unfinished inputs and outputs still waiting for room. */
+    @Override
+    public java.util.List<ItemStack> takeWrenchContents() {
+        java.util.List<ItemStack> out = new java.util.ArrayList<>();
+        for (int i = 0; i < upgrades.size(); i++) {
+            ItemStack card = upgrades.getStackInSlot(i);
+            if (!card.isEmpty()) {
+                out.add(card.copy());
+                upgrades.setItemDirect(i, ItemStack.EMPTY);
+            }
+        }
+        for (ItemStack s : craftGrid) if (!s.isEmpty()) out.add(s.copy());
+        for (ItemStack s : heldOutputs) if (!s.isEmpty()) out.add(s.copy());
+        Arrays.fill(craftGrid, ItemStack.EMPTY);
+        heldOutputs.clear();
+        plan = null;
+        planStack = ItemStack.EMPTY;
+        return out;
+    }
+
     public void dropContents(Level level, BlockPos pos) {
         if (level.isClientSide()) return;
         Containers.dropContents(level, pos, upgrades.toContainer());
@@ -282,8 +301,8 @@ public class HoloCoreBlockEntity extends AbstractHardlightGridBE implements IUpg
         List<BlockPos> busyAssemblers = new ArrayList<>();
         List<Integer> arcColors = new ArrayList<>();
         if (!foundOutput.isEmpty()) {
-            for (MolecularAssemblerBlockEntity asm : grid.getMachines(MolecularAssemblerBlockEntity.class)) {
-                if (asm.getLevel() == level && asm.getBlockPos().distSqr(pos) <= 256.0 && (asm.getCraftingProgress() > 0 || asm.getCurrentPattern() != null)) {
+            for (MolecularAssemblerBlockEntity asm : be.nearbyAssemblers(grid)) {
+                if (!asm.isRemoved() && (asm.getCraftingProgress() > 0 || asm.getCurrentPattern() != null)) {
                     busyAssemblers.add(asm.getBlockPos());
                     arcColors.add(KeyColors.NONE);
                     if (busyAssemblers.size() >= 8) break;
@@ -330,62 +349,40 @@ public class HoloCoreBlockEntity extends AbstractHardlightGridBE implements IUpg
         return Math.min(1.0f, Math.max(0.0f, (float) status.progress() / (float) total));
     }
 
-    /** Same branches as {@link #handleInteract}, without side effects. */
-    public boolean wouldHandle(ItemStack held, boolean sneaking) {
-        if (sneaking && !activeOutput.isEmpty()) return true;
-        if (!stasisStack.isEmpty() && held.isEmpty()) return true;
-        if (!held.isEmpty() && activeOutput.isEmpty()) return true;
-        return held.isEmpty() && !showcaseStack.isEmpty();
+    /** True while the core shows a running network autocraft (the window's cancel button is then shown). */
+    public boolean isShowingJob() {
+        return !activeOutput.isEmpty();
     }
 
-    public boolean handleInteract(Player player, ItemStack held, boolean sneaking) {
-        if (level == null) return false;
-        // The client only predicts from synced state, so clicks that do nothing here still let the item act.
-        if (level.isClientSide()) return wouldHandle(held, sneaking);
+    /**
+     * The window's finished-craft slot: hands the player one of the finished item from ME storage and clears the
+     * hologram. Without an active channel the item stays in stasis for later.
+     */
+    public ItemStack takeFinished(Player player) {
+        if (level == null || level.isClientSide() || stasisStack.isEmpty()) return ItemStack.EMPTY;
         IGrid grid = mainNode.getGrid();
-
-        // Sneak + click cancels only the job this core is showing; nothing happens when none is shown.
-        if (sneaking && !activeOutput.isEmpty()) {
-            if (cancelShownJob()) {
-                player.sendOverlayMessage(Component.translatable("message.appliedhardlight.craft_cancelled"));
+        if (grid == null || !mainNode.isActive()) return ItemStack.EMPTY;
+        ItemStack out = ItemStack.EMPTY;
+        // Only items can be handed out; any other finished stack type just clears.
+        if (KeyDisplay.keyOf(stasisStack) instanceof AEItemKey key) {
+            long extracted = grid.getStorageService().getInventory().extract(
+                    key, 1, Actionable.MODULATE, IActionSource.ofPlayer(player, this));
+            if (extracted > 0) {
+                out = key.toStack((int) extracted);
+                level.playSound(null, worldPosition, SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.BLOCKS, 0.6f, 1.4f);
             }
-            return true;
         }
+        stasisStack = ItemStack.EMPTY;
+        syncToClient();
+        return out;
+    }
 
-        if (!stasisStack.isEmpty() && held.isEmpty()) {
-            // Without an active channel the item stays in stasis for a later click.
-            if (grid == null || !mainNode.isActive()) return true;
-            // Only items can be handed out; any other finished stack type just clears.
-            if (KeyDisplay.keyOf(stasisStack) instanceof AEItemKey key) {
-                long extracted = grid.getStorageService().getInventory().extract(
-                        key, 1, Actionable.MODULATE, IActionSource.ofPlayer(player, this));
-                if (extracted > 0) {
-                    ItemStack out = key.toStack((int) extracted);
-                    if (!player.getInventory().add(out)) player.drop(out, false);
-                    level.playSound(null, worldPosition, SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.BLOCKS, 0.6f, 1.4f);
-                }
-            }
-            stasisStack = ItemStack.EMPTY;
-            syncToClient();
-            return true;
-        }
-
-        if (!held.isEmpty() && activeOutput.isEmpty()) {
-            showcaseStack = held.copyWithCount(1);
-            completionFlashTick = level.getGameTime();
-            syncToClient();
-            level.playSound(null, worldPosition, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 0.55f, 1.45f);
-            player.sendOverlayMessage(Component.translatable("message.appliedhardlight.showcase_set", showcaseStack.getHoverName()));
-            return true;
-        }
-
-        if (held.isEmpty() && !showcaseStack.isEmpty()) {
-            showcaseStack = ItemStack.EMPTY;
-            syncToClient();
-            player.sendOverlayMessage(Component.translatable("message.appliedhardlight.showcase_cleared"));
-            return true;
-        }
-        return false;
+    /** The window's showcase slot: an item shown as a looping print while no job runs (the item is not used up). */
+    public void setShowcase(ItemStack stack) {
+        showcaseStack = stack.isEmpty() ? ItemStack.EMPTY : stack.copyWithCount(1);
+        if (!showcaseStack.isEmpty() && level != null) completionFlashTick = level.getGameTime();
+        setChanged();
+        syncToClient();
     }
 
     /** Points the display at a CPU's running job. The server tick calls this with what it finds on the grid. */
@@ -424,6 +421,26 @@ public class HoloCoreBlockEntity extends AbstractHardlightGridBE implements IUpg
         syncToClient();
     }
     public List<BlockPos> getAssemblerArcs() { return assemblerArcs; }
+
+    private final List<MolecularAssemblerBlockEntity> nearbyAssemblers = new ArrayList<>();
+    @org.jetbrains.annotations.Nullable
+    private dev.oculifelis.appliedhardlight.grid.HardlightTopology assemblerTopology;
+    private long assemblerGeneration = -1;
+
+    /** Assemblers within 16 blocks, rebuilt only after a node joins or leaves the grid. */
+    private List<MolecularAssemblerBlockEntity> nearbyAssemblers(IGrid grid) {
+        var topology = dev.oculifelis.appliedhardlight.grid.HardlightTopology.of(grid);
+        if (dev.oculifelis.appliedhardlight.grid.HardlightTopology.unchanged(topology, assemblerTopology, assemblerGeneration)) {
+            return nearbyAssemblers;
+        }
+        nearbyAssemblers.clear();
+        for (MolecularAssemblerBlockEntity asm : grid.getMachines(MolecularAssemblerBlockEntity.class)) {
+            if (asm.getLevel() == level && asm.getBlockPos().distSqr(worldPosition) <= 256.0) nearbyAssemblers.add(asm);
+        }
+        assemblerTopology = topology;
+        assemblerGeneration = topology == null ? -1 : topology.generation();
+        return nearbyAssemblers;
+    }
     /** Color of each arc in {@link #getAssemblerArcs()} as 0xRRGGBB, or {@link KeyColors#NONE} for the theme color. */
     public int getArcColor(int index) {
         return index < assemblerArcColors.size() ? assemblerArcColors.get(index) : KeyColors.NONE;

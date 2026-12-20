@@ -130,11 +130,17 @@ final class BuildTests {
             helper.setBlock(pProj.east(), Blocks.REDSTONE_BLOCK.defaultBlockState());
         });
         helper.runAfterDelay(90, () -> {
-            helper.assertTrue(projector(helper, pProj).getProjectedCount() == 0, "A redstone signal should take the barrier down");
+            // As on AE2 machines, redstone means nothing until a Redstone Card is installed.
+            BridgeProjectorBlockEntity be = projector(helper, pProj);
+            helper.assertTrue(be.getProjectedCount() == 9, "Without a Redstone Card a signal should change nothing, got " + be.getProjectedCount());
+            helper.assertTrue(be.getUpgrades().insertItem(1, AEItems.REDSTONE_CARD.stack(), false).isEmpty(), "A Redstone Card should fit");
+        });
+        helper.runAfterDelay(120, () -> {
+            helper.assertTrue(projector(helper, pProj).getProjectedCount() == 0, "With a Redstone Card a signal should take the barrier down");
             helper.assertBlockNotPresent(AHBlocks.HARDLIGHT_FIELD.get(), new BlockPos(5, 3, 5));
             helper.setBlock(pProj.east(), Blocks.AIR.defaultBlockState());
         });
-        helper.runAfterDelay(130, () -> {
+        helper.runAfterDelay(160, () -> {
             helper.assertBlockPresent(AHBlocks.HARDLIGHT_FIELD.get(), new BlockPos(5, 3, 5));
             helper.destroyBlock(pProj);
             helper.assertBlockNotPresent(AHBlocks.HARDLIGHT_FIELD.get(), new BlockPos(5, 3, 5));
@@ -221,11 +227,17 @@ final class BuildTests {
                     net.minecraft.util.ProblemReporter.DISCARDING, registries, old));
             helper.assertTrue(copy.getMode() == BridgeProjectorBlockEntity.Mode.ROOM_SEAL, "An old room seal projector should stay one, got " + copy.getMode());
             helper.assertTrue(copy.getRedstoneMode() == RedstoneMode.HIGH_SIGNAL, "An old security gate projector should stay active with signal, got " + copy.getRedstoneMode());
+            helper.assertTrue(copy.hasRedstoneCard(), "An old projector should get a Redstone Card so redstone keeps working");
             BridgeProjectorBlockEntity fresh = new BridgeProjectorBlockEntity(be.getBlockPos(), be.getBlockState());
             fresh.loadWithComponents(net.minecraft.world.level.storage.TagValueInput.create(
                     net.minecraft.util.ProblemReporter.DISCARDING, registries, new net.minecraft.nbt.CompoundTag()));
-            helper.assertTrue(fresh.getMode() == BridgeProjectorBlockEntity.Mode.BRIDGE && fresh.getRedstoneMode() == RedstoneMode.LOW_SIGNAL,
-                    "An old plain projector should stay a bridge that a signal switches off");
+            helper.assertTrue(fresh.getMode() == BridgeProjectorBlockEntity.Mode.BRIDGE && fresh.getRedstoneMode() == RedstoneMode.LOW_SIGNAL
+                    && fresh.hasRedstoneCard(), "An old plain projector should stay a bridge that a signal switches off");
+            var saved = be.saveWithFullMetadata(registries);
+            BridgeProjectorBlockEntity reloaded = new BridgeProjectorBlockEntity(be.getBlockPos(), be.getBlockState());
+            reloaded.loadWithComponents(net.minecraft.world.level.storage.TagValueInput.create(
+                    net.minecraft.util.ProblemReporter.DISCARDING, registries, saved));
+            helper.assertTrue(!reloaded.hasRedstoneCard(), "A projector placed in 1.1.0 should not be given a Redstone Card on load");
             helper.assertTrue(BridgeProjectorBlockEntity.redstoneAllows(RedstoneMode.IGNORE, true)
                     && BridgeProjectorBlockEntity.redstoneAllows(RedstoneMode.IGNORE, false)
                     && !BridgeProjectorBlockEntity.redstoneAllows(RedstoneMode.LOW_SIGNAL, true)
@@ -254,6 +266,7 @@ final class BuildTests {
             helper.assertTrue(a.getUpgrades().insertItem(0, AEItems.CAPACITY_CARD.stack(), false).isEmpty()
                     && a.getUpgrades().insertItem(1, AEItems.CAPACITY_CARD.stack(), false).isEmpty(), "Two Capacity Cards should fit");
             a.setMode(BridgeProjectorBlockEntity.Mode.BARRIER);
+            helper.assertTrue(a.getUpgrades().insertItem(2, AEItems.REDSTONE_CARD.stack(), false).isEmpty(), "A Redstone Card should fit");
             a.setRedstoneMode(RedstoneMode.IGNORE);
             a.setThemeId(amber);
             var card = AEItems.MEMORY_CARD.stack();
@@ -262,6 +275,7 @@ final class BuildTests {
             helper.assertTrue(card.has(appeng.api.ids.AEComponents.EXPORTED_SETTINGS_SOURCE), "A sneak click should save the projector to the card");
             player.setShiftKeyDown(false);
             player.getInventory().add(AEItems.CAPACITY_CARD.stack(2));
+            player.getInventory().add(AEItems.REDSTONE_CARD.stack());
             dev.oculifelis.appliedhardlight.block.MemoryCards.use(helper.getLevel(), helper.absolutePos(pB), player, card);
             BridgeProjectorBlockEntity b = projector(helper, pB);
             helper.assertTrue(b.getMode() == BridgeProjectorBlockEntity.Mode.BARRIER, "The card should paste the mode, got " + b.getMode());
@@ -269,6 +283,7 @@ final class BuildTests {
             helper.assertTrue(amber.equals(b.getThemeId()), "The card should paste the theme");
             helper.assertTrue(b.getUpgrades().getInstalledUpgrades(AEItems.CAPACITY_CARD) == 2, "The card should fit two Capacity Cards from the inventory");
             helper.assertTrue(player.getInventory().countItem(AEItems.CAPACITY_CARD.asItem()) == 0, "The cards should come from the inventory");
+            helper.assertTrue(b.hasRedstoneCard(), "The card should fit the Redstone Card from the inventory");
             helper.setBlock(pB.east(), Blocks.REDSTONE_BLOCK.defaultBlockState());
         });
         helper.runAfterDelay(60, () -> {
