@@ -30,7 +30,6 @@ public class BridgeProjectorBER implements BlockEntityRenderer<BridgeProjectorBl
     private static final int SETTLE_TICKS = 3;
 
     private final BridgeTiles tiles = new BridgeTiles();
-    private final List<BridgeTiles.Tile> scratch = new ArrayList<>();
 
     public BridgeProjectorBER(BlockEntityRendererProvider.Context ctx) {}
 
@@ -73,7 +72,8 @@ public class BridgeProjectorBER implements BlockEntityRenderer<BridgeProjectorBl
         if (style == BridgeTileStyle.CLASSIC) return;
         BridgeTiles.Skin skin = tiles.skin(style, theme.id());
         if (skin == null) return;
-        BridgeTiles.collect(level, be.getBlockPos(), facing, side, halfWidth, span, scratch);
+        List<BridgeTiles.Tile> scratch = BridgeTiles.cached(HardlightSparks.slot(be).tiles, level, be.getBlockPos(),
+                facing, side, halfWidth, span, gameTime);
         if (scratch.isEmpty()) return;
         BlockPos pos = be.getBlockPos();
         // A guide scene is its own level with its own camera, so the player's camera says nothing about which faces show.

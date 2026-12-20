@@ -55,10 +55,22 @@ public final class AHClientEvents {
                 HardlightUpgradeMenu.BRIDGE_PROJECTOR.get(), (menu, inventory, title) ->
                 new dev.oculifelis.appliedhardlight.client.gui.BridgeProjectorScreen(menu, inventory, title,
                         StyleManager.loadStyleDoc("/screens/appliedhardlight_bridge_projector.json")));
-        event.<dev.oculifelis.appliedhardlight.menu.HoloCoreUpgradeMenu, UpgradeableScreen<dev.oculifelis.appliedhardlight.menu.HoloCoreUpgradeMenu>>register(
+        event.<dev.oculifelis.appliedhardlight.menu.HoloCoreUpgradeMenu, dev.oculifelis.appliedhardlight.client.gui.HoloCoreScreen>register(
                 HardlightUpgradeMenu.HOLO_CORE.get(), (menu, inventory, title) ->
-                new UpgradeableScreen<>(menu, inventory, title,
+                new dev.oculifelis.appliedhardlight.client.gui.HoloCoreScreen(menu, inventory, title,
                         StyleManager.loadStyleDoc("/screens/appliedhardlight_holo_core.json")));
+        event.<dev.oculifelis.appliedhardlight.menu.GridHolotableMenu, dev.oculifelis.appliedhardlight.client.gui.GridHolotableScreen>register(
+                HardlightUpgradeMenu.GRID_HOLOTABLE.get(), (menu, inventory, title) ->
+                new dev.oculifelis.appliedhardlight.client.gui.GridHolotableScreen(menu, inventory, title,
+                        StyleManager.loadStyleDoc("/screens/appliedhardlight_holotable.json")));
+        event.<dev.oculifelis.appliedhardlight.menu.HoloPedestalMenu, dev.oculifelis.appliedhardlight.client.gui.HoloPedestalScreen>register(
+                HardlightUpgradeMenu.HOLO_PEDESTAL.get(), (menu, inventory, title) ->
+                new dev.oculifelis.appliedhardlight.client.gui.HoloPedestalScreen(menu, inventory, title,
+                        StyleManager.loadStyleDoc("/screens/appliedhardlight_holo_pedestal.json")));
+        event.<dev.oculifelis.appliedhardlight.menu.HoloGridProjectorMenu, dev.oculifelis.appliedhardlight.client.gui.HoloGridProjectorScreen>register(
+                HardlightUpgradeMenu.HOLO_GRID_PROJECTOR.get(), (menu, inventory, title) ->
+                new dev.oculifelis.appliedhardlight.client.gui.HoloGridProjectorScreen(menu, inventory, title,
+                        StyleManager.loadStyleDoc("/screens/appliedhardlight_grid_projector.json")));
     }
 
     @SubscribeEvent
@@ -102,8 +114,11 @@ public final class AHClientEvents {
 
     private static void onRenderWorldLast(RenderLevelStageEvent event) {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) return;
-        if (AHFeatures.HARDLIGHT_BRIDGES.on()) syncTileStyle();
         Minecraft mc = Minecraft.getInstance();
+        if (AHFeatures.HARDLIGHT_BRIDGES.on()) {
+            syncTileStyle();
+            OrphanTiles.render(event.getPoseStack(), mc.renderBuffers().bufferSource(), event.getCamera().getPosition());
+        }
         Player player = mc.player;
         if (player == null || mc.level == null) return;
         ItemStack held = player.getMainHandItem();

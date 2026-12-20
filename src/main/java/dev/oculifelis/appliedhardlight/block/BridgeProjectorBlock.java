@@ -93,42 +93,6 @@ public class BridgeProjectorBlock extends BaseEntityBlock {
         return wallAxis == Direction.Axis.Z ? Direction.SOUTH : Direction.EAST;
     }
 
-    /**
-     * Wrench on a Bridge Projector, as on AE2 machines: a click turns it clockwise around the clicked face and keeps
-     * its cards, settings and network; a sneak click picks it up into the inventory with its cards. Runs before the
-     * block and item handlers, since vanilla skips the block entirely for a sneaking player holding an item.
-     */
-    public static void onWrenchUse(PlayerInteractEvent.RightClickBlock event) {
-        ItemStack held = event.getItemStack();
-        if (!AHTags.isWrench(held)) return;
-        Level level = event.getLevel();
-        BlockPos pos = event.getPos();
-        BlockState state = level.getBlockState(pos);
-        if (!(state.getBlock() instanceof BridgeProjectorBlock)
-                || !(level.getBlockEntity(pos) instanceof BridgeProjectorBlockEntity be)) return;
-        Player player = event.getEntity();
-        if (!level.mayInteract(player, pos)) return;
-        if (level instanceof ServerLevel server) {
-            if (player.isShiftKeyDown()) {
-                dismantle(server, pos, state, be, player, held);
-            } else {
-                be.rotateAround(server, event.getHitVec().getDirection());
-            }
-        }
-        event.setCancellationResult(InteractionResult.sidedSuccess(level.isClientSide));
-        event.setCanceled(true);
-    }
-
-    private static void dismantle(ServerLevel level, BlockPos pos, BlockState state, BridgeProjectorBlockEntity be,
-                                  Player player, ItemStack tool) {
-        List<ItemStack> drops = new java.util.ArrayList<>(Block.getDrops(state, level, pos, be, player, tool));
-        // The cards go to the player with the block, as AE2's wrench does; removing the block retracts the bridge.
-        drops.addAll(be.takeCards());
-        level.removeBlock(pos, false);
-        for (ItemStack drop : drops) player.getInventory().placeItemBackInInventory(drop);
-        level.playSound(null, pos, net.minecraft.sounds.SoundEvents.ITEM_FRAME_REMOVE_ITEM, SoundSource.BLOCKS, 0.7f, 1.0f);
-    }
-
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState replacement, boolean movedByPiston) {
         if (!state.is(replacement.getBlock()) && level.getBlockEntity(pos) instanceof BridgeProjectorBlockEntity projector) {

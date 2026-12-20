@@ -20,3 +20,5 @@ Applied Hardlight brings ME network logistics into glowing 3D space. Instead of 
 * [Holo Signs](holo-signs.md)
 * [Grid Holotable](grid-holotable.md)
 * [Prism Themes](prism-themes.md)
+
+An AE2 wrench turns any Applied Hardlight machine around the clicked face, and a sneak-click with it picks the machine up along with its cards.

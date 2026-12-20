@@ -1,5 +1,7 @@
 package dev.oculifelis.appliedhardlight.item;
 
+import appeng.helpers.IMouseWheelItem;
+
 import dev.oculifelis.appliedhardlight.block.entity.AbstractHardlightGridBE;
 import dev.oculifelis.appliedhardlight.block.entity.FluixMirrorBlockEntity;
 import dev.oculifelis.appliedhardlight.data.AHDataReload;
@@ -22,7 +24,12 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 
 import java.util.List;
 
-public class PrismDyeCardItem extends Item {
+/**
+ * Prism Dye Card. Handled like AE2's Color Applicator: a click in the air steps to the next theme (the item name shows
+ * the theme), a sneak click on a block that takes no theme also steps, and the mouse-wheel modifier key with the wheel
+ * steps both ways. A click on any Applied Hardlight block or Fluix Mirror applies the theme.
+ */
+public class PrismDyeCardItem extends Item implements IMouseWheelItem {
     public PrismDyeCardItem(Properties props) {
         super(props);
     }
@@ -32,19 +39,36 @@ public class PrismDyeCardItem extends Item {
         return id != null ? id : HardlightTheme.DEFAULT_ID;
     }
 
+    public static Component themeName(ResourceLocation id) {
+        String path = id.getPath();
+        String fallback = path.isEmpty() ? path : Character.toUpperCase(path.charAt(0)) + path.substring(1).replace('_', ' ');
+        return Component.translatableWithFallback("theme." + id.getNamespace() + "." + path, fallback);
+    }
+
+    private static void step(ItemStack stack, int step) {
+        stack.set(AHDataComponents.THEME_ID, AHDataReload.stepTheme(getThemeId(stack), step));
+    }
+
+    @Override
+    public Component getName(ItemStack stack) {
+        return super.getName(stack).copy().append(" - ").append(themeName(getThemeId(stack)));
+    }
+
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
-        if (player.isShiftKeyDown()) {
-            ResourceLocation next = AHDataReload.nextTheme(getThemeId(stack));
-            stack.set(AHDataComponents.THEME_ID, next);
-            if (!level.isClientSide) {
-                player.displayClientMessage(Component.translatable("message.appliedhardlight.theme_selected", next.getPath()), true);
-                level.playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.4f, 1.5f);
-            }
-            return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
+        step(stack, 1);
+        if (level.isClientSide) {
+            player.displayClientMessage(stack.getHoverName(), true);
+        } else {
+            level.playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.4f, 1.5f);
         }
-        return super.use(level, player, hand);
+        return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
+    }
+
+    @Override
+    public void onWheel(ItemStack stack, boolean up) {
+        step(stack, up ? 1 : -1);
     }
 
     /** Runs before the block's own click handling, so a plain right-click dyes any Applied Hardlight block. */
@@ -71,11 +95,18 @@ public class PrismDyeCardItem extends Item {
             }
             return InteractionResult.sidedSuccess(level.isClientSide);
         }
-        return super.useOn(ctx);
+        Player player = ctx.getPlayer();
+        if (player != null && player.isShiftKeyDown()) {
+            step(ctx.getItemInHand(), 1);
+            if (level.isClientSide) player.displayClientMessage(ctx.getItemInHand().getHoverName(), true);
+            return InteractionResult.CONSUME;
+        }
+        return InteractionResult.PASS;
     }
 
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext ctx, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.translatable("tooltip.appliedhardlight.theme_card", getThemeId(stack).getPath()));
+        tooltip.add(Component.translatable("tooltip.appliedhardlight.theme_card", themeName(getThemeId(stack))));
+        tooltip.add(Component.translatable("tooltip.appliedhardlight.theme_card.hint").withStyle(net.minecraft.ChatFormatting.GRAY));
     }
 }

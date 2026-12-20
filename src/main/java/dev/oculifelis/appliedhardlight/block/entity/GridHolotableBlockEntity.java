@@ -43,12 +43,16 @@ public class GridHolotableBlockEntity extends AbstractHardlightGridBE {
         be.rescanGrid();
     }
 
-    public void cycleZoom(Player player) {
-        zoomLevel = (zoomLevel + 1) % 3;
+    /** The window's zoom button: 1.0x, 1.5x, 2.0x and round again. */
+    public void stepZoom(boolean backwards) {
+        zoomLevel = Math.floorMod(zoomLevel + (backwards ? -1 : 1), 3);
         rescanGrid();
+        setChanged();
         syncToClient();
-        String label = zoomLevel == 0 ? "1.0x" : (zoomLevel == 1 ? "1.5x" : "2.0x");
-        player.displayClientMessage(Component.translatable("message.appliedhardlight.holotable_zoom", label), true);
+    }
+
+    public int getZoomLevel() {
+        return zoomLevel;
     }
 
     public float getZoomMultiplier() {
@@ -72,11 +76,10 @@ public class GridHolotableBlockEntity extends AbstractHardlightGridBE {
         List<Integer> nodeList = new ArrayList<>();
         Map<IGridNode, Integer> nodeIndex = new HashMap<>();
 
-        for (IGridNode node : grid.getNodes()) {
-            // Cables and other parts own their nodes themselves; place them at their cable bus.
-            if (hostOf(node.getOwner()) instanceof BlockEntity ownerBe && ownerBe.getLevel() == level) {
-                BlockPos p = ownerBe.getBlockPos();
-                if (p.distSqr(worldPosition) > rSq) continue;
+        for (Nearby near : nearbyNodes(grid, rSq)) {
+            IGridNode node = near.node();
+            {
+                BlockPos p = near.pos();
                 int used = node.getUsedChannels();
                 int max = Math.max(1, node.getMaxChannels());
                 int tier;
@@ -123,6 +126,34 @@ public class GridHolotableBlockEntity extends AbstractHardlightGridBE {
             totalGridChannels = usedTotal;
             syncToClient();
         }
+    }
+
+    private record Nearby(IGridNode node, BlockPos pos) {}
+
+    private final List<Nearby> nearby = new ArrayList<>();
+    @Nullable
+    private dev.oculifelis.appliedhardlight.grid.HardlightTopology nearbyTopology;
+    private long nearbyGeneration = -1;
+    private double nearbyRadiusSq = -1;
+
+    /** Grid nodes in range, rebuilt only after a node joins or leaves the grid, so big grids are not walked every scan. */
+    private List<Nearby> nearbyNodes(IGrid grid, double rSq) {
+        var topology = dev.oculifelis.appliedhardlight.grid.HardlightTopology.of(grid);
+        if (rSq == nearbyRadiusSq && dev.oculifelis.appliedhardlight.grid.HardlightTopology.unchanged(topology, nearbyTopology, nearbyGeneration)) {
+            return nearby;
+        }
+        nearby.clear();
+        for (IGridNode node : grid.getNodes()) {
+            // Cables and other parts own their nodes themselves; place them at their cable bus.
+            if (hostOf(node.getOwner()) instanceof BlockEntity ownerBe && ownerBe.getLevel() == level) {
+                BlockPos p = ownerBe.getBlockPos();
+                if (p.distSqr(worldPosition) <= rSq) nearby.add(new Nearby(node, p.immutable()));
+            }
+        }
+        nearbyTopology = topology;
+        nearbyGeneration = topology == null ? -1 : topology.generation();
+        nearbyRadiusSq = rSq;
+        return nearby;
     }
 
     @Nullable

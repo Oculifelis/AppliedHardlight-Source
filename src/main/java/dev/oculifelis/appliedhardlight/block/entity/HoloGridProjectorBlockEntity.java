@@ -21,10 +21,10 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Holo Grid Projector: beams a hovering grid of stock holograms above itself, up to 4 across and 2 high, paging
  * through more. With an empty filter it shows the network's most-stocked items; otherwise it shows the filter list
- * in order. Right-click with a stack adds it to the filter or takes it off; sneak-right-click empty-handed clears it.
+ * in order. The list is set in its window's config slots, like an AE2 interface's config row.
  */
 public class HoloGridProjectorBlockEntity extends AbstractHardlightGridBE {
-    public static final int MAX_FILTER = 16;
+    public static final int MAX_FILTER = 18;
     public static final int COLUMNS = 4;
     public static final int ROWS = 2;
     private static final int TOP_LINES = 32;
@@ -68,29 +68,13 @@ public class HoloGridProjectorBlockEntity extends AbstractHardlightGridBE {
         return true;
     }
 
-    public boolean handleRightClick(Player player, ItemStack held, boolean sneaking) {
-        if (level == null) return false;
-        if (held.isEmpty()) {
-            if (!sneaking) return false;
-            if (!level.isClientSide) {
-                filter.clear();
-                tickCounter = 0;
-                syncToClient();
-                player.displayClientMessage(Component.translatable("message.appliedhardlight.grid_filter_cleared"), true);
-            }
-            return true;
-        }
-        if (level.isClientSide) return true;
-        AEKey contained = sneaking ? null : HoloPedestalBlockEntity.containedKey(held);
-        AEKey key = contained != null ? contained : AEItemKey.of(held);
-        boolean had = filter.contains(key);
-        if (toggle(key)) {
-            player.displayClientMessage(Component.translatable(had ? "message.appliedhardlight.grid_filter_removed"
-                    : "message.appliedhardlight.grid_filter_added", key.getDisplayName(), filter.size(), MAX_FILTER), true);
-        } else {
-            player.displayClientMessage(Component.translatable("message.appliedhardlight.grid_filter_full", MAX_FILTER), true);
-        }
-        return true;
+    /** Sets the filter list from the window's config slots, in slot order. */
+    public void setFilter(List<AEKey> keys) {
+        filter.clear();
+        for (AEKey k : keys) if (k != null && !filter.contains(k) && filter.size() < MAX_FILTER) filter.add(k);
+        tickCounter = 0;
+        setChanged();
+        syncToClient();
     }
 
     @Override

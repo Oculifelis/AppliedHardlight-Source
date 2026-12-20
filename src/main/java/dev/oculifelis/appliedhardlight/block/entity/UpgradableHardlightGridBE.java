@@ -13,7 +13,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 
-public abstract class UpgradableHardlightGridBE extends AbstractHardlightGridBE implements IUpgradeableObject {
+public abstract class UpgradableHardlightGridBE extends AbstractHardlightGridBE implements IUpgradeableObject, WrenchContents {
     private final IUpgradeInventory upgrades;
     private final String legacyFlag;
     private boolean readingUpgrades;
@@ -54,6 +54,11 @@ public abstract class UpgradableHardlightGridBE extends AbstractHardlightGridBE 
             }
         }
         return out;
+    }
+
+    @Override
+    public java.util.List<net.minecraft.world.item.ItemStack> takeWrenchContents() {
+        return takeCards();
     }
 
     public final void dropCapacityCards(Level level, BlockPos pos) {

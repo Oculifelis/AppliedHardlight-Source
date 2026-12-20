@@ -73,17 +73,14 @@ public class HoloGridProjectorBlock extends BaseEntityBlock {
 
     @Override
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
-        if (level.getBlockEntity(pos) instanceof HoloGridProjectorBlockEntity be && be.handleRightClick(player, stack, player.isShiftKeyDown())) {
-            return ItemInteractionResult.sidedSuccess(level.isClientSide);
-        }
         return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
     }
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (level.getBlockEntity(pos) instanceof HoloGridProjectorBlockEntity be && be.handleRightClick(player, ItemStack.EMPTY, player.isShiftKeyDown())) {
-            return InteractionResult.sidedSuccess(level.isClientSide);
+        if (level.getBlockEntity(pos) instanceof HoloGridProjectorBlockEntity be) {
+            dev.oculifelis.appliedhardlight.menu.HoloGridProjectorMenu.open(player, be);
         }
-        return InteractionResult.PASS;
+        return InteractionResult.sidedSuccess(level.isClientSide);
     }
 }

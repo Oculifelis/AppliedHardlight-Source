@@ -51,6 +51,8 @@ public class AppliedHardlightMod {
     }
 
     public AppliedHardlightMod(IEventBus modEventBus, ModContainer modContainer) {
+        appeng.api.networking.GridServices.register(dev.oculifelis.appliedhardlight.grid.HardlightTopology.class,
+                dev.oculifelis.appliedhardlight.grid.HardlightTopology.class);
         // startup config: read here, before any registry below decides what to register
         modContainer.registerConfig(ModConfig.Type.STARTUP, AHConfig.FEATURES_SPEC, AHConfig.FEATURES_FILE);
         for (AHFeatures f : AHFeatures.values()) {
@@ -76,14 +78,11 @@ public class AppliedHardlightMod {
         NeoForge.EVENT_BUS.addListener(AHNetwork::onDatapackSync);
         NeoForge.EVENT_BUS.addListener(HardlightUpgradeMenu::onCapacityCardUse);
         NeoForge.EVENT_BUS.addListener(dev.oculifelis.appliedhardlight.block.MemoryCards::onUse);
-        if (AHFeatures.HOLO_CRAFTING.on()) {
-            NeoForge.EVENT_BUS.addListener(dev.oculifelis.appliedhardlight.block.HoloPedestalBlock::onSneakBucketUse);
-        }
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGH, dev.oculifelis.appliedhardlight.block.Wrenching::onWrenchUse);
         if (AHFeatures.HARDLIGHT_BRIDGES.on()) {
             NeoForge.EVENT_BUS.addListener(BridgeClaims::onLevelTick);
         }
         if (AHFeatures.HARDLIGHT_BRIDGES.on()) {
-            NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGH, dev.oculifelis.appliedhardlight.block.BridgeProjectorBlock::onWrenchUse);
             NeoForge.EVENT_BUS.addListener(dev.oculifelis.appliedhardlight.block.HardlightClimb::onPlayerTick);
         }
     }
@@ -107,8 +106,10 @@ public class AppliedHardlightMod {
 
     private void registerUpgrades(FMLCommonSetupEvent event) {
         event.enqueueWork(() -> {
-            if (AHBlocks.BRIDGE_PROJECTOR.isBound())
+            if (AHBlocks.BRIDGE_PROJECTOR.isBound()) {
                 Upgrades.add(AEItems.CAPACITY_CARD, AHBlocks.BRIDGE_PROJECTOR.get(), BridgeProjectorBlockEntity.CAPACITY_SLOTS);
+                Upgrades.add(AEItems.REDSTONE_CARD, AHBlocks.BRIDGE_PROJECTOR.get(), 1);
+            }
             if (AHBlocks.HARDLIGHT_EMITTER.isBound())
                 Upgrades.add(AEItems.CAPACITY_CARD, AHBlocks.HARDLIGHT_EMITTER.get(), HardlightEmitterBlockEntity.CAPACITY_SLOTS);
             if (AHBlocks.HOLO_CORE.isBound())

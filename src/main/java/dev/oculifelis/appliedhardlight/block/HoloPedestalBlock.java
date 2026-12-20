@@ -57,10 +57,9 @@ public class HoloPedestalBlock extends BaseEntityBlock {
 
     @Override
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
-        if (level.getBlockEntity(pos) instanceof HoloPedestalBlockEntity be) {
-            if (be.handleRightClick(player, stack, player.isShiftKeyDown())) {
-                return ItemInteractionResult.sidedSuccess(level.isClientSide);
-            }
+        // As AE2's Conversion Monitor: an item sets what an empty pedestal shows, the shown item is put into storage.
+        if (level.getBlockEntity(pos) instanceof HoloPedestalBlockEntity be && be.handleRightClick(player, stack, false)) {
+            return ItemInteractionResult.sidedSuccess(level.isClientSide);
         }
         return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
     }
@@ -68,11 +67,9 @@ public class HoloPedestalBlock extends BaseEntityBlock {
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (level.getBlockEntity(pos) instanceof HoloPedestalBlockEntity be) {
-            if (be.handleRightClick(player, ItemStack.EMPTY, player.isShiftKeyDown())) {
-                return InteractionResult.sidedSuccess(level.isClientSide);
-            }
+            dev.oculifelis.appliedhardlight.menu.HoloPedestalMenu.open(player, be);
         }
-        return InteractionResult.PASS;
+        return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
     @Override
@@ -81,25 +78,5 @@ public class HoloPedestalBlock extends BaseEntityBlock {
             be.handleLeftClick(player);
         }
         super.attack(state, level, pos, player);
-    }
-
-    /**
-     * Vanilla skips the block when a sneaking player holds an item, so the bucket would be poured instead.
-     * A sneak click with a filled container (a bucket, any container AE2 can read) on an empty pedestal shows the
-     * container item itself.
-     */
-    public static void onSneakBucketUse(PlayerInteractEvent.RightClickBlock event) {
-        Player player = event.getEntity();
-        ItemStack held = event.getItemStack();
-        if (player.isShiftKeyDown()
-                && HoloPedestalBlockEntity.containedKey(held) != null
-                && event.getLevel().getBlockEntity(event.getPos()) instanceof HoloPedestalBlockEntity be
-                && be.getConfiguredKey() == null) {
-            if (!event.getLevel().isClientSide) {
-                be.handleRightClick(player, held, true);
-            }
-            event.setCancellationResult(InteractionResult.sidedSuccess(event.getLevel().isClientSide));
-            event.setCanceled(true);
-        }
     }
 }

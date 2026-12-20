@@ -3,6 +3,7 @@ package dev.oculifelis.appliedhardlight.block.entity;
 import appeng.api.config.Actionable;
 import appeng.api.config.PowerMultiplier;
 import appeng.api.config.RedstoneMode;
+import appeng.core.definitions.AEItems;
 import appeng.api.config.Setting;
 import appeng.api.config.Settings;
 import appeng.api.util.IConfigManager;
@@ -83,6 +84,8 @@ public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE implem
     public static final Setting<Mode> PROJECTOR_MODE = new Setting<>("appliedhardlight_projector_mode", Mode.class);
 
     public static final int CAPACITY_SLOTS = 4;
+    /** Four Capacity Cards and one Redstone Card, as AE2 machines take their redstone control from a card. */
+    public static final int UPGRADE_SLOTS = 5;
     /** Mode and redstone mode. Redstone defaults to "active without signal", the projector's behaviour before. */
     private final IConfigManager config = IConfigManager.builder(this::onSettingChanged)
             .registerSetting(Settings.REDSTONE_CONTROLLED, RedstoneMode.LOW_SIGNAL)
@@ -124,7 +127,7 @@ public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE implem
     }
 
     public BridgeProjectorBlockEntity(BlockPos pos, BlockState state) {
-        super(AHBlockEntities.BRIDGE_PROJECTOR.get(), pos, state, 2.0, CAPACITY_SLOTS, "WideMode");
+        super(AHBlockEntities.BRIDGE_PROJECTOR.get(), pos, state, 2.0, UPGRADE_SLOTS, "WideMode");
     }
 
     public int getBridgeHalfWidth() { return getCapacityCardCount(); }
@@ -135,6 +138,21 @@ public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE implem
 
     @Override
     public IConfigManager getConfigManager() { return config; }
+
+    public boolean hasRedstoneCard() {
+        return getUpgrades().isInstalled(AEItems.REDSTONE_CARD);
+    }
+
+    private void giveLegacyRedstoneCard() {
+        if (hasRedstoneCard()) return;
+        var upgrades = getUpgrades();
+        for (int i = 0; i < upgrades.size(); i++) {
+            if (upgrades.getStackInSlot(i).isEmpty()) {
+                upgrades.setItemDirect(i, AEItems.REDSTONE_CARD.stack());
+                return;
+            }
+        }
+    }
 
     /** Whether the redstone mode lets the projector run with or without a signal. Pulse counts as "with signal". */
     public static boolean redstoneAllows(RedstoneMode rs, boolean hasSignal) {
@@ -326,7 +344,8 @@ public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE implem
         if (!(level instanceof ServerLevel server)) return;
 
         boolean hasSignal = level.hasNeighborSignal(pos);
-        boolean redstoneEnabled = redstoneAllows(be.getRedstoneMode(), hasSignal);
+        // As on AE2 machines, redstone only counts with a Redstone Card installed.
+        boolean redstoneEnabled = !be.hasRedstoneCard() || redstoneAllows(be.getRedstoneMode(), hasSignal);
         IGrid grid = be.mainNode.getGrid();
         boolean nodeReady = be.mainNode.getNode() != null && grid != null;
         boolean booted = nodeReady && be.mainNode.hasGridBooted();
@@ -635,6 +654,9 @@ public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE implem
             if (!tag.contains(Settings.REDSTONE_CONTROLLED.getName())) {
                 config.putSetting(Settings.REDSTONE_CONTROLLED,
                         tag.getBoolean("InvertRedstone") ? RedstoneMode.HIGH_SIGNAL : RedstoneMode.LOW_SIGNAL);
+                // Before 1.1.0 every projector answered redstone without a card. A placed one gets a Redstone Card in
+                // a free slot so it keeps doing what it did.
+                giveLegacyRedstoneCard();
             }
             if (!tag.contains(PROJECTOR_MODE.getName())) {
                 config.putSetting(PROJECTOR_MODE, Mode.parse(tag.getString("Mode")));

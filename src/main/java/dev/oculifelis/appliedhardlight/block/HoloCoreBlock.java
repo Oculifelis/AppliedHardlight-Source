@@ -48,22 +48,16 @@ public class HoloCoreBlock extends BaseEntityBlock {
 
     @Override
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
-        if (level.getBlockEntity(pos) instanceof HoloCoreBlockEntity be && be.handleInteract(player, stack, player.isShiftKeyDown())) {
-            return ItemInteractionResult.sidedSuccess(level.isClientSide);
-        }
+        // Any item opens the window, as on AE2 machines.
         return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
     }
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (level.getBlockEntity(pos) instanceof HoloCoreBlockEntity be && be.handleInteract(player, ItemStack.EMPTY, player.isShiftKeyDown())) {
-            return InteractionResult.sidedSuccess(level.isClientSide);
-        }
-        if (!player.isShiftKeyDown() && level.getBlockEntity(pos) instanceof HoloCoreBlockEntity be) {
+        if (level.getBlockEntity(pos) instanceof HoloCoreBlockEntity be) {
             HardlightUpgradeMenu.openHoloCore(player, be);
-            return InteractionResult.sidedSuccess(level.isClientSide);
         }
-        return InteractionResult.PASS;
+        return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
     @Override

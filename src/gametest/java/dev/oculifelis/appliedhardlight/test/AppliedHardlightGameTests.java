@@ -101,6 +101,47 @@ public class AppliedHardlightGameTests {
         });
     }
 
+    /** The Holotable keeps its list of nearby nodes until a node joins or leaves the grid, then lists the change. */
+    @GameTest(template = "empty", timeoutTicks = 100)
+    public static void holotableSnapshotFollowsGridChanges(GameTestHelper helper) {
+        BlockPos pCell = new BlockPos(2, 2, 2);
+        BlockPos pTable = new BlockPos(3, 2, 2);
+        BlockPos pIface = new BlockPos(4, 2, 2);
+        helper.setBlock(pCell, appeng.core.definitions.AEBlocks.CREATIVE_ENERGY_CELL.block().defaultBlockState());
+        helper.setBlock(pTable, AHBlocks.GRID_HOLOTABLE.get().defaultBlockState());
+        int[] before = new int[2];
+        long[] gen = new long[1];
+        helper.runAfterDelay(20, () -> {
+            GridHolotableBlockEntity table = helper.getBlockEntity(pTable);
+            appeng.api.networking.IGrid grid = table.getMainNode().getGrid();
+            helper.assertTrue(grid != null && table.getMainNode().isOnline(), "The Holotable should be online on the energy cell");
+            var topology = dev.oculifelis.appliedhardlight.grid.HardlightTopology.of(grid);
+            helper.assertTrue(topology != null, "Every grid should carry the Hardlight topology service");
+            table.rescanGrid();
+            before[0] = table.getPackedNodes().length / 4;
+            gen[0] = topology.generation();
+            table.rescanGrid();
+            helper.assertTrue(table.getPackedNodes().length / 4 == before[0] && topology.generation() == gen[0],
+                    "A second scan with no grid change should list the same nodes");
+            helper.setBlock(pIface, appeng.core.definitions.AEBlocks.INTERFACE.block().defaultBlockState());
+        });
+        helper.runAfterDelay(40, () -> {
+            GridHolotableBlockEntity table = helper.getBlockEntity(pTable);
+            var topology = dev.oculifelis.appliedhardlight.grid.HardlightTopology.of(table.getMainNode().getGrid());
+            helper.assertTrue(topology != null && topology.generation() != gen[0], "A node joining should change the topology count");
+            table.rescanGrid();
+            helper.assertTrue(table.getPackedNodes().length / 4 == before[0] + 1,
+                    "The new interface should show on the Holotable; before " + before[0] + ", now " + table.getPackedNodes().length / 4);
+            helper.setBlock(pIface, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+        });
+        helper.runAfterDelay(60, () -> {
+            GridHolotableBlockEntity table = helper.getBlockEntity(pTable);
+            table.rescanGrid();
+            helper.assertTrue(table.getPackedNodes().length / 4 == before[0], "The removed interface should leave the Holotable");
+            helper.succeed();
+        });
+    }
+
     @GameTest(template = "empty", timeoutTicks = 20)
     public static void hardlightTileDoesNotSuffocate(GameTestHelper helper) {
         BlockPos rel = new BlockPos(2, 2, 2);
@@ -441,19 +482,29 @@ public class AppliedHardlightGameTests {
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(plainEvent);
         helper.assertTrue(!plainEvent.isCanceled(), "Plain bucket click should reach the block normally");
 
-        // Sneak right-click: vanilla skips the block, so the pedestal handler shows the bucket item itself.
+        // The window's slot works like an AE2 config slot: a left-click shows the bucket item itself, the emptying
+        // action shows its fluid, and an empty-handed click clears it.
+        net.minecraft.server.level.ServerPlayer sp = net.neoforged.neoforge.common.util.FakePlayerFactory.getMinecraft(helper.getLevel());
+        HoloPedestalBlockEntity sneak = helper.getBlockEntity(pSneak);
+        var menu = new dev.oculifelis.appliedhardlight.menu.HoloPedestalMenu(
+                dev.oculifelis.appliedhardlight.menu.HardlightUpgradeMenu.HOLO_PEDESTAL.get(), 1, sp.getInventory(), sneak);
+        menu.setCarried(new ItemStack(Items.WATER_BUCKET));
+        menu.doAction(sp, appeng.helpers.InventoryAction.PICKUP_OR_SET_DOWN, 0, 0);
+        helper.assertTrue(sneak.getDisplayItem().is(Items.WATER_BUCKET), "A left-click on the slot should show the bucket item");
+        menu.doAction(sp, appeng.helpers.InventoryAction.EMPTY_ITEM, 0, 0);
+        helper.assertTrue(sneak.getDisplayFluid() == net.minecraft.world.level.material.Fluids.WATER, "The emptying action should show the water");
+        helper.assertTrue(menu.getCarried().is(Items.WATER_BUCKET), "The window should never pour the bucket");
+        menu.setCarried(ItemStack.EMPTY);
+        menu.doAction(sp, appeng.helpers.InventoryAction.PICKUP_OR_SET_DOWN, 0, 0);
+        helper.assertTrue(sneak.getConfiguredKey() == null, "An empty-handed click should clear the slot");
+        // A sneak bucket click is no longer taken by a hidden handler.
         player.setShiftKeyDown(true);
         BlockPos absSneak = helper.absolutePos(pSneak);
         var sneakEvent = new net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock(
                 player, net.minecraft.world.InteractionHand.MAIN_HAND, absSneak,
                 new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(absSneak), Direction.UP, absSneak, false));
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(sneakEvent);
-        HoloPedestalBlockEntity sneak = helper.getBlockEntity(pSneak);
-        helper.assertTrue(sneakEvent.isCanceled(), "Sneak bucket click should be handled by the pedestal");
-        helper.assertTrue(sneak.getDisplayItem().is(Items.WATER_BUCKET), "Sneak bucket click should show the bucket item");
-        helper.assertTrue(sneak.getDisplayFluid() == net.minecraft.world.level.material.Fluids.EMPTY,
-                "Sneak bucket click should not show a fluid");
-        helper.assertTrue(player.getMainHandItem().is(Items.WATER_BUCKET), "Sneak bucket click should not pour the bucket");
+        helper.assertTrue(!sneakEvent.isCanceled(), "A sneak bucket click should be left to vanilla");
         helper.succeed();
     }
 
@@ -515,6 +566,105 @@ public class AppliedHardlightGameTests {
                 return;
             }
         }
+        helper.succeed();
+    }
+
+    /** The Holo-Core window: the showcase slot sets the idle print and the cancel button cancels the shown job. */
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void holoCoreWindowShowcaseAndCancel(GameTestHelper helper) {
+        BlockPos pCore = new BlockPos(2, 2, 2);
+        helper.setBlock(pCore, AHBlocks.HOLO_CORE.get().defaultBlockState());
+        HoloCoreBlockEntity core = helper.getBlockEntity(pCore);
+        net.minecraft.server.level.ServerPlayer sp = net.neoforged.neoforge.common.util.FakePlayerFactory.getMinecraft(helper.getLevel());
+        var menu = new dev.oculifelis.appliedhardlight.menu.HoloCoreUpgradeMenu(
+                dev.oculifelis.appliedhardlight.menu.HardlightUpgradeMenu.HOLO_CORE.get(), 1, sp.getInventory(), core);
+        int fake = -1;
+        for (int i = 0; i < menu.slots.size(); i++) if (menu.slots.get(i) instanceof appeng.menu.slot.FakeSlot) fake = i;
+        helper.assertTrue(fake >= 0, "The window should have a showcase slot");
+        menu.setCarried(new ItemStack(Items.NETHER_STAR, 5));
+        menu.doAction(sp, appeng.helpers.InventoryAction.PICKUP_OR_SET_DOWN, fake, 0);
+        helper.assertTrue(core.getShowcaseStack().is(Items.NETHER_STAR), "The showcase slot should set the idle print");
+        helper.assertTrue(menu.getCarried().getCount() == 5, "The showcase slot should not use up the item");
+        menu.setCarried(ItemStack.EMPTY);
+        menu.doAction(sp, appeng.helpers.InventoryAction.PICKUP_OR_SET_DOWN, fake, 0);
+        helper.assertTrue(core.getShowcaseStack().isEmpty(), "An empty-handed click should clear the showcase");
+        StubCpu shown = new StubCpu(Items.DIAMOND);
+        core.showJob(shown, new ItemStack(Items.DIAMOND), 0.5f);
+        menu.broadcastChanges();
+        helper.assertTrue(menu.showingJob, "The cancel button should show while a job is shown");
+        helper.assertTrue(menu.clickMenuButton(sp, dev.oculifelis.appliedhardlight.menu.HoloCoreUpgradeMenu.BUTTON_CANCEL_JOB), "Cancel button");
+        helper.assertTrue(shown.cancelled, "The cancel button should cancel the shown job");
+        helper.succeed();
+    }
+
+    /** Wrench on the other machines, as AE2's wrench: turn where a facing can turn, sneak to pick up with the cards. */
+    @GameTest(template = "empty", timeoutTicks = 60)
+    public static void wrenchTurnsAndPicksUpEveryMachine(GameTestHelper helper) {
+        var FACING = net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING;
+        var HFACING = net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING;
+        BlockPos pEmitter = new BlockPos(2, 2, 2);
+        BlockPos pGrid = new BlockPos(4, 2, 2);
+        BlockPos pCore = new BlockPos(6, 2, 2);
+        BlockPos pTable = new BlockPos(8, 2, 2);
+        helper.setBlock(pEmitter, AHBlocks.HARDLIGHT_EMITTER.get().defaultBlockState().setValue(FACING, Direction.NORTH));
+        helper.setBlock(pGrid, AHBlocks.HOLO_GRID_PROJECTOR.get().defaultBlockState().setValue(HFACING, Direction.NORTH));
+        helper.setBlock(pCore, AHBlocks.HOLO_CORE.get().defaultBlockState());
+        helper.setBlock(pTable, AHBlocks.GRID_HOLOTABLE.get().defaultBlockState());
+        net.minecraft.world.entity.player.Player player = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, AEItems.CERTUS_QUARTZ_WRENCH.stack());
+        helper.runAfterDelay(3, () -> {
+            var turned = clickBlock(helper, player, pEmitter, Direction.UP);
+            helper.assertTrue(turned.isCanceled() && helper.getBlockState(pEmitter).getValue(FACING) == Direction.EAST,
+                    "A top-face wrench click should turn the emitter clockwise from north, got " + helper.getBlockState(pEmitter).getValue(FACING));
+            clickBlock(helper, player, pGrid, Direction.UP);
+            helper.assertTrue(helper.getBlockState(pGrid).getValue(HFACING) == Direction.EAST,
+                    "A top-face wrench click should turn the grid projector the same way, got " + helper.getBlockState(pGrid).getValue(HFACING));
+            var side = clickBlock(helper, player, pGrid, Direction.SOUTH);
+            helper.assertTrue(side.isCanceled() && helper.getBlockState(pGrid).getValue(HFACING) == Direction.EAST,
+                    "A side-face click must not tip the grid projector over");
+            var table = clickBlock(helper, player, pTable, Direction.UP);
+            helper.assertTrue(!table.isCanceled(), "A plain wrench click on a block with no facing should open its window");
+            HoloCoreBlockEntity core = helper.getBlockEntity(pCore);
+            helper.assertTrue(core.getUpgrades().insertItem(0, AEItems.SPEED_CARD.stack(), false).isEmpty(), "An Acceleration Card should fit");
+            HardlightEmitterBlockEntity emitter = helper.getBlockEntity(pEmitter);
+            helper.assertTrue(emitter.getUpgrades().insertItem(0, AEItems.CAPACITY_CARD.stack(), false).isEmpty(), "A Capacity Card should fit");
+            player.setShiftKeyDown(true);
+            for (BlockPos p : new BlockPos[] {pEmitter, pGrid, pCore, pTable}) {
+                helper.assertTrue(clickBlock(helper, player, p, Direction.UP).isCanceled(), "A sneak wrench click should be taken at " + p);
+                helper.assertTrue(helper.getBlockState(p).isAir(), "The machine should be picked up at " + p);
+            }
+            for (var block : java.util.List.of(AHBlocks.HARDLIGHT_EMITTER.get(), AHBlocks.HOLO_GRID_PROJECTOR.get(), AHBlocks.HOLO_CORE.get(), AHBlocks.GRID_HOLOTABLE.get())) {
+                helper.assertTrue(player.getInventory().countItem(block.asItem()) == 1, "The " + block + " should go to the inventory");
+            }
+            helper.assertTrue(player.getInventory().countItem(AEItems.SPEED_CARD.asItem()) == 1
+                    && player.getInventory().countItem(AEItems.CAPACITY_CARD.asItem()) == 1, "The cards should come back with the machines");
+            helper.succeed();
+        });
+    }
+
+    /** The Prism Dye Card follows the Color Applicator: use in the air steps the theme, the wheel steps both ways. */
+    @GameTest(template = "empty", timeoutTicks = 20)
+    public static void prismDyeCardCyclesLikeColorApplicator(GameTestHelper helper) {
+        net.minecraft.world.entity.player.Player player = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        ItemStack card = new ItemStack(dev.oculifelis.appliedhardlight.registry.AHItems.PRISM_DYE_CARD.get());
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, card);
+        var item = (dev.oculifelis.appliedhardlight.item.PrismDyeCardItem) card.getItem();
+        var start = dev.oculifelis.appliedhardlight.item.PrismDyeCardItem.getThemeId(card);
+        item.use(helper.getLevel(), player, net.minecraft.world.InteractionHand.MAIN_HAND);
+        helper.assertTrue(!dev.oculifelis.appliedhardlight.item.PrismDyeCardItem.getThemeId(card).equals(start),
+                "A plain use in the air should step the theme without sneaking");
+        item.onWheel(card, false);
+        helper.assertTrue(dev.oculifelis.appliedhardlight.item.PrismDyeCardItem.getThemeId(card).equals(start), "Wheel down should step back");
+        helper.assertTrue(card.getHoverName().getString().contains(" - "), "The item name should show the theme");
+        BlockPos pStone = new BlockPos(2, 2, 2);
+        helper.setBlock(pStone, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+        player.setShiftKeyDown(true);
+        BlockPos abs = helper.absolutePos(pStone);
+        var ctx = new net.minecraft.world.item.context.UseOnContext(player, net.minecraft.world.InteractionHand.MAIN_HAND,
+                new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(abs), Direction.UP, abs, false));
+        item.useOn(ctx);
+        helper.assertTrue(!dev.oculifelis.appliedhardlight.item.PrismDyeCardItem.getThemeId(card).equals(start),
+                "A sneak use on a block that takes no theme should step the theme");
         helper.succeed();
     }
 

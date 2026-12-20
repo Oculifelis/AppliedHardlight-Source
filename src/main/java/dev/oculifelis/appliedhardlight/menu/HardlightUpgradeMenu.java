@@ -39,6 +39,24 @@ public final class HardlightUpgradeMenu extends UpgradeableMenu<UpgradableHardli
                     .withMenuTitle(host -> host.getBlockState().getBlock().getName())
                     .buildUnregistered(AppliedHardlightMod.id("bridge_projector")));
 
+    public static final DeferredHolder<MenuType<?>, MenuType<GridHolotableMenu>> GRID_HOLOTABLE =
+            MENUS.register("grid_holotable", () -> MenuTypeBuilder
+                    .create(GridHolotableMenu::new, dev.oculifelis.appliedhardlight.block.entity.GridHolotableBlockEntity.class)
+                    .withMenuTitle(host -> host.getBlockState().getBlock().getName())
+                    .buildUnregistered(AppliedHardlightMod.id("grid_holotable")));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<HoloPedestalMenu>> HOLO_PEDESTAL =
+            MENUS.register("holo_pedestal", () -> MenuTypeBuilder
+                    .create(HoloPedestalMenu::new, dev.oculifelis.appliedhardlight.block.entity.HoloPedestalBlockEntity.class)
+                    .withMenuTitle(host -> host.getBlockState().getBlock().getName())
+                    .buildUnregistered(AppliedHardlightMod.id("holo_pedestal")));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<HoloGridProjectorMenu>> HOLO_GRID_PROJECTOR =
+            MENUS.register("holo_grid_projector", () -> MenuTypeBuilder
+                    .create(HoloGridProjectorMenu::new, dev.oculifelis.appliedhardlight.block.entity.HoloGridProjectorBlockEntity.class)
+                    .withMenuTitle(host -> host.getBlockState().getBlock().getName())
+                    .buildUnregistered(AppliedHardlightMod.id("holo_grid_projector")));
+
     public HardlightUpgradeMenu(MenuType<HardlightUpgradeMenu> type, int id, Inventory inventory,
                                 UpgradableHardlightGridBE host) {
         super(type, id, inventory, host);
