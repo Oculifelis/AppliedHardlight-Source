@@ -25,7 +25,7 @@
     },
     "filter_label": {
       "text": {
-        "translate": "gui.appliedhardlight.grid_projector_filter"
+        "translate": "gui.ae2.Config"
       },
       "position": {
         "left": 8,

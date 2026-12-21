@@ -84,7 +84,7 @@ public final class AHConfig {
                 .defineInRange("holotableScanRadius", 16, 4, 48);
         server.pop();
 
-        server.push("hardlight_field");
+        server.push("hardlight_barrier");
         FIELD_CELL_POWER = server.comment("AE/t drawn per active barrier or room seal field cell of a Bridge Projector.")
                 .defineInRange("fieldCellPower", 1.0, 0.0, 100.0);
         ROOM_SEAL_RANGE = server.comment("How far a Bridge Projector in room seal mode searches for openings, in blocks.")

@@ -21,13 +21,13 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * normal. It stops mobs, arrows and every other entity; players the projector's ME network lets through (anyone who
  * owns a part of that network) pass it. The answer comes from the projector that owns the cell, on both sides.
  */
-public class HardlightFieldBlock extends HalfTransparentBlock {
+public class HardlightBarrierBlock extends HalfTransparentBlock {
     public static final EnumProperty<Direction.Axis> AXIS = BlockStateProperties.AXIS;
     private static final VoxelShape PANE_X = Block.box(6, 0, 0, 10, 16, 16);
     private static final VoxelShape PANE_Y = Block.box(0, 6, 0, 16, 10, 16);
     private static final VoxelShape PANE_Z = Block.box(0, 0, 6, 16, 16, 10);
 
-    public HardlightFieldBlock(Properties props) {
+    public HardlightBarrierBlock(Properties props) {
         super(props);
         registerDefaultState(stateDefinition.any().setValue(AXIS, Direction.Axis.Z));
     }

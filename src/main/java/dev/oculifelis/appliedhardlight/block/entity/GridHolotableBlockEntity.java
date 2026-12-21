@@ -33,7 +33,7 @@ public class GridHolotableBlockEntity extends AbstractHardlightGridBE {
     private int tickCounter = 0;
 
     public GridHolotableBlockEntity(BlockPos pos, BlockState state) {
-        super(AHBlockEntities.GRID_HOLOTABLE.get(), pos, state, 6.0, true);
+        super(AHBlockEntities.GRID_HOLOTABLE.get(), pos, state, 6.0, false);
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, GridHolotableBlockEntity be) {
