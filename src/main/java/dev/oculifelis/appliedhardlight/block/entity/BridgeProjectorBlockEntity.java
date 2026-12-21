@@ -11,7 +11,7 @@ import appeng.api.util.IConfigurableObject;
 import appeng.api.networking.IGrid;
 import appeng.api.networking.IGridNode;
 import dev.oculifelis.appliedhardlight.block.BridgeProjectorBlock;
-import dev.oculifelis.appliedhardlight.block.HardlightFieldBlock;
+import dev.oculifelis.appliedhardlight.block.HardlightBarrierBlock;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.UUIDUtil;
@@ -269,11 +269,11 @@ public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE implem
     private BlockState cellState(Level level, BlockPos tile) {
         if (mode == Mode.BRIDGE) return AHBlocks.HARDLIGHT_TILE.get().connectedState(level, tile);
         Direction.Axis axis = mode == Mode.ROOM_SEAL ? roomAxes.getOrDefault(tile, Direction.Axis.Y) : barrierAxis();
-        return AHBlocks.HARDLIGHT_FIELD.get().defaultBlockState().setValue(HardlightFieldBlock.AXIS, axis);
+        return AHBlocks.HARDLIGHT_BARRIER.get().defaultBlockState().setValue(HardlightBarrierBlock.AXIS, axis);
     }
 
     private boolean isOwnCell(BlockState st) {
-        return mode == Mode.BRIDGE ? st.is(AHBlocks.HARDLIGHT_TILE.get()) : st.is(AHBlocks.HARDLIGHT_FIELD.get());
+        return mode == Mode.BRIDGE ? st.is(AHBlocks.HARDLIGHT_TILE.get()) : st.is(AHBlocks.HARDLIGHT_BARRIER.get());
     }
 
     public int getProjectedCount() { return projectedTiles.size(); }

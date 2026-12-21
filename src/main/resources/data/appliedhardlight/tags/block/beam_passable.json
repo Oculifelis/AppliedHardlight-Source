@@ -17,7 +17,7 @@
     },
     "minecraft:iron_bars",
     {
-      "id": "appliedhardlight:hardlight_field",
+      "id": "appliedhardlight:hardlight_barrier",
       "required": false
     }
   ]

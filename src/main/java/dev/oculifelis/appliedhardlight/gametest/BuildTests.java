@@ -9,7 +9,7 @@ import appeng.blockentity.storage.MEChestBlockEntity;
 import appeng.core.definitions.AEBlocks;
 import appeng.core.definitions.AEItems;
 import dev.oculifelis.appliedhardlight.block.BridgeProjectorBlock;
-import dev.oculifelis.appliedhardlight.block.HardlightFieldBlock;
+import dev.oculifelis.appliedhardlight.block.HardlightBarrierBlock;
 import dev.oculifelis.appliedhardlight.block.HoloSignBlock;
 import dev.oculifelis.appliedhardlight.block.entity.BridgeProjectorBlockEntity;
 import dev.oculifelis.appliedhardlight.block.entity.RoomSeal;
@@ -114,7 +114,7 @@ final class BuildTests {
             for (int x = 4; x <= 6; x++) {
                 for (int y = 3; y <= 5; y++) {
                     BlockState st = helper.getBlockState(new BlockPos(x, y, 5));
-                    helper.assertTrue(st.is(AHBlocks.HARDLIGHT_FIELD.get()) && st.getValue(HardlightFieldBlock.AXIS) == Direction.Axis.Z,
+                    helper.assertTrue(st.is(AHBlocks.HARDLIGHT_BARRIER.get()) && st.getValue(HardlightBarrierBlock.AXIS) == Direction.Axis.Z,
                             "Expected a standing pane at " + x + "," + y + ", got " + st);
                 }
             }
@@ -137,13 +137,13 @@ final class BuildTests {
         });
         helper.runAfterDelay(120, () -> {
             helper.assertTrue(projector(helper, pProj).getProjectedCount() == 0, "With a Redstone Card a signal should take the barrier down");
-            helper.assertBlockNotPresent(AHBlocks.HARDLIGHT_FIELD.get(), new BlockPos(5, 3, 5));
+            helper.assertBlockNotPresent(AHBlocks.HARDLIGHT_BARRIER.get(), new BlockPos(5, 3, 5));
             helper.setBlock(pProj.east(), Blocks.AIR.defaultBlockState());
         });
         helper.runAfterDelay(160, () -> {
-            helper.assertBlockPresent(AHBlocks.HARDLIGHT_FIELD.get(), new BlockPos(5, 3, 5));
+            helper.assertBlockPresent(AHBlocks.HARDLIGHT_BARRIER.get(), new BlockPos(5, 3, 5));
             helper.destroyBlock(pProj);
-            helper.assertBlockNotPresent(AHBlocks.HARDLIGHT_FIELD.get(), new BlockPos(5, 3, 5));
+            helper.assertBlockNotPresent(AHBlocks.HARDLIGHT_BARRIER.get(), new BlockPos(5, 3, 5));
             helper.succeed();
         });
     }
@@ -166,7 +166,7 @@ final class BuildTests {
             helper.assertTrue(be.getProjectedCount() == 3, "Expected a 1x3 flat field, got " + be.getProjectedCells());
             for (int z = 3; z <= 5; z++) {
                 BlockState st = helper.getBlockState(new BlockPos(5, 3, z));
-                helper.assertTrue(st.is(AHBlocks.HARDLIGHT_FIELD.get()) && st.getValue(HardlightFieldBlock.AXIS) == Direction.Axis.Y,
+                helper.assertTrue(st.is(AHBlocks.HARDLIGHT_BARRIER.get()) && st.getValue(HardlightBarrierBlock.AXIS) == Direction.Axis.Y,
                         "Expected a flat pane at z " + z + ", got " + st);
             }
             assertGate(helper, new BlockPos(5, 3, 4), owner, stranger, new Vec3(5.5, 4.5, 4.5), new Vec3(0, -3, 0),
@@ -205,9 +205,9 @@ final class BuildTests {
             helper.assertTrue(copy.getMode() == BridgeProjectorBlockEntity.Mode.BARRIER, "A saved mode should load back");
         });
         helper.runAfterDelay(60, () -> {
-            helper.assertBlockPresent(AHBlocks.HARDLIGHT_FIELD.get(), new BlockPos(5, 3, 3));
+            helper.assertBlockPresent(AHBlocks.HARDLIGHT_BARRIER.get(), new BlockPos(5, 3, 3));
             projector(helper, pProj).setMode(BridgeProjectorBlockEntity.Mode.BRIDGE);
-            helper.assertBlockNotPresent(AHBlocks.HARDLIGHT_FIELD.get(), new BlockPos(5, 3, 3));
+            helper.assertBlockNotPresent(AHBlocks.HARDLIGHT_BARRIER.get(), new BlockPos(5, 3, 3));
             helper.succeed();
         });
     }
@@ -288,7 +288,7 @@ final class BuildTests {
         });
         helper.runAfterDelay(60, () -> {
             helper.assertTrue(projector(helper, pB).getProjectedCount() > 0, "A projector set to ignore redstone should keep its field under a signal");
-            helper.assertBlockPresent(AHBlocks.HARDLIGHT_FIELD.get(), new BlockPos(7, 2, 3));
+            helper.assertBlockPresent(AHBlocks.HARDLIGHT_BARRIER.get(), new BlockPos(7, 2, 3));
             helper.succeed();
         });
     }
@@ -329,11 +329,11 @@ final class BuildTests {
             helper.assertTrue(be.getProjectedCount() == 3, "Expected 3 panes (two doorway, one window), got " + be.getProjectedCells());
             for (BlockPos p : List.of(new BlockPos(4, 2, 1), new BlockPos(4, 3, 1))) {
                 BlockState st = helper.getBlockState(p);
-                helper.assertTrue(st.is(AHBlocks.HARDLIGHT_FIELD.get()) && st.getValue(HardlightFieldBlock.AXIS) == Direction.Axis.Z,
+                helper.assertTrue(st.is(AHBlocks.HARDLIGHT_BARRIER.get()) && st.getValue(HardlightBarrierBlock.AXIS) == Direction.Axis.Z,
                         "The doorway at " + p + " should get a pane across it, got " + st);
             }
             BlockState window = helper.getBlockState(new BlockPos(7, 3, 4));
-            helper.assertTrue(window.is(AHBlocks.HARDLIGHT_FIELD.get()) && window.getValue(HardlightFieldBlock.AXIS) == Direction.Axis.X,
+            helper.assertTrue(window.is(AHBlocks.HARDLIGHT_BARRIER.get()) && window.getValue(HardlightBarrierBlock.AXIS) == Direction.Axis.X,
                     "The window should get a pane across it, got " + window);
             helper.assertBlockPresent(Blocks.AIR, new BlockPos(4, 2, 2));
             helper.assertBlockPresent(Blocks.AIR, new BlockPos(3, 3, 3));
@@ -490,6 +490,26 @@ final class BuildTests {
             helper.setBlock(new BlockPos(4, 3, 2), Blocks.AIR.defaultBlockState());
             corners(helper, new BlockPos(5, 2, 2), false, true, false, false);
             corners(helper, new BlockPos(4, 2, 2), false, false, false, false);
+            helper.succeed();
+        });
+    }
+
+    static void channelUse(GameTestHelper helper) {
+        BlockPos[] pos = {new BlockPos(1, 2, 1), new BlockPos(3, 2, 1), new BlockPos(5, 2, 1), new BlockPos(7, 2, 1), new BlockPos(9, 2, 1)};
+        helper.setBlock(pos[0], AHBlocks.HOLO_SIGN.get().defaultBlockState().setValue(HoloSignBlock.FACING, Direction.NORTH));
+        helper.setBlock(pos[1], AHBlocks.HOLO_CORE.get().defaultBlockState());
+        helper.setBlock(pos[2], AHBlocks.GRID_HOLOTABLE.get().defaultBlockState());
+        helper.setBlock(pos[3], AHBlocks.HOLO_PEDESTAL.get().defaultBlockState());
+        helper.setBlock(pos[4], AHBlocks.HOLO_GRID_PROJECTOR.get().defaultBlockState());
+        boolean[] want = {true, false, false, true, false};
+        String[] names = {"Holo Sign", "Holo-Core", "Grid Holotable", "Holo-Pedestal", "Holo Grid Projector"};
+        helper.runAfterDelay(10, () -> {
+            for (int i = 0; i < pos.length; i++) {
+                appeng.api.networking.IGridNode node = helper.getBlockEntity(pos[i], dev.oculifelis.appliedhardlight.block.entity.AbstractHardlightGridBE.class).getMainNode().getNode();
+                helper.assertTrue(node != null, names[i] + " should have a grid node");
+                helper.assertTrue(node.hasFlag(appeng.api.networking.GridFlags.REQUIRE_CHANNEL) == want[i],
+                        names[i] + (want[i] ? " should use a channel" : " should not use a channel"));
+            }
             helper.succeed();
         });
     }

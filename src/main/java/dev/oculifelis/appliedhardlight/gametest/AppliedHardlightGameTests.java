@@ -97,6 +97,7 @@ public final class AppliedHardlightGameTests {
         build("room_seal_refuses_open_ground", BuildTests::roomSealRefusesOpenGround, 40);
         build("holo_signs_join_and_show_stock", BuildTests::holoSignsJoinAndShowStock, 260);
         build("holo_sign_inside_corners_and_shapes", BuildTests::holoSignInsideCornersAndShapes, 100);
+        build("channel_use_matches_ae2", BuildTests::channelUse, 60);
         if (net.neoforged.fml.ModList.get().isLoaded("appliedthaumaturge")) {
             TESTS.put("applied_thaumaturge_essentia_colors", StackTypeTests::appliedThaumaturgeEssentiaColors);
             TESTS.put("applied_thaumaturge_holo_core_arcs", StackTypeTests::appliedThaumaturgeHoloCoreArcs);

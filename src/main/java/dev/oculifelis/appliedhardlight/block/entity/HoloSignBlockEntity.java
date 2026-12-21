@@ -58,7 +58,7 @@ public class HoloSignBlockEntity extends AbstractHardlightGridBE {
     private int tickCounter;
 
     public HoloSignBlockEntity(BlockPos pos, BlockState state) {
-        super(AHBlockEntities.HOLO_SIGN.get(), pos, state, 0.5, false);
+        super(AHBlockEntities.HOLO_SIGN.get(), pos, state, 0.5, true);
     }
 
     @Nullable public AEKey getKey() { return key; }

@@ -9,7 +9,7 @@ items: appliedhardlight:holo_core, appliedhardlight:holo_pedestal
 
 {{item appliedhardlight:holo_core}}
 
-The **ME Holo-Core** connects to an ME network and projects active autocrafting jobs in 3D space above its four emitter pylons. Participating Molecular Assemblers sweep curved fluix arcs into the rising scanline while the job builds.
+The **Holo-Core** connects to an ME network and projects active autocrafting jobs in 3D space above its four emitter pylons. Participating Molecular Assemblers sweep curved fluix arcs into the rising scanline while the job builds. Like a Molecular Assembler, it needs no channel.
 
 {{multiblock appliedhardlight:guide/holo_core}}
 
@@ -19,7 +19,7 @@ An item set in the window's display slot loops the 3D laser-print sweep as a dis
 
 The Holo-Core also crafts for an adjacent **Pattern Provider**, just like a Molecular Assembler. It takes crafting, smithing and stonecutting patterns and sends the result back to the provider. Its window also holds 4 **Acceleration Card** slots. With the same number of cards it crafts 1.25 times as fast as a Molecular Assembler. The server config sets that speed boost.
 
-The **ME Holo-Pedestal** projects a live 3D hologram and stock count for any ME item or fluid. It works like an AE2 Conversion Monitor. Right-click an empty pedestal with an item to choose what it shows, or with a filled bucket to show the fluid. Right-click with matching items to deposit them. Left-click takes a full stack, sneak-left-click takes one. Right-click with an empty hand to open its window, where the slot sets the shown stack (a bucket there shows the bucket itself) and the craft button opens AE2's own crafting window when a pattern exists.
+The **ME Holo-Pedestal** projects a live 3D hologram and stock count for any ME item or fluid. It works like an AE2 Conversion Monitor and uses one channel. Right-click an empty pedestal with an item to choose what it shows, or with a filled bucket to show the fluid. Right-click with matching items to deposit them. Left-click takes a full stack, sneak-left-click takes one. Right-click with an empty hand to open its window, where the slot sets the shown stack (a bucket there shows the bucket itself) and the craft button opens AE2's own crafting window when a pattern exists.
 
 {{multiblock appliedhardlight:guide/holo_pedestal}}
 

@@ -9,7 +9,7 @@ items: appliedhardlight:hardlight_emitter, appliedhardlight:fluix_mirror, applie
 
 {{item appliedhardlight:hardlight_emitter}}
 
-The **Hardlight Optical Emitter** bridges two ME networks across open air using a visible light beam. Open the emitter and install an AE2 **Capacity Card** in its upgrade slot to increase its capacity from 8 to 32 channels.
+The **ME Hardlight Optical Emitter** bridges two ME networks across open air using a visible light beam. Open the emitter and install an AE2 **Capacity Card** in its upgrade slot to increase its capacity from 8 to 32 channels.
 
 {{multiblock appliedhardlight:guide/optical_link}}
 
@@ -19,7 +19,7 @@ Use the **Optic Linker** to wire optical links:
 
 The Optic Linker also copies colors. Bind any Applied Hardlight block, such as a Holo-Core or Bridge Projector, then right-click another Applied Hardlight block to give it the same color theme. Copying a color has no range limit.
 
-Chain **Fluix Relay Mirrors** around corners and through skylights at zero channel cost. Place a **ME Flux Conduit Lens** along the network to pulse a ring of light whenever the contents of ME storage change.
+Chain **Fluix Relay Mirrors** around corners and through skylights at zero channel cost. Place a **Flux Conduit Lens** along the network to pulse a ring of light whenever the contents of ME storage change.
 
 {{multiblock appliedhardlight:guide/conduit_lens}}
 

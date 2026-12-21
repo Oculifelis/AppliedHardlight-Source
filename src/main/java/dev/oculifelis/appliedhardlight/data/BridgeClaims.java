@@ -87,7 +87,7 @@ public final class BridgeClaims extends SavedData {
     /** Any block a projector puts down: bridge tiles and field cells. */
     public static boolean isProjectedCell(net.minecraft.world.level.block.state.BlockState st) {
         return (AHBlocks.HARDLIGHT_TILE.isBound() && st.is(AHBlocks.HARDLIGHT_TILE.get()))
-                || (AHBlocks.HARDLIGHT_FIELD.isBound() && st.is(AHBlocks.HARDLIGHT_FIELD.get()));
+                || (AHBlocks.HARDLIGHT_BARRIER.isBound() && st.is(AHBlocks.HARDLIGHT_BARRIER.get()));
     }
 
     private record Entry(BlockPos tile, List<BlockPos> owners) {

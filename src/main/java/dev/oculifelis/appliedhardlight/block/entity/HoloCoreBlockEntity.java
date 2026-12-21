@@ -82,7 +82,7 @@ public class HoloCoreBlockEntity extends AbstractHardlightGridBE implements IUpg
     private int tickCounter = 0;
 
     public HoloCoreBlockEntity(BlockPos pos, BlockState state) {
-        super(AHBlockEntities.HOLO_CORE.get(), pos, state, 8.0, true);
+        super(AHBlockEntities.HOLO_CORE.get(), pos, state, 8.0, false);
         Arrays.fill(craftGrid, ItemStack.EMPTY);
         this.upgrades = UpgradeInventories.forMachine(state.getBlock().asItem(), ACCELERATION_SLOTS, this::onUpgradesChanged);
     }

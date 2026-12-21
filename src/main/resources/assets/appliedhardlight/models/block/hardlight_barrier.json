@@ -1,8 +1,8 @@
 {
   "render_type": "minecraft:translucent",
   "textures": {
-    "field": "appliedhardlight:block/hardlight_field",
-    "particle": "appliedhardlight:block/hardlight_field"
+    "field": "appliedhardlight:block/hardlight_barrier",
+    "particle": "appliedhardlight:block/hardlight_barrier"
   },
   "elements": [
     {
