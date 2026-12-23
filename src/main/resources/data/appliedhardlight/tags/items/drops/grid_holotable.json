@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "appliedhardlight:grid_holotable",
+      "required": false
+    }
+  ]
+}

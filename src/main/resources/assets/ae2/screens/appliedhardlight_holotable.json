@@ -1,0 +1,38 @@
+{
+  "includes": [
+    "common/common.json",
+    "common/player_inventory.json"
+  ],
+  "background": {
+    "texture": "guis/appliedhardlight_holotable.png",
+    "srcRect": [
+      0,
+      0,
+      176,
+      132
+    ]
+  },
+  "text": {
+    "dialog_title": {
+      "text": {
+        "translate": "block.appliedhardlight.grid_holotable"
+      },
+      "position": {
+        "left": 8,
+        "top": 6
+      }
+    },
+    "zoom_status": {
+      "text": {
+        "translate": "gui.appliedhardlight.holotable_zoom_status",
+        "with": [
+          "1.0x"
+        ]
+      },
+      "position": {
+        "left": 8,
+        "top": 19
+      }
+    }
+  }
+}

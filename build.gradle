@@ -1,0 +1,169 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev.legacyforge' version '2.0.148'
+    id 'idea'
+}
+
+version = "${mod_version}+${minecraft_version}-forge"
+group = mod_group_id
+
+base {
+    archivesName = mod_id
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+
+repositories {
+    mavenCentral()
+    maven {
+        name = 'ModMaven (AE2)'
+        url = 'https://modmaven.dev/'
+        content { includeGroup 'appeng' }
+    }
+}
+
+sourceSets {
+    gametest {
+        compileClasspath += sourceSets.main.output + configurations.compileClasspath
+        runtimeClasspath += sourceSets.main.output + configurations.runtimeClasspath
+    }
+}
+
+dependencies {
+    modImplementation("appeng:appliedenergistics2-forge:${ae2_version}") { transitive = false }
+    modImplementation("org.appliedenergistics:guideme:${guideme_version}") { transitive = false }
+}
+
+legacyForge {
+    version = "${minecraft_version}-${forge_version}"
+    parchment {
+        mappingsVersion = project.parchment_mappings_version
+        minecraftVersion = project.parchment_minecraft_version
+    }
+    runs {
+        client {
+            client()
+            gameDirectory = project.file('run/client')
+            systemProperty 'forge.enableGameTest', 'true'
+            systemProperty 'forge.enabledGameTestNamespaces', 'appliedhardlight_test'
+        }
+        server {
+            server()
+            gameDirectory = project.file('run/server')
+        }
+        gameTestServer {
+            type = "gameTestServer"
+            gameDirectory = project.file('run-gametest')
+            jvmArgument '-XX:ActiveProcessorCount=4'
+            systemProperty 'forge.enabledGameTestNamespaces', 'appliedhardlight_test,appliedhardlight_cfg'
+        }
+        // Boot check with every feature group switched off: only the switch tests run.
+        // -PoffGroups=holoSigns,gridHolotable switches off just those groups.
+        gameTestServerOff {
+            type = "gameTestServer"
+            gameDirectory = project.file('run-gametest-off')
+            jvmArgument '-XX:ActiveProcessorCount=4'
+            systemProperty 'forge.enabledGameTestNamespaces', 'appliedhardlight_cfg'
+            if (!findProperty('offGroups')) systemProperty 'appliedhardlight.expectAllOff', 'true'
+        }
+        configureEach {
+            logLevel = org.slf4j.event.Level.INFO
+            jvmArgument '-Xmx3G'
+            // AE2, GuideME, Curios and Fundamentum ship mixins with SRG refmaps
+            systemProperty 'mixin.env.remapRefMap', 'true'
+            systemProperty 'mixin.env.refMapRemappingFile', file('build/moddev/artifacts/intermediateToNamed.srg').absolutePath
+        }
+    }
+    mods {
+        "${mod_id}" {
+            sourceSet(sourceSets.main)
+        }
+        appliedhardlight_test {
+            sourceSet(sourceSets.gametest)
+        }
+    }
+}
+
+legacyForge.runs.client.loadedMods = [legacyForge.mods.appliedhardlight, legacyForge.mods.appliedhardlight_test]
+legacyForge.runs.gameTestServer.loadedMods = [legacyForge.mods.appliedhardlight, legacyForge.mods.appliedhardlight_test]
+legacyForge.runs.gameTestServerOff.loadedMods = [legacyForge.mods.appliedhardlight, legacyForge.mods.appliedhardlight_test]
+
+// Writes an appliedhardlight-common.toml with every switch off into the off run before it starts.
+var writeFeaturesOffConfig = tasks.register("writeFeaturesOffConfig") {
+    var target = project.file('run-gametest-off/config/appliedhardlight-common.toml')
+    var only = (findProperty('offGroups') ?: '').toString().split(',').collect { it.trim() }.findAll { it }
+    outputs.upToDateWhen { false }
+    doLast {
+        target.parentFile.mkdirs()
+        target.text = '[features]\n' + ['opticalNetwork', 'holoCrafting', 'hardlightBridges', 'gridHolotable', 'prismDyeCard', 'holoSigns']
+                .collect { "$it = ${!only.isEmpty() && !only.contains(it)}\n" }.join()
+    }
+}
+tasks.matching { it.name == 'runGameTestServerOff' }.configureEach { dependsOn writeFeaturesOffConfig }
+
+var generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {
+    var replaceProperties = [
+            minecraft_version      : minecraft_version,
+            minecraft_version_range: minecraft_version_range,
+            forge_version          : forge_version,
+            forge_version_range    : forge_version_range,
+            loader_version_range   : loader_version_range,
+            mod_id                 : mod_id,
+            mod_name               : mod_name,
+            mod_license            : mod_license,
+            mod_version            : mod_version,
+            mod_authors            : mod_authors,
+            mod_description        : mod_description,
+    ]
+    inputs.properties replaceProperties
+    expand replaceProperties
+    from "src/main/templates"
+    into "build/modMetadata"
+}
+sourceSets.main.resources.srcDir generateModMetadata
+legacyForge.ideSyncTask generateModMetadata
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.compilerArgs << '-Xlint:-removal'
+}
+
+tasks.named('jar', Jar).configure {
+    from([file('LICENSE')]) { into 'META-INF' }
+    manifest {
+        attributes(['Implementation-Vendor': 'Oculifelis', 'Implementation-Version': project.version.toString()])
+    }
+}
+
+// Release jar name, the same format for every mod and MC version: <modid>-<mc>-<version>.jar
+afterEvaluate {
+    def releaseVersion = project.version.toString().replaceFirst(/\+(?:mc)?\d+(?:\.\d+)*/, '').replaceFirst(/-(?:neoforge|forge|fabric)$/, '')
+    def releaseJar = ['remapJar', 'reobfJar', 'jar'].collect { tasks.findByName(it) }.find { it instanceof AbstractArchiveTask }
+    if (releaseJar != null) releaseJar.archiveFileName.set("${project.mod_id}-${project.minecraft_version}-${releaseVersion}.jar")
+}
+
+repositories {
+    maven {
+        url = uri(providers.gradleProperty("fundamentumRepo").getOrElse("repo"))
+        content { includeGroup "com.fundamentum" }
+    }
+    maven {
+        url = 'https://maven.theillusivec4.top/'
+        content { includeGroup 'top.theillusivec4.curios' }
+    }
+}
+dependencies {
+    modRuntimeOnly "com.fundamentum:fundamentum-forge:${fundamentum_version}"
+    // Fundamentum needs Curios at runtime.
+    modRuntimeOnly "top.theillusivec4.curios:curios-forge:${curios_version}"
+}
+
+// Prints the compile classpath, for type checks without a full build.
+tasks.register('printClasspath') {
+    def cp = sourceSets.gametest.compileClasspath
+    def out = layout.buildDirectory.file('compile-classpath.txt')
+    doLast {
+        out.get().asFile.parentFile.mkdirs()
+        out.get().asFile.text = cp.files.collect { it.absolutePath }.join(File.pathSeparator)
+    }
+}

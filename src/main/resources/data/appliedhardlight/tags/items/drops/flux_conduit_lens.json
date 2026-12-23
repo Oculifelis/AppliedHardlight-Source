@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "appliedhardlight:flux_conduit_lens",
+      "required": false
+    }
+  ]
+}

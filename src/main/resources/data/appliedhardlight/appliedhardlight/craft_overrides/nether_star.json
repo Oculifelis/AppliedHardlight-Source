@@ -1,0 +1,7 @@
+{
+  "item": "minecraft:nether_star",
+  "scale": 1.6,
+  "theme": "appliedhardlight:amber",
+  "extra_beam_arcs": true,
+  "completion_burst": "epic"
+}

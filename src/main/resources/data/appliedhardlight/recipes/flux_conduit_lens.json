@@ -1,0 +1,29 @@
+{
+  "conditions": [
+    {
+      "type": "appliedhardlight:feature",
+      "feature": "optical_network"
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " G ",
+    "FIF",
+    " G "
+  ],
+  "key": {
+    "G": {
+      "item": "ae2:quartz_glass"
+    },
+    "F": {
+      "item": "ae2:fluix_crystal"
+    },
+    "I": {
+      "tag": "forge:ingots/iron"
+    }
+  },
+  "result": {
+    "item": "appliedhardlight:flux_conduit_lens",
+    "count": 4
+  }
+}

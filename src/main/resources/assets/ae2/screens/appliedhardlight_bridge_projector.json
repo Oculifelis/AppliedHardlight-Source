@@ -1,0 +1,26 @@
+{
+  "includes": [
+    "common/common.json",
+    "common/player_inventory.json"
+  ],
+  "background": {
+    "texture": "guis/appliedhardlight_capacity.png",
+    "srcRect": [
+      0,
+      0,
+      176,
+      120
+    ]
+  },
+  "text": {
+    "dialog_title": {
+      "text": {
+        "translate": "block.appliedhardlight.bridge_projector"
+      },
+      "position": {
+        "left": 8,
+        "top": 6
+      }
+    }
+  }
+}

@@ -1,0 +1,109 @@
+package dev.oculifelis.appliedhardlight.client;
+
+import appeng.api.client.AEKeyRendering;
+import appeng.api.stacks.AEKey;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import dev.oculifelis.appliedhardlight.block.entity.HoloStock;
+import dev.oculifelis.appliedhardlight.compat.KeyDisplay;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+
+/**
+ * Flat stock readouts for Holo Signs and the Holo Grid Projector, drawn in a frame where +z faces the reader,
+ * +x is the reader's right and +y is up. Icons and numbers are full bright, like the rest of the hardlight.
+ */
+public final class HoloPanels {
+    /** Rising, falling and steady arrow colors. */
+    public static final int RISING = 0x6BE38A, FALLING = 0xF0646A, STEADY = 0x9AA6B4;
+
+    private HoloPanels() {}
+
+    /** A flat icon of the stack type, {@code size} blocks across, centred on (x, y) just in front of z. */
+    public static void icon(AEKey key, double x, double y, double z, float size, PoseStack pose, MultiBufferSource buf, Level level) {
+        ItemStack stack = KeyDisplay.displayStack(key);
+        if (stack.isEmpty()) return;
+        AEKey wrapped = KeyDisplay.wrappedKey(stack);
+        pose.pushPose();
+        pose.translate(x, y, z);
+        if (wrapped != null) {
+            try {
+                AEKeyRendering.drawOnBlockFace(pose, buf, wrapped, size, HardlightVfx.fullBright(), level);
+            } catch (RuntimeException noRenderer) {
+                // a stack type without a registered renderer stays blank
+            }
+        } else {
+            pose.scale(size, size, 0.02f);
+            Minecraft.getInstance().getItemRenderer().renderStatic(stack, ItemDisplayContext.GUI,
+                    HardlightVfx.fullBright(), HardlightVfx.noOverlay(), pose, buf, level, 0);
+        }
+        pose.popPose();
+    }
+
+    /** A count centred on (x, y), {@code height} blocks tall. */
+    public static void count(Font font, HoloStock.Line line, double x, double y, double z, float height, int rgb,
+                             PoseStack pose, MultiBufferSource buf) {
+        text(font, HoloStock.format(line.key(), line.amount()), x, y, z, height, rgb, pose, buf);
+    }
+
+    /** A label centred on (x, y), {@code height} blocks tall. */
+    public static void text(Font font, String label, double x, double y, double z, float height, int rgb,
+                            PoseStack pose, MultiBufferSource buf) {
+        float s = height / 9.0f;
+        pose.pushPose();
+        pose.translate(x, y, z);
+        pose.scale(s, -s, s);
+        font.drawInBatch(label, -font.width(label) / 2.0f, -4.0f, 0xFF000000 | rgb, false, pose.last().pose(), buf,
+                Font.DisplayMode.POLYGON_OFFSET, 0, HardlightVfx.fullBright());
+        pose.popPose();
+    }
+
+    /** Small rising/falling triangle or a steady dash, centred on (x, y). */
+    public static void trend(PoseStack.Pose p, VertexConsumer vc, int trend, double x, double y, double z, double r) {
+        if (trend > 0) {
+            int c = HardlightVfx.rgba(RISING, 0.95f);
+            HardlightVfx.quad(p, vc, x - r, y - r * 0.6, z, x + r, y - r * 0.6, z, x, y + r * 0.7, z, x, y + r * 0.7, z, c);
+        } else if (trend < 0) {
+            int c = HardlightVfx.rgba(FALLING, 0.95f);
+            HardlightVfx.quad(p, vc, x, y - r * 0.7, z, x, y - r * 0.7, z, x + r, y + r * 0.6, z, x - r, y + r * 0.6, z, c);
+        } else {
+            int c = HardlightVfx.rgba(STEADY, 0.8f);
+            HardlightVfx.quad(p, vc, x - r, y - r * 0.15, z, x + r, y - r * 0.15, z, x + r, y + r * 0.15, z, x - r, y + r * 0.15, z, c);
+        }
+    }
+
+    /**
+     * AE2's locked monitor marker around a panel centred on (x, y), for {@link HardlightVfx#MONITOR_LOCK}: the corner dots
+     * of AE2's texture at their own size, moved out to clear a sign's bigger icon and count.
+     */
+    public static void lock(PoseStack.Pose p, VertexConsumer vc, double x, double y, double z, int argb) {
+        double in = 4 * HardlightVfx.PX, out = 7 * HardlightVfx.PX;
+        lockCorner(p, vc, x - out, y + in, x - in, y + out, z, 3, 3, argb);
+        lockCorner(p, vc, x + in, y + in, x + out, y + out, z, 10, 3, argb);
+        lockCorner(p, vc, x - out, y - out, x - in, y - in, z, 3, 10, argb);
+        lockCorner(p, vc, x + in, y - out, x + out, y - in, z, 10, 10, argb);
+    }
+
+    /** One corner, 3 by 3 pixels of the 16 pixel texture from (u, v). */
+    private static void lockCorner(PoseStack.Pose p, VertexConsumer vc, double x0, double y0, double x1, double y1, double z,
+                                   int u, int v, int argb) {
+        HardlightVfx.texturedQuad(p, vc, x0, y0, x1, y1, z, u / 16f, v / 16f, (u + 3) / 16f, (v + 3) / 16f, argb);
+    }
+
+    /** Flat rectangle facing +z, corners counter-clockwise from the bottom left. */
+    public static void rect(PoseStack.Pose p, VertexConsumer vc, double x0, double y0, double x1, double y1, double z, int argb) {
+        HardlightVfx.quad(p, vc, x0, y0, z, x1, y0, z, x1, y1, z, x0, y1, z, argb);
+    }
+
+    /** Rectangle outline of the given line half-width. */
+    public static void frame(PoseStack.Pose p, VertexConsumer vc, double x0, double y0, double x1, double y1, double z, double t, int argb) {
+        rect(p, vc, x0, y0, x1, y0 + t, z, argb);
+        rect(p, vc, x0, y1 - t, x1, y1, z, argb);
+        rect(p, vc, x0, y0 + t, x0 + t, y1 - t, z, argb);
+        rect(p, vc, x1 - t, y0 + t, x1, y1 - t, z, argb);
+    }
+}

@@ -1,0 +1,67 @@
+{
+  "textures": {
+    "bezel": "appliedhardlight:block/sky_chassis_top",
+    "particle": "appliedhardlight:block/sky_chassis_side"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        15,
+        13.5
+      ],
+      "to": [
+        1,
+        16,
+        14
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            15,
+            0,
+            16,
+            1
+          ],
+          "texture": "#bezel"
+        },
+        "east": {
+          "uv": [
+            15,
+            0,
+            16,
+            1
+          ],
+          "texture": "#bezel"
+        },
+        "west": {
+          "uv": [
+            15,
+            0,
+            16,
+            1
+          ],
+          "texture": "#bezel"
+        },
+        "up": {
+          "uv": [
+            15,
+            0,
+            16,
+            1
+          ],
+          "texture": "#bezel"
+        },
+        "down": {
+          "uv": [
+            15,
+            0,
+            16,
+            1
+          ],
+          "texture": "#bezel"
+        }
+      }
+    }
+  ]
+}

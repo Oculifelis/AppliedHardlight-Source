@@ -1,0 +1,32 @@
+{
+  "conditions": [
+    {
+      "type": "appliedhardlight:feature",
+      "feature": "optical_network"
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "SGS",
+    "FPF",
+    "SGS"
+  ],
+  "key": {
+    "S": {
+      "item": "ae2:smooth_sky_stone_block"
+    },
+    "G": {
+      "item": "ae2:quartz_glass"
+    },
+    "F": {
+      "item": "ae2:fluix_crystal"
+    },
+    "P": {
+      "item": "ae2:engineering_processor"
+    }
+  },
+  "result": {
+    "item": "appliedhardlight:hardlight_emitter",
+    "count": 2
+  }
+}

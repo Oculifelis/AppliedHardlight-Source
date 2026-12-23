@@ -1,0 +1,57 @@
+{
+  "includes": [
+    "common/common.json",
+    "common/player_inventory.json"
+  ],
+  "background": {
+    "texture": "guis/appliedhardlight_holo_core.png",
+    "srcRect": [
+      0,
+      0,
+      176,
+      146
+    ]
+  },
+  "text": {
+    "dialog_title": {
+      "text": {
+        "translate": "block.appliedhardlight.holo_core"
+      },
+      "position": {
+        "left": 8,
+        "top": 6
+      }
+    },
+    "showcase_label": {
+      "text": {
+        "translate": "gui.appliedhardlight.holo_core_showcase"
+      },
+      "position": {
+        "left": 30,
+        "top": 33
+      }
+    },
+    "finished_label": {
+      "text": {
+        "translate": "gui.appliedhardlight.holo_core_finished"
+      },
+      "position": {
+        "right": 28,
+        "top": 33
+      },
+      "align": "RIGHT"
+    }
+  },
+  "slots": {
+    "CONFIG": {
+      "left": 8,
+      "top": 28,
+      "grid": "HORIZONTAL"
+    },
+    "MACHINE_OUTPUT": {
+      "left": 152,
+      "top": 28,
+      "grid": "HORIZONTAL"
+    }
+  }
+}

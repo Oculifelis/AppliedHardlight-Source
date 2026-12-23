@@ -1,0 +1,24 @@
+{
+  "conditions": [
+    {
+      "type": "appliedhardlight:feature",
+      "feature": "prism_dye_card"
+    }
+  ],
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "ae2:basic_card"
+    },
+    {
+      "item": "ae2:fluix_crystal"
+    },
+    {
+      "item": "minecraft:amethyst_shard"
+    }
+  ],
+  "result": {
+    "item": "appliedhardlight:prism_dye_card",
+    "count": 1
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "conditions": [
+    {
+      "type": "appliedhardlight:feature",
+      "feature": "holo_signs"
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " V ",
+    "FPF",
+    "SSS"
+  ],
+  "key": {
+    "V": {
+      "item": "ae2:quartz_vibrant_glass"
+    },
+    "F": {
+      "item": "ae2:fluix_crystal"
+    },
+    "P": {
+      "item": "ae2:calculation_processor"
+    },
+    "S": {
+      "item": "ae2:smooth_sky_stone_block"
+    }
+  },
+  "result": {
+    "item": "appliedhardlight:holo_grid_projector",
+    "count": 1
+  }
+}

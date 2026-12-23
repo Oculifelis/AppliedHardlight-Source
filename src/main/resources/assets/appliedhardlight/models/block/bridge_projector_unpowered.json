@@ -1,0 +1,6 @@
+{
+  "parent": "appliedhardlight:block/bridge_projector",
+  "textures": {
+    "indicator": "appliedhardlight:block/bridge_projector_unpowered"
+  }
+}
