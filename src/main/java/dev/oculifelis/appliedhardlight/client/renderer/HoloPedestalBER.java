@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import dev.oculifelis.appliedhardlight.block.entity.HoloPedestalBlockEntity;
+import dev.oculifelis.appliedhardlight.block.entity.HoloStock;
 import dev.oculifelis.appliedhardlight.client.DisplayFx;
 import dev.oculifelis.appliedhardlight.client.HardlightVfx;
 import dev.oculifelis.appliedhardlight.client.KeyRender;
@@ -85,7 +86,7 @@ public class HoloPedestalBER implements BlockEntityRenderer<HoloPedestalBlockEnt
         }
 
         // Stock readout and craft badge
-        String label = fluid != Fluids.EMPTY ? formatFluid(be.getCachedAmount()) : formatCount(be.getCachedAmount());
+        String label = HoloStock.format(be.getConfiguredKey(), be.getCachedAmount());
         if (be.isCraftable()) {
             label = be.getCachedAmount() == 0 ? "[CRAFT]" : label + " [+]";
         }
@@ -100,17 +101,5 @@ public class HoloPedestalBER implements BlockEntityRenderer<HoloPedestalBlockEnt
         font.drawInBatch(label, xOff, 0, color, false, pose.last().pose(), buf, Font.DisplayMode.NORMAL, 0x66000000, HardlightVfx.fullBright());
         font.drawInBatch(label, xOff, 0, color, false, pose.last().pose(), buf, Font.DisplayMode.POLYGON_OFFSET, 0, HardlightVfx.fullBright());
         pose.popPose();
-    }
-
-    private static String formatCount(long v) {
-        if (v >= 1_000_000) return String.format("%.1fM", v / 1_000_000.0);
-        if (v >= 1_000) return String.format("%.1fk", v / 1_000.0);
-        return Long.toString(v);
-    }
-
-    private static String formatFluid(long mb) {
-        if (mb >= 1_000_000) return String.format("%.1fk B", mb / 1_000_000.0);
-        if (mb >= 1_000) return String.format("%.1f B", mb / 1_000.0);
-        return mb + " mB";
     }
 }

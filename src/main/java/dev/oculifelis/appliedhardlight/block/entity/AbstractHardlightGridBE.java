@@ -143,11 +143,21 @@ public abstract class AbstractHardlightGridBE extends BlockEntity implements IIn
         if (theme != null) setThemeId(theme);
     }
 
-    public void syncToClient() {
+    /** What clients were last told. AE2 reports every grid reboot, mostly with nothing new to show. */
+    @Nullable
+    private CompoundTag syncedTag;
+
+    /** Saves, and sends this block to clients when what they see changed. True when something was sent. */
+    public boolean syncToClient() {
         if (level != null && !level.isClientSide) {
             setChanged();
+            CompoundTag now = getUpdateTag(level.registryAccess());
+            if (now.equals(syncedTag)) return false;
+            syncedTag = now;
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+            return true;
         }
+        return false;
     }
 
     @Override

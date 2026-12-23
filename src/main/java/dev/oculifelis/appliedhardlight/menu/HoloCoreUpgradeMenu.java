@@ -9,10 +9,10 @@ import appeng.menu.implementations.UpgradeableMenu;
 import appeng.menu.slot.FakeSlot;
 import appeng.util.ConfigInventory;
 import dev.oculifelis.appliedhardlight.block.entity.HoloCoreBlockEntity;
-import java.util.Optional;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
@@ -45,7 +45,7 @@ public final class HoloCoreUpgradeMenu extends UpgradeableMenu<HoloCoreBlockEnti
             seeding = false;
         }
         addSlot(new FakeSlot(showcase.createMenuWrapper(), 0), SlotSemantics.CONFIG);
-        addSlot(new FinishedSlot(host), SlotSemantics.MACHINE_OUTPUT);
+        addSlot(new FinishedSlot(host, getPlayerInventory().player), SlotSemantics.MACHINE_OUTPUT);
     }
 
     private void onShowcaseChanged() {
@@ -66,32 +66,37 @@ public final class HoloCoreUpgradeMenu extends UpgradeableMenu<HoloCoreBlockEnti
         return true;
     }
 
+    /** A click on a finished craft that is gone from storage, or is no item, takes it off the hologram. */
     @Override
-    public ItemStack quickMoveStack(Player player, int index) {
-        if (index >= 0 && index < slots.size() && slots.get(index) instanceof FinishedSlot) {
-            if (isServerSide()) {
-                ItemStack taken = getHost().takeFinished(player);
-                if (!taken.isEmpty() && !player.getInventory().add(taken)) player.drop(taken, false);
-            }
-            return ItemStack.EMPTY;
+    public void clicked(int slotId, int button, ClickType clickType, Player player) {
+        if (isServerSide() && (clickType == ClickType.PICKUP || clickType == ClickType.QUICK_MOVE) && getCarried().isEmpty()
+                && slotId >= 0 && slotId < slots.size() && slots.get(slotId) instanceof FinishedSlot finished && !finished.mayPickup(player)) {
+            player.getInventory().placeItemBackInInventory(getHost().takeFinished(player));
+            return;
         }
-        return super.quickMoveStack(player, index);
+        super.clicked(slotId, button, clickType, player);
     }
 
     /**
-     * Shows the finished craft waiting in the hologram. Taking it pulls one from ME storage; nothing can be put in.
+     * Shows the finished craft waiting in the hologram. The craft itself is in ME storage, so the slot can be picked up
+     * from only while storage can pay one out, and every way of emptying it takes that one: {@link #remove} for clicks,
+     * shift-clicks and drops, {@link #set} for code that copies the shown stack first and then clears the slot (number
+     * keys, AE2's slot swap packet). Nothing can be put in.
      */
     public static final class FinishedSlot extends Slot {
         private final HoloCoreBlockEntity host;
+        private final Player player;
 
-        FinishedSlot(HoloCoreBlockEntity host) {
+        FinishedSlot(HoloCoreBlockEntity host, Player player) {
             super(new SimpleContainer(1), 0, 0, 0);
             this.host = host;
+            this.player = player;
         }
 
         @Override
         public ItemStack getItem() {
-            return host.getStasisStack();
+            ItemStack shown = host.getStasisStack();
+            return shown.isEmpty() ? ItemStack.EMPTY : shown.copyWithCount(1);
         }
 
         @Override
@@ -105,19 +110,18 @@ public final class HoloCoreUpgradeMenu extends UpgradeableMenu<HoloCoreBlockEnti
         }
 
         @Override
-        public void set(ItemStack stack) {
+        public boolean mayPickup(Player taker) {
+            return player.level().isClientSide() ? hasItem() : host.canTakeFinished(taker);
         }
 
         @Override
         public ItemStack remove(int amount) {
-            return ItemStack.EMPTY;
+            return amount <= 0 || player.level().isClientSide() ? ItemStack.EMPTY : host.takeFinished(player);
         }
 
         @Override
-        public Optional<ItemStack> tryRemove(int count, int decrement, Player player) {
-            if (player.level().isClientSide()) return Optional.empty();
-            ItemStack taken = host.takeFinished(player);
-            return taken.isEmpty() ? Optional.empty() : Optional.of(taken);
+        public void set(ItemStack stack) {
+            if (stack.isEmpty() && !player.level().isClientSide()) host.takeFinished(player);
         }
     }
 }

@@ -71,7 +71,7 @@ public class HoloGridProjectorBER implements BlockEntityRenderer<HoloGridProject
             HoloPanels.frame(p, vc, x0, y0, x1, y1, 0.002, 0.02, HardlightVfx.rgba(HardlightVfx.whiten(glow, 0.45f), 0.8f));
             double cx = (x0 + x1) / 2;
             HoloPanels.icon(line.key(), cx, y0 + CELL * 0.6, 0.02, 0.4f, pose, buf, level);
-            HoloPanels.count(font, line.amount(), cx, y0 + CELL * 0.2, 0.012, 0.13f, HardlightVfx.whiten(theme.coreColor(), 0.3f), pose, buf);
+            HoloPanels.count(font, line, cx, y0 + CELL * 0.2, 0.012, 0.13f, HardlightVfx.whiten(theme.coreColor(), 0.3f), pose, buf);
         }
         pose.popPose();
     }

@@ -76,9 +76,13 @@ public class AppliedHardlightMod {
         modEventBus.addListener(this::addFeaturePacks);
         NeoForge.EVENT_BUS.addListener(this::onAddReloadListeners);
         NeoForge.EVENT_BUS.addListener(AHNetwork::onDatapackSync);
-        NeoForge.EVENT_BUS.addListener(HardlightUpgradeMenu::onCapacityCardUse);
-        NeoForge.EVENT_BUS.addListener(dev.oculifelis.appliedhardlight.block.MemoryCards::onUse);
-        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGH, dev.oculifelis.appliedhardlight.block.Wrenching::onWrenchUse);
+        // Clicks are handled late, so land claims and other protection have had their say first.
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOW, HardlightUpgradeMenu::onCapacityCardUse);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOW, dev.oculifelis.appliedhardlight.block.MemoryCards::onUse);
+        if (AHFeatures.HOLO_SIGNS.on()) {
+            NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOW, dev.oculifelis.appliedhardlight.block.HoloSignClicks::onLeftClick);
+        }
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOW, dev.oculifelis.appliedhardlight.block.Wrenching::onWrenchUse);
         if (AHFeatures.HARDLIGHT_BRIDGES.on()) {
             NeoForge.EVENT_BUS.addListener(BridgeClaims::onLevelTick);
         }

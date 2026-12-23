@@ -1,20 +1,24 @@
 package dev.oculifelis.appliedhardlight.config;
 
+import java.util.function.Predicate;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
 public final class AHConfig {
+    /** NeoForge's own on/off entries also accept "true" in quotes, then crash when one is read. Here it is a wrong value. */
+    private static final Predicate<Object> ON_OFF = value -> value instanceof Boolean;
+
     public static final ModConfigSpec SERVER_SPEC;
     public static final ModConfigSpec CLIENT_SPEC;
 
     /** Feature switches, read once at game start (file appliedhardlight-common.toml). */
     public static final ModConfigSpec FEATURES_SPEC;
     public static final String FEATURES_FILE = "appliedhardlight-common.toml";
-    public static final ModConfigSpec.BooleanValue OPTICAL_NETWORK;
-    public static final ModConfigSpec.BooleanValue HOLO_CRAFTING;
-    public static final ModConfigSpec.BooleanValue HARDLIGHT_BRIDGES;
-    public static final ModConfigSpec.BooleanValue GRID_HOLOTABLE;
-    public static final ModConfigSpec.BooleanValue PRISM_DYE_CARD;
-    public static final ModConfigSpec.BooleanValue HOLO_SIGNS;
+    public static final ModConfigSpec.ConfigValue<Boolean> OPTICAL_NETWORK;
+    public static final ModConfigSpec.ConfigValue<Boolean> HOLO_CRAFTING;
+    public static final ModConfigSpec.ConfigValue<Boolean> HARDLIGHT_BRIDGES;
+    public static final ModConfigSpec.ConfigValue<Boolean> GRID_HOLOTABLE;
+    public static final ModConfigSpec.ConfigValue<Boolean> PRISM_DYE_CARD;
+    public static final ModConfigSpec.ConfigValue<Boolean> HOLO_SIGNS;
 
     public static final ModConfigSpec.IntValue MAX_BEAM_RANGE;
     public static final ModConfigSpec.IntValue MAX_MIRROR_HOPS;
@@ -30,11 +34,11 @@ public final class AHConfig {
 
     public static final ModConfigSpec.IntValue MAX_VISIBLE_PACKETS_PER_BEAM;
     public static final ModConfigSpec.DoubleValue BEAM_BLOOM_INTENSITY;
-    public static final ModConfigSpec.BooleanValue ENABLE_ASSEMBLER_ARCS;
+    public static final ModConfigSpec.ConfigValue<Boolean> ENABLE_ASSEMBLER_ARCS;
     public static final ModConfigSpec.DoubleValue PEDESTAL_TEXT_SCALE;
     public static final ModConfigSpec.EnumValue<DisplayEffect> DISPLAY_EFFECT;
-    public static final ModConfigSpec.BooleanValue SHOW_HALO_RINGS;
-    public static final ModConfigSpec.BooleanValue SHOW_LINKER_PREVIEW;
+    public static final ModConfigSpec.ConfigValue<Boolean> SHOW_HALO_RINGS;
+    public static final ModConfigSpec.ConfigValue<Boolean> SHOW_LINKER_PREVIEW;
     public static final ModConfigSpec.EnumValue<BridgeTileStyle> BRIDGE_TILE_STYLE;
 
     static {
@@ -48,18 +52,18 @@ public final class AHConfig {
                 "so datapacks control those and they have no switch here.")
                 .push("features");
         OPTICAL_NETWORK = features.comment("Hardlight Optical Emitters, Fluix Relay Mirrors and the ME Flux Conduit Lens.")
-                .define("opticalNetwork", true);
+                .define("opticalNetwork", true, ON_OFF);
         HOLO_CRAFTING = features.comment("The ME Holo-Core (crafting for Pattern Providers and the job display) and the ME Holo-Pedestal.")
-                .define("holoCrafting", true);
+                .define("holoCrafting", true, ON_OFF);
         HARDLIGHT_BRIDGES = features.comment("The ME Hardlight Bridge Projector, its bridge and wall tiles, barrier and room seal modes, wall climbing and wrench turning.")
-                .define("hardlightBridges", true);
+                .define("hardlightBridges", true, ON_OFF);
         GRID_HOLOTABLE = features.comment("The ME Grid Holotable and its live network map.")
-                .define("gridHolotable", true);
+                .define("gridHolotable", true, ON_OFF);
         PRISM_DYE_CARD = features.comment("The Prism Theme Card, which sets the color theme of hardlight blocks.",
                         "With it off, the Optic Linker still copies colors between blocks.")
-                .define("prismDyeCard", true);
+                .define("prismDyeCard", true, ON_OFF);
         HOLO_SIGNS = features.comment("Holo Signs (single-item signs and joined stock screens) and the Holo Grid Projector.")
-                .define("holoSigns", true);
+                .define("holoSigns", true, ON_OFF);
         features.pop();
         FEATURES_SPEC = features.build();
 
@@ -107,17 +111,17 @@ public final class AHConfig {
         BEAM_BLOOM_INTENSITY = client.comment("How bright optical beams glow and how many sparks hardlight blocks give off.")
                 .defineInRange("beamBloomIntensity", 1.0, 0.1, 2.0);
         ENABLE_ASSEMBLER_ARCS = client.comment("Draw the fluix arcs from Molecular Assemblers to a Holo-Core while it shows a job.")
-                .define("enableAssemblerArcs", true);
+                .define("enableAssemblerArcs", true, ON_OFF);
         PEDESTAL_TEXT_SCALE = client.comment("Size of the stock count text above a Holo-Pedestal.")
                 .defineInRange("pedestalTextScale", 1.0, 0.5, 2.0);
         DISPLAY_EFFECT = client.comment("Effect around items shown on the Holo-Pedestal and Holo-Core.",
                         "GLOW: soft light under the item. SPARKLE: small twinkles beside it. NONE: the item alone.")
                 .defineEnum("displayEffect", DisplayEffect.GLOW);
         SHOW_HALO_RINGS = client.comment("Show the floating halo rings around hardlight blocks and the crystal above an idle Holo-Core.")
-                .define("showHaloRings", false);
+                .define("showHaloRings", false, ON_OFF);
         SHOW_LINKER_PREVIEW = client.comment("While a bound Optic Linker is held, show a line to the targeted block",
                         "with its distance and whether a link there would work.")
-                .define("showLinkerPreview", true);
+                .define("showLinkerPreview", true, ON_OFF);
         BRIDGE_TILE_STYLE = client.comment("Pattern on hardlight bridge tiles.",
                         "CLASSIC: the original striped field. HEX: hex cells. SCAN: scan panels. CIRCUIT: circuit plate.",
                         "CHEVRONS: caution chevrons. STARFIELD: a field of stars. WEAVE: woven lattice.",

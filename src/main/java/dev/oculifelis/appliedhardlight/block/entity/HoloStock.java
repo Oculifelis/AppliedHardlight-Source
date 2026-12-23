@@ -2,6 +2,7 @@ package dev.oculifelis.appliedhardlight.block.entity;
 
 import appeng.api.networking.IGrid;
 import appeng.api.stacks.AEKey;
+import appeng.api.stacks.AmountFormat;
 import appeng.api.stacks.KeyCounter;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -67,10 +68,8 @@ public final class HoloStock {
         return out;
     }
 
-    public static String format(long v) {
-        if (v >= 1_000_000_000L) return String.format("%.1fG", v / 1_000_000_000.0);
-        if (v >= 1_000_000) return String.format("%.1fM", v / 1_000_000.0);
-        if (v >= 10_000) return String.format("%.1fk", v / 1_000.0);
-        return Long.toString(v);
+    /** An amount as AE2's own monitors draw it: fluids in buckets, large counts shortened, add-on types in their unit. */
+    public static String format(AEKey key, long amount) {
+        return key.formatAmount(amount, AmountFormat.SLOT);
     }
 }

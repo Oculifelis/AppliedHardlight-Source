@@ -1,5 +1,6 @@
 package dev.oculifelis.appliedhardlight.test;
 
+import dev.oculifelis.appliedhardlight.menu.HardlightUpgradeMenu;
 import dev.oculifelis.appliedhardlight.AppliedHardlightMod;
 import dev.oculifelis.appliedhardlight.config.AHFeatures;
 import dev.oculifelis.appliedhardlight.registry.AHBlockEntities;
@@ -36,23 +37,28 @@ public class FeatureSwitchTests {
     private static final List<Group> GROUPS = List.of(
             new Group(AHFeatures.OPTICAL_NETWORK, List.of(AHBlocks.HARDLIGHT_EMITTER, AHItems.HARDLIGHT_EMITTER,
                     AHBlockEntities.HARDLIGHT_EMITTER, AHBlocks.FLUIX_MIRROR, AHItems.FLUIX_MIRROR, AHBlockEntities.FLUIX_MIRROR,
-                    AHBlocks.FLUX_CONDUIT_LENS, AHItems.FLUX_CONDUIT_LENS, AHBlockEntities.FLUX_CONDUIT_LENS),
+                    AHBlocks.FLUX_CONDUIT_LENS, AHItems.FLUX_CONDUIT_LENS, AHBlockEntities.FLUX_CONDUIT_LENS,
+                    HardlightUpgradeMenu.CAPACITY),
                     List.of("hardlight_emitter", "fluix_mirror", "flux_conduit_lens"), List.of("optical_bridge"), "optical-beams"),
             new Group(AHFeatures.HOLO_CRAFTING, List.of(AHBlocks.HOLO_CORE, AHItems.HOLO_CORE, AHBlockEntities.HOLO_CORE,
-                    AHBlocks.HOLO_PEDESTAL, AHItems.HOLO_PEDESTAL, AHBlockEntities.HOLO_PEDESTAL),
+                    AHBlocks.HOLO_PEDESTAL, AHItems.HOLO_PEDESTAL, AHBlockEntities.HOLO_PEDESTAL,
+                    HardlightUpgradeMenu.HOLO_CORE, HardlightUpgradeMenu.HOLO_PEDESTAL),
                     List.of("holo_core", "holo_pedestal"), List.of("holo_core"), "holographic-crafting"),
             new Group(AHFeatures.HARDLIGHT_BRIDGES, List.of(AHBlocks.BRIDGE_PROJECTOR, AHItems.BRIDGE_PROJECTOR,
-                    AHBlockEntities.BRIDGE_PROJECTOR, AHBlocks.HARDLIGHT_TILE, AHBlocks.HARDLIGHT_BARRIER),
+                    AHBlockEntities.BRIDGE_PROJECTOR, AHBlocks.HARDLIGHT_TILE, AHBlocks.HARDLIGHT_BARRIER,
+                    HardlightUpgradeMenu.BRIDGE_PROJECTOR),
                     List.of("bridge_projector"), List.of("hardlight_bridge"), "hardlight-bridges"),
-            new Group(AHFeatures.GRID_HOLOTABLE, List.of(AHBlocks.GRID_HOLOTABLE, AHItems.GRID_HOLOTABLE, AHBlockEntities.GRID_HOLOTABLE),
+            new Group(AHFeatures.GRID_HOLOTABLE, List.of(AHBlocks.GRID_HOLOTABLE, AHItems.GRID_HOLOTABLE, AHBlockEntities.GRID_HOLOTABLE,
+                    HardlightUpgradeMenu.GRID_HOLOTABLE),
                     List.of("grid_holotable"), List.of("grid_holotable"), "grid-holotable"),
             new Group(AHFeatures.PRISM_DYE_CARD, List.of(AHItems.PRISM_DYE_CARD),
                     List.of("prism_dye_card"), List.of("prism_theme"), "prism-themes"),
             new Group(AHFeatures.HOLO_SIGNS, List.of(AHBlocks.HOLO_SIGN, AHItems.HOLO_SIGN, AHBlockEntities.HOLO_SIGN,
-                    AHBlocks.HOLO_GRID_PROJECTOR, AHItems.HOLO_GRID_PROJECTOR, AHBlockEntities.HOLO_GRID_PROJECTOR),
+                    AHBlocks.HOLO_GRID_PROJECTOR, AHItems.HOLO_GRID_PROJECTOR, AHBlockEntities.HOLO_GRID_PROJECTOR,
+                    HardlightUpgradeMenu.HOLO_GRID_PROJECTOR),
                     List.of("holo_sign", "holo_grid_projector"), List.of(), "holo-signs"));
 
-    /** Each group's blocks, items and block entities exist exactly when it is on, with its recipes and advancements. */
+    /** Each group's blocks, items, block entities and windows exist exactly when it is on, with its recipes and advancements. */
     @GameTest(template = "empty", timeoutTicks = 20)
     public static void registryFollowsSwitches(GameTestHelper helper) {
         var server = helper.getLevel().getServer();

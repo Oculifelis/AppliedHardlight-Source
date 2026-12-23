@@ -428,7 +428,7 @@ public class BuildTests {
             gp.toggle(AEItemKey.of(Items.GOLD_INGOT));
             // A single-item sign takes the top-right corner out of the screen.
             HoloSignBlockEntity single = helper.getBlockEntity(new BlockPos(3, 3, 2));
-            helper.assertTrue(single.handleRightClick(player, new net.minecraft.world.item.ItemStack(Items.IRON_INGOT), false), "Setting the sign should work");
+            helper.assertTrue(single.onUseItemOn(new net.minecraft.world.item.ItemStack(Items.IRON_INGOT), player), "Setting the sign should work");
         });
         helper.runAfterDelay(120, () -> {
             HoloGridProjectorBlockEntity gp = helper.getBlockEntity(pGrid);
@@ -439,14 +439,20 @@ public class BuildTests {
                     + origin.getScreenWidth() + "x" + origin.getScreenHeight());
             HoloSignBlockEntity single = helper.getBlockEntity(new BlockPos(3, 3, 2));
             helper.assertTrue(single.getAmount() == 50, "The iron sign should count 50, got " + single.getAmount());
-            single.handleLeftClick(player);
-            helper.assertTrue(player.getInventory().countItem(Items.IRON_INGOT) == 1, "A left-click should take one iron out");
+            player.setShiftKeyDown(true);
+            single.onClicked(player);
+            player.setShiftKeyDown(false);
+            helper.assertTrue(player.getInventory().countItem(Items.IRON_INGOT) == 1, "A sneak-left-click should take one iron out");
             grid(helper, pChest.west()).getStorageService().getInventory().insert(AEItemKey.of(Items.IRON_INGOT), 20, Actionable.MODULATE, IActionSource.empty());
         });
         helper.runAfterDelay(250, () -> {
             HoloSignBlockEntity single = helper.getBlockEntity(new BlockPos(3, 3, 2));
             helper.assertTrue(single.getAmount() == 69, "The iron sign should count 69, got " + single.getAmount());
             helper.assertTrue(single.getTrend() == 1, "Stock went up, so the arrow should point up; got " + single.getTrend());
+            // As AE2's Conversion Monitor, a plain left-click takes a whole stack.
+            single.onClicked(player);
+            helper.assertTrue(player.getInventory().countItem(Items.IRON_INGOT) == 65, "A left-click should take a stack of iron out, have "
+                    + player.getInventory().countItem(Items.IRON_INGOT));
             helper.succeed();
         });
     }

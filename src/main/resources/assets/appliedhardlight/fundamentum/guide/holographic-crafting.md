@@ -31,7 +31,7 @@ The **ME Holo-Pedestal** projects a live 3D hologram and stock count for any ME 
 
 Crafting grid, from the top down.
 
-- Smooth Sky Stone Block · Quartz Vibrant Glass · Smooth Sky Stone Block
+- Smooth Sky Stone Block · Vibrant Quartz Glass · Smooth Sky Stone Block
 - Fluix Crystal · Molecular Assembler · Fluix Crystal
 - Smooth Sky Stone Block · Engineering Processor · Smooth Sky Stone Block
 

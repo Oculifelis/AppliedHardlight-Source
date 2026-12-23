@@ -16,6 +16,9 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 public final class HardlightVfx {
     public static final RenderType GLOW = RenderType.entityTranslucentEmissive(
             AppliedHardlightMod.id("textures/effect/hardlight_white.png"), false);
+    /** AE2's own marker for a locked Conversion Monitor: four short bars around the screen. */
+    public static final RenderType MONITOR_LOCK = RenderType.entityTranslucentEmissive(
+            net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("ae2", "textures/part/conversion_monitor_dark_locked.png"), false);
 
     public static final float PX = 1.0f / 16.0f;
     private static final int LIGHT = LightTexture.FULL_BRIGHT;
@@ -77,6 +80,24 @@ public final class HardlightVfx {
         vc.addVertex(p, (float) x, (float) y, (float) z)
                 .setColor(argb)
                 .setUv(0.5f, 0.5f)
+                .setOverlay(OVERLAY)
+                .setLight(LIGHT)
+                .setNormal(0.0f, 1.0f, 0.0f);
+    }
+
+    /** Flat textured rectangle facing +z. The texture runs from (u0, v0) at its top left to (u1, v1), in 0 to 1. */
+    public static void texturedQuad(PoseStack.Pose p, VertexConsumer vc, double x0, double y0, double x1, double y1, double z,
+                                    float u0, float v0, float u1, float v1, int argb) {
+        uvVtx(p, vc, x0, y0, z, u0, v1, argb);
+        uvVtx(p, vc, x1, y0, z, u1, v1, argb);
+        uvVtx(p, vc, x1, y1, z, u1, v0, argb);
+        uvVtx(p, vc, x0, y1, z, u0, v0, argb);
+    }
+
+    private static void uvVtx(PoseStack.Pose p, VertexConsumer vc, double x, double y, double z, float u, float v, int argb) {
+        vc.addVertex(p, (float) x, (float) y, (float) z)
+                .setColor(argb)
+                .setUv(u, v)
                 .setOverlay(OVERLAY)
                 .setLight(LIGHT)
                 .setNormal(0.0f, 1.0f, 0.0f);

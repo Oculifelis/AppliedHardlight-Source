@@ -23,6 +23,7 @@ public final class MemoryCards {
     private MemoryCards() {}
 
     public static void onUse(PlayerInteractEvent.RightClickBlock event) {
+        if (event.getUseBlock().isFalse()) return;
         ItemStack held = event.getItemStack();
         if (!(held.getItem() instanceof IMemoryCard)) return;
         Level level = event.getLevel();

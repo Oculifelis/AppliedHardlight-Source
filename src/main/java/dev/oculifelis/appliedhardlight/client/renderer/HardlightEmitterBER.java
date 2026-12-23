@@ -13,6 +13,7 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.AABB;
 
 import java.util.List;
@@ -114,8 +115,28 @@ public class HardlightEmitterBER implements BlockEntityRenderer<HardlightEmitter
         return be.isBeamActive();
     }
 
+    /** Same reach as the 26.1.2 port. */
+    @Override
+    public int getViewDistance() {
+        return 128;
+    }
+
     @Override
     public AABB getRenderBoundingBox(HardlightEmitterBlockEntity be) {
         return AABB.INFINITE;
+    }
+
+    /**
+     * The beam is measured along its whole path, not from the source block, so a player beside a far mirror or
+     * receiver still sees it while the source chunk is loaded.
+     */
+    @Override
+    public boolean shouldRender(HardlightEmitterBlockEntity be, Vec3 camera) {
+        double max = getViewDistance();
+        var path = be.getResolvedPath();
+        if (!be.isBeamActive() || path.size() < 2) {
+            return Vec3.atCenterOf(be.getBlockPos()).closerThan(camera, max);
+        }
+        return HardlightEmitterBlockEntity.pathWithin(path, camera, max);
     }
 }

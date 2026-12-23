@@ -33,6 +33,7 @@ public final class Wrenching {
     private Wrenching() {}
 
     public static void onWrenchUse(PlayerInteractEvent.RightClickBlock event) {
+        if (event.getUseBlock().isFalse()) return;
         if (event.getHand() != InteractionHand.MAIN_HAND) return;
         ItemStack held = event.getItemStack();
         if (!AHTags.isWrench(held)) return;
@@ -45,6 +46,8 @@ public final class Wrenching {
         if (player.isSpectator() || !level.mayInteract(player, pos)) return;
         Direction face = event.getHitVec().getDirection();
         if (player.isShiftKeyDown()) {
+            // Picking a machine up breaks it, so a player who may not break blocks (adventure mode) cannot.
+            if (!player.mayBuild()) return;
             if (level instanceof ServerLevel server) dismantle(server, pos, state, be, player, held);
         } else if (!rotate(level, pos, state, be, face)) {
             return;

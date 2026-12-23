@@ -131,4 +131,15 @@ public class BridgeProjectorBlock extends BaseEntityBlock {
         }
         return InteractionResult.PASS;
     }
+
+    /** Structures and other placed-by-template copies turn the block with them. */
+    @Override
+    protected BlockState rotate(BlockState state, net.minecraft.world.level.block.Rotation rotation) {
+        return state.setValue(FACING, rotation.rotate(state.getValue(FACING)));
+    }
+
+    @Override
+    protected BlockState mirror(BlockState state, net.minecraft.world.level.block.Mirror mirror) {
+        return state.rotate(mirror.getRotation(state.getValue(FACING)));
+    }
 }

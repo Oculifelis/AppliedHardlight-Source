@@ -39,15 +39,24 @@ public class HoloSignBER implements BlockEntityRenderer<HoloSignBlockEntity> {
         pose.translate(0.5, 0.5, 0.5);
         pose.mulPose(Axis.YP.rotationDegrees(-facing.toYRot()));
         if (be.getKey() != null) {
-            HoloPanels.icon(be.getKey(), 0, 0.1, FACE + 0.02, 0.48f, pose, buf, level);
-            HoloPanels.count(font, be.getAmount(), 0, -0.25, FACE + 0.01, 0.15f, theme.coreColor(), pose, buf);
+            // As on an AE2 monitor, nothing shows without power and a channel, and an empty stock that can be crafted reads Craft.
+            boolean online = be.isOnline();
+            if (online) {
+                HoloPanels.icon(be.getKey(), 0, 0.1, FACE + 0.02, 0.48f, pose, buf, level);
+                String label = be.getAmount() == 0 && be.canCraft() ? "Craft" : HoloStock.format(be.getKey(), be.getAmount());
+                HoloPanels.text(font, label, 0, -0.25, FACE + 0.01, 0.15f, theme.coreColor(), pose, buf);
+            }
             VertexConsumer vc = buf.getBuffer(HardlightVfx.GLOW);
-            HoloPanels.trend(pose.last(), vc, be.getTrend(), 0.3, 0.32, FACE + 0.01, 0.06);
+            if (online) HoloPanels.trend(pose.last(), vc, be.getTrend(), 0.3, 0.32, FACE + 0.01, 0.06);
             // A thin frame keeps a one item sign apart from a screen or other signs beside it.
             HoloPanels.frame(pose.last(), vc, -0.47, -0.47, 0.47, 0.47, FACE + 0.003, 0.02,
                     HardlightVfx.rgba(theme.glowColor(), 0.55f));
         } else if (be.isScreenOrigin()) {
             drawScreen(be, level, theme, pose, buf);
+        }
+        if (be.isLocked()) {
+            HoloPanels.lock(pose.last(), buf.getBuffer(HardlightVfx.MONITOR_LOCK), 0, 0, FACE + 0.01,
+                    HardlightVfx.rgba(theme.glowColor(), 0.95f));
         }
         pose.popPose();
     }
@@ -67,7 +76,7 @@ public class HoloSignBER implements BlockEntityRenderer<HoloSignBlockEntity> {
             double x = i % w;
             double y = h - 1 - i / w;
             HoloPanels.icon(line.key(), x, y + 0.1, FACE + 0.02, 0.46f, pose, buf, level);
-            HoloPanels.count(font, line.amount(), x, y - 0.25, FACE + 0.01, 0.15f, theme.coreColor(), pose, buf);
+            HoloPanels.count(font, line, x, y - 0.25, FACE + 0.01, 0.15f, theme.coreColor(), pose, buf);
         }
         if (pages > 1 && be.hasPageBar()) {
             // Scroll bar down the right edge of the screen, with the shown page lit.

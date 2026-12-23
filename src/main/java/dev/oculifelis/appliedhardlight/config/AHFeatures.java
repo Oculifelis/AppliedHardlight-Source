@@ -17,9 +17,9 @@ public enum AHFeatures {
     HOLO_SIGNS("holo_signs", AHConfig.HOLO_SIGNS);
 
     private final String key;
-    private final ModConfigSpec.BooleanValue value;
+    private final ModConfigSpec.ConfigValue<Boolean> value;
 
-    AHFeatures(String key, ModConfigSpec.BooleanValue value) {
+    AHFeatures(String key, ModConfigSpec.ConfigValue<Boolean> value) {
         this.key = key;
         this.value = value;
     }
