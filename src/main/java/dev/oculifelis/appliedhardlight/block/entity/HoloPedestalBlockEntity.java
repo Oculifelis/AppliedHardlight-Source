@@ -47,6 +47,8 @@ public class HoloPedestalBlockEntity extends AbstractHardlightGridBE implements 
     @Nullable private AEKey displayKey;
     private long cachedAmount = 0L;
     private boolean craftable = false;
+    /** Powered and with a channel. An offline pedestal shows nothing, as an AE2 monitor. */
+    private boolean online = true;
     private int tickCounter = 0;
 
     @Nullable
@@ -87,9 +89,11 @@ public class HoloPedestalBlockEntity extends AbstractHardlightGridBE implements 
         AEKey key = be.getConfiguredKey();
         if (grid != null && be.mainNode.isOnline() && key != null) {
             amount = grid.getStorageService().getCachedInventory().get(key);
-            canCraft = grid.getCraftingService().isCraftable(key);
+            canCraft = be.canRequestCraft();
         }
-        if (amount != be.cachedAmount || canCraft != be.craftable) {
+        boolean active = grid != null && be.mainNode.isActive();
+        if (amount != be.cachedAmount || canCraft != be.craftable || active != be.online) {
+            be.online = active;
             be.cachedAmount = amount;
             be.craftable = canCraft;
             be.syncToClient();
@@ -222,6 +226,7 @@ public class HoloPedestalBlockEntity extends AbstractHardlightGridBE implements 
     }
     public long getCachedAmount() { return cachedAmount; }
     public boolean isCraftable() { return craftable; }
+    public boolean isShowing() { return online && getConfiguredKey() != null; }
 
     public void setDisplayItemDirect(ItemStack stack) {
         this.displayItem = stack.copyWithCount(1);
@@ -281,6 +286,7 @@ public class HoloPedestalBlockEntity extends AbstractHardlightGridBE implements 
         }
         tag.putLong("CachedAmount", cachedAmount);
         tag.putBoolean("Craftable", craftable);
+        tag.putBoolean("Online", online);
         ListTag links = new ListTag();
         for (ICraftingLink activeLink : activeLinks) {
             CompoundTag link = new CompoundTag();
@@ -315,6 +321,7 @@ public class HoloPedestalBlockEntity extends AbstractHardlightGridBE implements 
         }
         cachedAmount = tag.getLong("CachedAmount");
         craftable = tag.getBoolean("Craftable");
+        online = !tag.contains("Online") || tag.getBoolean("Online");
         // Running jobs' links rejoin the grid's crafting service when the node comes back.
         activeLinks.clear();
         ListTag links = tag.getList("ActiveLinks", Tag.TAG_COMPOUND);

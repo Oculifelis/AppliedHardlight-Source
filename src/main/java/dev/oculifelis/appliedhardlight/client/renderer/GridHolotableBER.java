@@ -78,7 +78,7 @@ public class GridHolotableBER implements BlockEntityRenderer<GridHolotableBlockE
         }
 
         // Network header
-        String header = "ME " + nodeCount + " NODES | " + be.getTotalGridChannels() + " CH";
+        String header = "ME " + nodeCount + (be.hasMoreNodes() ? "+" : "") + " NODES | " + be.getTotalGridChannels() + " CH";
         pose.pushPose();
         pose.translate(0.5, 1.66, 0.5);
         pose.mulPose(Minecraft.getInstance().getEntityRenderDispatcher().cameraOrientation());

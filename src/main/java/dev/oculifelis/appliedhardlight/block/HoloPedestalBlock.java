@@ -79,4 +79,15 @@ public class HoloPedestalBlock extends BaseEntityBlock {
         }
         super.attack(state, level, pos, player);
     }
+
+    /** The placer owns the machine on the network, as with AE2's own. */
+    @Override
+    public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable net.minecraft.world.entity.LivingEntity placer,
+                            net.minecraft.world.item.ItemStack stack) {
+        super.setPlacedBy(level, pos, state, placer, stack);
+        if (placer instanceof net.minecraft.world.entity.player.Player player
+                && level.getBlockEntity(pos) instanceof dev.oculifelis.appliedhardlight.block.entity.AbstractHardlightGridBE be) {
+            be.setPlacedBy(player);
+        }
+    }
 }

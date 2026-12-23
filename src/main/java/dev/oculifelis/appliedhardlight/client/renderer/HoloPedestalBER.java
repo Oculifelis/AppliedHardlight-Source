@@ -30,12 +30,11 @@ public class HoloPedestalBER implements BlockEntityRenderer<HoloPedestalBlockEnt
 
     @Override
     public void render(HoloPedestalBlockEntity be, float partialTick, PoseStack pose, MultiBufferSource buf, int packedLight, int packedOverlay) {
-        if (be.getLevel() == null) return;
+        if (be.getLevel() == null || !be.isShowing()) return;
         ItemStack displayItem = be.getDisplayItem();
         Fluid fluid = be.getDisplayFluid();
         // Any shown stack that is not an item gets a glowing column: fluids and other add-on types.
         boolean hasFluid = be.getDisplayKey() != null;
-        if (displayItem.isEmpty() && !hasFluid) return;
 
         HardlightTheme theme = be.getTheme();
         double time = (be.getLevel().getGameTime() % 24000L) + partialTick;

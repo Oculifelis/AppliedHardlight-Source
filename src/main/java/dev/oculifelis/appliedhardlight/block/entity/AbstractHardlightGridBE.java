@@ -76,6 +76,11 @@ public abstract class AbstractHardlightGridBE extends BlockEntity implements IIn
         }
     }
 
+    /** The placer owns this part of the network, as with AE2's own machines. */
+    public void setPlacedBy(@Nullable Player placer) {
+        if (placer != null) mainNode.setOwningPlayer(placer);
+    }
+
     protected void onGridNodeReady() {
         syncToClient();
     }

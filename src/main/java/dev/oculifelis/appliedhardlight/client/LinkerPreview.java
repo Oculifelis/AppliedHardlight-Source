@@ -91,7 +91,7 @@ public final class LinkerPreview {
                 HardlightVfx.bar(p, vc, sx, sy, sz, mx, my, mz, thin, HardlightVfx.rgba(glow, 0.9f));
                 HardlightVfx.bar(p, vc, mx, my, mz, tx, ty, tz, thin, HardlightVfx.rgba(BAD_RGB, 0.6f));
             }
-            default -> HardlightVfx.bar(p, vc, sx, sy, sz, tx, ty, tz, thin, HardlightVfx.rgba(BAD_RGB, 0.5f));
+            default -> HardlightVfx.bar(p, vc, sx, sy, sz, tx, ty, tz, thin, HardlightVfx.rgba(stateRgb, 0.5f));
         }
         if (cachedCheck != LinkCheck.SAME_BLOCK) {
             HardlightVfx.wireCube(p, vc, tx, ty, tz, 0.52, edge, HardlightVfx.rgba(stateRgb, 0.85f));
@@ -123,7 +123,7 @@ public final class LinkerPreview {
         return switch (check) {
             case BEAM_CLEAR -> glow;
             case THEME -> HardlightVfx.whiten(glow, 0.45f);
-            case BEAM_BLOCKED -> BLOCKED_RGB;
+            case BEAM_BLOCKED, SOURCE_UNLOADED -> BLOCKED_RGB;
             default -> BAD_RGB;
         };
     }
@@ -143,7 +143,8 @@ public final class LinkerPreview {
         cachedTheme = AHDataReload.getTheme(themeId != null ? themeId : HardlightTheme.DEFAULT_ID);
 
         if (target == null) {
-            cachedCheck = OpticLinkerItem.isThemedBlock(srcBe) ? LinkCheck.BEAM_CLEAR : LinkCheck.NO_SOURCE;
+            cachedCheck = !level.isLoaded(source) ? LinkCheck.SOURCE_UNLOADED
+                    : OpticLinkerItem.isThemedBlock(srcBe) ? LinkCheck.BEAM_CLEAR : LinkCheck.NO_SOURCE;
             cachedBlocker = null;
             cachedLine1 = "";
             cachedLine2 = "";

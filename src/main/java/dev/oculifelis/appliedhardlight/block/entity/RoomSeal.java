@@ -10,7 +10,10 @@ import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -103,12 +106,15 @@ public final class RoomSeal {
         return new Scan(Seal.SEALED, openings, level.reads);
     }
 
-    /** Open to walk through: air, plants, torches, hardlight cells. */
+    /** Open to walk through: air, plants, torches, open doors and trapdoors, hardlight cells. */
     static boolean passable(Level level, BlockPos p) {
         // An unloaded block counts as wall: reading it would load its chunk from the server tick.
         if (!level.isLoaded(p)) return false;
         BlockState st = level.getBlockState(p);
         if (st.isAir() || BridgeClaims.isProjectedCell(st) || st.is(AHTags.BRIDGE_REPLACEABLE)) return true;
+        // An open door still has a thin collision box, but the way through is open.
+        if ((st.getBlock() instanceof DoorBlock || st.getBlock() instanceof TrapDoorBlock)
+                && st.getValue(BlockStateProperties.OPEN)) return true;
         return st.getFluidState().isEmpty() && st.getCollisionShape(level, p).isEmpty();
     }
 

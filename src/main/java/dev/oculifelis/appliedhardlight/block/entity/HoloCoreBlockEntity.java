@@ -25,11 +25,13 @@ import java.util.Arrays;
 import appeng.api.networking.IGrid;
 import appeng.api.networking.crafting.CraftingJobStatus;
 import appeng.api.networking.crafting.ICraftingCPU;
+import appeng.api.networking.crafting.ICraftingLink;
 import appeng.api.networking.crafting.ICraftingService;
 import appeng.api.networking.security.IActionSource;
 import appeng.api.stacks.AEItemKey;
 import dev.oculifelis.appliedhardlight.compat.KeyDisplay;
 import appeng.blockentity.crafting.MolecularAssemblerBlockEntity;
+import appeng.me.cluster.implementations.CraftingCPUCluster;
 import dev.oculifelis.appliedhardlight.registry.AHBlockEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
@@ -72,7 +74,12 @@ public class HoloCoreBlockEntity extends AbstractHardlightGridBE implements IUpg
     private final List<BlockPos> assemblerArcs = new ArrayList<>();
     // The CPU whose job this core is showing; server only, rebuilt by the tick.
     private ICraftingCPU shownCpu;
+    /** The crafting link of the shown job, which tells a finished job from a canceled one. */
+    private ICraftingLink shownLink;
     private long completionFlashTick = -100;
+    /** How long a finished craft hangs in the hologram before a set display item comes back. */
+    public static final int FINISHED_SHOW_TICKS = 200;
+    private long finishedTick = -FINISHED_SHOW_TICKS;
     // Progress last sent to clients, so slow jobs still update once the change adds up.
     private float sentProgress = 0.0f;
     private int tickCounter = 0;
@@ -269,16 +276,18 @@ public class HoloCoreBlockEntity extends AbstractHardlightGridBE implements IUpg
         ICraftingCPU foundCpu = null;
 
         // Keep following the job already shown until it ends, so its finish is not missed when other CPUs are busy.
-        boolean shownJobEnded = false;
+        boolean shownJobFinished = false;
         if (be.shownCpu != null && !be.activeOutput.isEmpty()) {
-            CraftingJobStatus status = be.shownCpu.isBusy() ? be.shownCpu.getJobStatus() : null;
+            // A CPU that was taken apart or lost its power is off the list, and its last job did not finish.
+            boolean listed = crafting.getCpus().contains(be.shownCpu);
+            CraftingJobStatus status = listed && be.shownCpu.isBusy() ? be.shownCpu.getJobStatus() : null;
             if (status != null && status.crafting() != null
                     && status.crafting().what().equals(KeyDisplay.keyOf(be.activeOutput))) {
                 foundOutput = KeyDisplay.displayStack(status.crafting().what());
                 foundProgress = jobProgress(status);
                 foundCpu = be.shownCpu;
             } else {
-                shownJobEnded = true;
+                shownJobFinished = listed && (be.shownLink == null || !be.shownLink.isCanceled());
             }
         }
         if (foundCpu == null) {
@@ -305,9 +314,10 @@ public class HoloCoreBlockEntity extends AbstractHardlightGridBE implements IUpg
             }
         }
 
-        if (!be.activeOutput.isEmpty() && (shownJobEnded || foundOutput.isEmpty())) {
+        if (shownJobFinished) {
             be.stasisStack = be.activeOutput.copy();
             be.completionFlashTick = level.getGameTime();
+            be.finishedTick = level.getGameTime();
             level.playSound(null, pos, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 0.7f, 1.55f);
         }
 
@@ -317,6 +327,7 @@ public class HoloCoreBlockEntity extends AbstractHardlightGridBE implements IUpg
 
         be.activeOutput = foundOutput;
         be.shownCpu = foundCpu;
+        be.shownLink = linkOf(foundCpu);
         be.progress = foundProgress;
         be.assemblerArcs.clear();
         be.assemblerArcs.addAll(busyAssemblers);
@@ -326,6 +337,11 @@ public class HoloCoreBlockEntity extends AbstractHardlightGridBE implements IUpg
             be.sentProgress = foundProgress;
             be.syncToClient();
         }
+    }
+
+    @org.jetbrains.annotations.Nullable
+    private static ICraftingLink linkOf(@org.jetbrains.annotations.Nullable ICraftingCPU cpu) {
+        return cpu instanceof CraftingCPUCluster cluster ? cluster.craftingLogic.getLastLink() : null;
     }
 
     private static float jobProgress(CraftingJobStatus status) {
@@ -376,7 +392,11 @@ public class HoloCoreBlockEntity extends AbstractHardlightGridBE implements IUpg
     /** The window's showcase slot: an item shown as a looping print while no job runs (the item is not used up). */
     public void setShowcase(ItemStack stack) {
         showcaseStack = stack.isEmpty() ? ItemStack.EMPTY : stack.copyWithCount(1);
-        if (!showcaseStack.isEmpty() && level != null) completionFlashTick = level.getGameTime();
+        if (!showcaseStack.isEmpty() && level != null) {
+            completionFlashTick = level.getGameTime();
+            // A display item set now shows now.
+            finishedTick = level.getGameTime() - FINISHED_SHOW_TICKS;
+        }
         setChanged();
         syncToClient();
     }
@@ -384,6 +404,7 @@ public class HoloCoreBlockEntity extends AbstractHardlightGridBE implements IUpg
     /** Points the display at a CPU's running job. The server tick calls this with what it finds on the grid. */
     public void showJob(ICraftingCPU cpu, ItemStack output, float jobProgress) {
         shownCpu = cpu;
+        shownLink = linkOf(cpu);
         activeOutput = output.isEmpty() ? ItemStack.EMPTY : output.copyWithCount(1);
         progress = jobProgress;
         syncToClient();
@@ -408,6 +429,18 @@ public class HoloCoreBlockEntity extends AbstractHardlightGridBE implements IUpg
     }
 
     public ItemStack getActiveOutput() { return activeOutput; }
+
+    /** True while the hologram holds the finished craft: for a while after it ends, or until taken when nothing else is set. */
+    public boolean isHoldingFinished() {
+        if (!activeOutput.isEmpty() || stasisStack.isEmpty()) return false;
+        return showcaseStack.isEmpty() || level != null && level.getGameTime() - finishedTick < FINISHED_SHOW_TICKS;
+    }
+
+    /** What the hologram shows now: the running job, then the finished craft, then the set display item. */
+    public ItemStack getShownStack() {
+        if (!activeOutput.isEmpty()) return activeOutput;
+        return isHoldingFinished() ? stasisStack : showcaseStack;
+    }
     public float getProgress() { return progress; }
     public ItemStack getStasisStack() { return stasisStack; }
     public ItemStack getShowcaseStack() { return showcaseStack; }
@@ -452,6 +485,7 @@ public class HoloCoreBlockEntity extends AbstractHardlightGridBE implements IUpg
         if (!stasisStack.isEmpty()) tag.put("StasisStack", stasisStack.save(registries));
         if (!showcaseStack.isEmpty()) tag.put("ShowcaseStack", showcaseStack.save(registries));
         tag.putLong("FlashTick", completionFlashTick);
+        tag.putLong("FinishedTick", finishedTick);
         ListTag arcs = new ListTag();
         for (BlockPos p : assemblerArcs) arcs.add(NbtUtils.writeBlockPos(p));
         tag.put("AssemblerArcs", arcs);
@@ -489,6 +523,7 @@ public class HoloCoreBlockEntity extends AbstractHardlightGridBE implements IUpg
         stasisStack = tag.contains("StasisStack") ? ItemStack.parseOptional(registries, tag.getCompound("StasisStack")) : ItemStack.EMPTY;
         showcaseStack = tag.contains("ShowcaseStack") ? ItemStack.parseOptional(registries, tag.getCompound("ShowcaseStack")) : ItemStack.EMPTY;
         completionFlashTick = tag.getLong("FlashTick");
+        finishedTick = tag.contains("FinishedTick") ? tag.getLong("FinishedTick") : -FINISHED_SHOW_TICKS;
         assemblerArcs.clear();
         if (tag.contains("AssemblerArcs", Tag.TAG_LIST)) {
             ListTag arcs = tag.getList("AssemblerArcs", Tag.TAG_INT_ARRAY);

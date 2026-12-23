@@ -38,12 +38,10 @@ public class HoloCoreBER implements BlockEntityRenderer<HoloCoreBlockEntity> {
         long gameTime = be.getLevel().getGameTime();
         double time = (gameTime % 24000L) + partialTick;
         ItemStack active = be.getActiveOutput();
-        ItemStack stasis = be.getStasisStack();
-        ItemStack showcase = be.getShowcaseStack();
 
         boolean isPrinting = !active.isEmpty();
-        boolean isShowcase = !isPrinting && stasis.isEmpty() && !showcase.isEmpty();
-        ItemStack shown = isPrinting ? active : (!stasis.isEmpty() ? stasis : showcase);
+        boolean isShowcase = !isPrinting && !be.isHoldingFinished() && !be.getShowcaseStack().isEmpty();
+        ItemStack shown = be.getShownStack();
         PoseStack.Pose p = pose.last();
         if (shown.isEmpty()) {
             HardlightTheme theme = be.getTheme();

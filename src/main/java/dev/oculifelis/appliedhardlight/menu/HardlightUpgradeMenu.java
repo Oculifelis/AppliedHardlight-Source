@@ -82,7 +82,7 @@ public final class HardlightUpgradeMenu extends UpgradeableMenu<UpgradableHardli
     }
 
     public static void onCapacityCardUse(PlayerInteractEvent.RightClickBlock event) {
-        if (event.getUseBlock().isFalse()) return;
+        if (event.getUseBlock().isFalse() || event.getEntity().isSpectator()) return;
         // A plain right-click with a card opens the window; sneak-right-click installs it through AE2's own card use.
         if (event.getEntity().isShiftKeyDown()) return;
         if (AEItems.SPEED_CARD.is(event.getItemStack())

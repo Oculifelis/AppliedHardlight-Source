@@ -74,11 +74,17 @@ public class PrismDyeCardItem extends Item implements IMouseWheelItem {
     /** Runs before the block's own click handling, so a plain right-click dyes any Applied Hardlight block. */
     @Override
     public InteractionResult onItemUseFirst(ItemStack stack, UseOnContext ctx) {
-        return useOn(ctx);
+        return apply(ctx);
     }
 
+    /** A click on a block that takes no theme fails, as with the Color Applicator, so it does not step the theme as a click in the air. */
     @Override
     public InteractionResult useOn(UseOnContext ctx) {
+        InteractionResult result = apply(ctx);
+        return result == InteractionResult.PASS ? InteractionResult.FAIL : result;
+    }
+
+    private static InteractionResult apply(UseOnContext ctx) {
         Level level = ctx.getLevel();
         BlockEntity be = level.getBlockEntity(ctx.getClickedPos());
         ResourceLocation theme = getThemeId(ctx.getItemInHand());

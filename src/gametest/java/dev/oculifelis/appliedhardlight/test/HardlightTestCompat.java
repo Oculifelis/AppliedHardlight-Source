@@ -35,4 +35,11 @@ final class HardlightTestCompat {
                 new ItemStack(planks, 4), false, false);
         return PatternDetailsHelper.decodePattern(encoded, level);
     }
+
+    /** A pattern no machine here can run, so a job on it stays on its CPU until it is canceled or fed by hand. */
+    static ItemStack processingPattern(net.minecraft.world.item.Item in, net.minecraft.world.item.Item out) {
+        return PatternDetailsHelper.encodeProcessingPattern(
+                java.util.List.of(new appeng.api.stacks.GenericStack(appeng.api.stacks.AEItemKey.of(in), 1)),
+                java.util.List.of(new appeng.api.stacks.GenericStack(appeng.api.stacks.AEItemKey.of(out), 1)));
+    }
 }

@@ -10,6 +10,7 @@ import appeng.menu.locator.MenuLocators;
 import appeng.menu.slot.FakeSlot;
 import appeng.util.ConfigInventory;
 import dev.oculifelis.appliedhardlight.block.entity.HoloPedestalBlockEntity;
+import java.util.Objects;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -35,10 +36,7 @@ public final class HoloPedestalMenu extends AEBaseMenu {
         this.host = host;
         this.shown = ConfigInventory.configTypes(1).changeListener(this::onShownChanged).build();
         if (isServerSide()) {
-            AEKey key = host.getConfiguredKey();
-            seeding = true;
-            if (key != null) shown.setStack(0, new GenericStack(key, 0));
-            seeding = false;
+            showHostStack();
         }
         addSlot(new FakeSlot(shown.createMenuWrapper(), 0), SlotSemantics.CONFIG);
         createPlayerInventorySlots(inventory);
@@ -50,6 +48,15 @@ public final class HoloPedestalMenu extends AEBaseMenu {
         }
     }
 
+    /** The slot follows the pedestal, which another player's window or a click on the pedestal may have changed. */
+    private void showHostStack() {
+        AEKey key = host.getConfiguredKey();
+        if (Objects.equals(key, shown.getKey(0))) return;
+        seeding = true;
+        shown.setStack(0, key == null ? null : new GenericStack(key, 0));
+        seeding = false;
+    }
+
     private void onShownChanged() {
         if (seeding || !isServerSide()) return;
         host.setDisplayKeyDirect(shown.getKey(0));
@@ -57,7 +64,10 @@ public final class HoloPedestalMenu extends AEBaseMenu {
 
     @Override
     public void broadcastChanges() {
-        if (isServerSide()) craftable = host.canRequestCraft();
+        if (isServerSide()) {
+            craftable = host.canRequestCraft();
+            showHostStack();
+        }
         super.broadcastChanges();
     }
 

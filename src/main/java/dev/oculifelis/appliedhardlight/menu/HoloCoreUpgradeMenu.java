@@ -9,6 +9,7 @@ import appeng.menu.implementations.UpgradeableMenu;
 import appeng.menu.slot.FakeSlot;
 import appeng.util.ConfigInventory;
 import dev.oculifelis.appliedhardlight.block.entity.HoloCoreBlockEntity;
+import java.util.Objects;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -39,13 +40,19 @@ public final class HoloCoreUpgradeMenu extends UpgradeableMenu<HoloCoreBlockEnti
         HoloCoreBlockEntity host = getHost();
         showcase = ConfigInventory.configTypes(1).supportedType(AEKeyType.items()).changeListener(this::onShowcaseChanged).build();
         if (isServerSide()) {
-            seeding = true;
-            AEItemKey key = AEItemKey.of(host.getShowcaseStack());
-            if (key != null) showcase.setStack(0, new GenericStack(key, 0));
-            seeding = false;
+            showHostShowcase();
         }
         addSlot(new FakeSlot(showcase.createMenuWrapper(), 0), SlotSemantics.CONFIG);
         addSlot(new FinishedSlot(host, getPlayerInventory().player), SlotSemantics.MACHINE_OUTPUT);
+    }
+
+    /** The slot follows the core, which another player's window may have changed. */
+    private void showHostShowcase() {
+        AEItemKey key = AEItemKey.of(getHost().getShowcaseStack());
+        if (Objects.equals(key, showcase.getKey(0))) return;
+        seeding = true;
+        showcase.setStack(0, key == null ? null : new GenericStack(key, 0));
+        seeding = false;
     }
 
     private void onShowcaseChanged() {
@@ -55,7 +62,10 @@ public final class HoloCoreUpgradeMenu extends UpgradeableMenu<HoloCoreBlockEnti
 
     @Override
     public void broadcastChanges() {
-        if (isServerSide()) showingJob = getHost().isShowingJob();
+        if (isServerSide()) {
+            showingJob = getHost().isShowingJob();
+            showHostShowcase();
+        }
         super.broadcastChanges();
     }
 
