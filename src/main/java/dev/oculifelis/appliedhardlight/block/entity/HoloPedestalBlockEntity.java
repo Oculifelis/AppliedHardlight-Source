@@ -20,6 +20,8 @@ import dev.oculifelis.appliedhardlight.data.KeyColors;
 import dev.oculifelis.appliedhardlight.registry.AHBlockEntities;
 import dev.oculifelis.appliedhardlight.registry.AHTags;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -104,7 +106,8 @@ public class HoloPedestalBlockEntity extends AbstractHardlightGridBE implements 
 
     /** Client-side guess of whether {@link #handleRightClick} uses the click, from synced state only. */
     public boolean wouldHandle(ItemStack held, boolean sneaking) {
-        if (held.isEmpty()) return false;
+        // A wrench is never shown: the click goes on to the window, as on AE2 machines.
+        if (held.isEmpty() || AHTags.isWrench(held)) return false;
         if (getConfiguredKey() == null) return true;
         return !displayItem.isEmpty() && ItemStack.isSameItemSameComponents(displayItem, held);
     }
@@ -115,7 +118,7 @@ public class HoloPedestalBlockEntity extends AbstractHardlightGridBE implements 
         if (level.isClientSide()) return wouldHandle(held, sneaking);
         IGrid grid = mainNode.getGrid();
 
-        if (held.isEmpty()) return false;
+        if (held.isEmpty() || AHTags.isWrench(held)) return false;
 
         if (getConfiguredKey() == null) {
             // A filled container (a bucket, an essentia phial, any add-on container) shows what is inside; the
@@ -136,8 +139,8 @@ public class HoloPedestalBlockEntity extends AbstractHardlightGridBE implements 
         if (grid != null && mainNode.isActive() && !displayItem.isEmpty() && ItemStack.isSameItemSameComponents(displayItem, held)) {
             AEItemKey key = AEItemKey.of(held);
             if (key != null) {
-                long inserted = grid.getStorageService().getInventory().insert(
-                        key, held.getCount(), Actionable.MODULATE, IActionSource.ofPlayer(player, this));
+                long inserted = StorageHelper.poweredInsert(grid.getEnergyService(), grid.getStorageService().getInventory(),
+                        key, held.getCount(), IActionSource.ofPlayer(player, this));
                 if (inserted > 0) {
                     held.shrink((int) inserted);
                     level.playSound(null, worldPosition, SoundEvents.ITEM_PICKUP, SoundSource.BLOCKS, 0.4f, 1.3f);
@@ -184,8 +187,8 @@ public class HoloPedestalBlockEntity extends AbstractHardlightGridBE implements 
         if (key instanceof AEItemKey itemKey) {
             // As AE2's Conversion Monitor: a left-click takes a stack, a sneak-left-click takes one.
             int want = player.isShiftKeyDown() ? 1 : itemKey.getMaxStackSize();
-            long extracted = grid.getStorageService().getInventory().extract(
-                    itemKey, want, Actionable.MODULATE, IActionSource.ofPlayer(player, this));
+            long extracted = StorageHelper.poweredExtraction(grid.getEnergyService(), grid.getStorageService().getInventory(),
+                    itemKey, want, IActionSource.ofPlayer(player, this));
             if (extracted > 0) {
                 ItemStack out = itemKey.toStack((int) extracted);
                 if (!player.getInventory().add(out)) player.drop(out, false);
@@ -254,6 +257,14 @@ public class HoloPedestalBlockEntity extends AbstractHardlightGridBE implements 
         output.putBoolean("Craftable", craftable);
         ValueOutput.ValueOutputList links = output.childrenList("ActiveLinks");
         for (ICraftingLink activeLink : activeLinks) activeLink.writeToNBT(links.addChild());
+    }
+
+    /** Clients have no use for the running crafting links. */
+    @Override
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        CompoundTag tag = super.getUpdateTag(registries);
+        tag.remove("ActiveLinks");
+        return tag;
     }
 
     @Override

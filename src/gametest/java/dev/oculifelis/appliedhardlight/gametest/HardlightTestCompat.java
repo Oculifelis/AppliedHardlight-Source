@@ -27,4 +27,16 @@ final class HardlightTestCompat {
                 new ItemStack(Items.OAK_PLANKS, 4), false, false);
         return PatternDetailsHelper.decodePattern(encoded, level);
     }
+
+    static IPatternDetails planksPattern(ServerLevel level, String recipe, net.minecraft.world.item.Item log, net.minecraft.world.item.Item planks) {
+        RecipeHolder<?> holder = level.recipeAccess()
+                .byKey(ResourceKey.create(Registries.RECIPE, Identifier.withDefaultNamespace(recipe))).orElse(null);
+        if (holder == null || !(holder.value() instanceof CraftingRecipe)) return null;
+        ItemStack[] in = new ItemStack[9];
+        java.util.Arrays.fill(in, ItemStack.EMPTY);
+        in[0] = new ItemStack(log);
+        ItemStack encoded = PatternDetailsHelper.encodeCraftingPattern((RecipeHolder<CraftingRecipe>) holder, in,
+                new ItemStack(planks, 4), false, false);
+        return PatternDetailsHelper.decodePattern(encoded, level);
+    }
 }

@@ -37,6 +37,7 @@ import org.jetbrains.annotations.Nullable;
  * the front) record a neighbouring panel on the same wall, so joined panels drop their bezel between them.
  * The four corner flags mark an inside corner: both neighbours on that corner's sides are panels but the diagonal one
  * is not, so a one pixel bezel piece closes the gap where the two bezels around the corner meet.
+ * Left-clicks on the screen face go through {@link HoloSignClicks}.
  */
 public class HoloSignBlock extends BaseEntityBlock {
     public static final MapCodec<HoloSignBlock> CODEC = simpleCodec(HoloSignBlock::new);
@@ -140,7 +141,7 @@ public class HoloSignBlock extends BaseEntityBlock {
 
     @Override
     protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
-        if (level.getBlockEntity(pos) instanceof HoloSignBlockEntity be && be.handleRightClick(player, stack, player.isShiftKeyDown())) {
+        if (level.getBlockEntity(pos) instanceof HoloSignBlockEntity be && be.onUseItemOn(stack, player)) {
             return InteractionResult.SUCCESS;
         }
         return InteractionResult.TRY_WITH_EMPTY_HAND;
@@ -148,15 +149,20 @@ public class HoloSignBlock extends BaseEntityBlock {
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (level.getBlockEntity(pos) instanceof HoloSignBlockEntity be && be.handleRightClick(player, ItemStack.EMPTY, player.isShiftKeyDown())) {
+        if (level.getBlockEntity(pos) instanceof HoloSignBlockEntity be && be.onUseWithoutItem(player)) {
             return InteractionResult.SUCCESS;
         }
         return InteractionResult.PASS;
     }
 
+    /** Structures and other placed-by-template copies turn the block with them. */
     @Override
-    protected void attack(BlockState state, Level level, BlockPos pos, Player player) {
-        if (!level.isClientSide() && level.getBlockEntity(pos) instanceof HoloSignBlockEntity be) be.handleLeftClick(player);
-        super.attack(state, level, pos, player);
+    protected BlockState rotate(BlockState state, net.minecraft.world.level.block.Rotation rotation) {
+        return state.setValue(FACING, rotation.rotate(state.getValue(FACING)));
+    }
+
+    @Override
+    protected BlockState mirror(BlockState state, net.minecraft.world.level.block.Mirror mirror) {
+        return state.rotate(mirror.getRotation(state.getValue(FACING)));
     }
 }

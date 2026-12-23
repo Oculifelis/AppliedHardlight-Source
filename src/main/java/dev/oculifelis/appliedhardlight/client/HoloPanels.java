@@ -97,10 +97,6 @@ public final class HoloPanels {
         pose.popPose();
     }
 
-    public static String label(long amount) {
-        return HoloStock.format(amount);
-    }
-
     /** Small rising/falling triangle or a steady dash, centred on (x, y). */
     public static void trend(PoseStack.Pose p, VertexConsumer vc, int trend, double x, double y, double z, double r) {
         if (trend > 0) {
@@ -113,6 +109,24 @@ public final class HoloPanels {
             int c = HardlightVfx.rgba(STEADY, 0.8f);
             HardlightVfx.quad(p, vc, x - r, y - r * 0.15, z, x + r, y - r * 0.15, z, x + r, y + r * 0.15, z, x - r, y + r * 0.15, z, c);
         }
+    }
+
+    /**
+     * AE2's locked monitor marker around a panel centred on (x, y), for {@link HardlightVfx#MONITOR_LOCK}: the four bars
+     * of AE2's texture at their own size, moved out to clear a sign's bigger icon and count.
+     */
+    public static void lock(PoseStack.Pose p, VertexConsumer vc, double x, double y, double z, int argb) {
+        double in = 6 * HardlightVfx.PX, out = 7 * HardlightVfx.PX, half = 2 * HardlightVfx.PX;
+        lockBar(p, vc, x - half, y + in, x + half, y + out, z, 6, 3, 10, 4, argb);
+        lockBar(p, vc, x - half, y - out, x + half, y - in, z, 6, 12, 10, 13, argb);
+        lockBar(p, vc, x - out, y - half, x - in, y + half, z, 3, 6, 4, 10, argb);
+        lockBar(p, vc, x + in, y - half, x + out, y + half, z, 12, 6, 13, 10, argb);
+    }
+
+    /** One bar, from texture pixels (u0, v0) to (u1, v1) of the 16 pixel texture. */
+    private static void lockBar(PoseStack.Pose p, VertexConsumer vc, double x0, double y0, double x1, double y1, double z,
+                                int u0, int v0, int u1, int v1, int argb) {
+        HardlightVfx.texturedQuad(p, vc, x0, y0, x1, y1, z, u0 / 16f, v0 / 16f, u1 / 16f, v1 / 16f, argb);
     }
 
     /** Flat rectangle facing +z, corners counter-clockwise from the bottom left. */

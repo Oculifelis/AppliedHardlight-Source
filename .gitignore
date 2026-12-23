@@ -8,3 +8,5 @@ run-gametest/
 *.iml
 .vscode/
 .DS_Store
+
+# private tool notes

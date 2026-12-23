@@ -3,6 +3,7 @@ package dev.oculifelis.appliedhardlight.client.renderer;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import dev.oculifelis.appliedhardlight.block.entity.HoloPedestalBlockEntity;
+import dev.oculifelis.appliedhardlight.block.entity.HoloStock;
 import dev.oculifelis.appliedhardlight.client.DisplayFx;
 import dev.oculifelis.appliedhardlight.client.HardlightVfx;
 import dev.oculifelis.appliedhardlight.client.KeyRender;
@@ -82,7 +83,7 @@ public class HoloPedestalBER implements BlockEntityRenderer<HoloPedestalBlockEnt
                     .updateForTopItem(s.displayItem, item, ItemDisplayContext.FIXED, be.getLevel(), null, 0);
         }
 
-        String label = fluid != Fluids.EMPTY ? formatFluid(be.getCachedAmount()) : formatCount(be.getCachedAmount());
+        String label = HoloStock.format(be.getConfiguredKey(), be.getCachedAmount());
         if (be.isCraftable()) {
             label = be.getCachedAmount() == 0 ? "[CRAFT]" : label + " [+]";
         }
@@ -158,17 +159,5 @@ public class HoloPedestalBER implements BlockEntityRenderer<HoloPedestalBlockEnt
                     false, Font.DisplayMode.NORMAL, HardlightVfx.fullBright(), color, 0x66000000, 0);
             pose.popPose();
         }
-    }
-
-    private static String formatCount(long v) {
-        if (v >= 1_000_000) return String.format("%.1fM", v / 1_000_000.0);
-        if (v >= 1_000) return String.format("%.1fk", v / 1_000.0);
-        return Long.toString(v);
-    }
-
-    private static String formatFluid(long mb) {
-        if (mb >= 1_000_000) return String.format("%.1fk B", mb / 1_000_000.0);
-        if (mb >= 1_000) return String.format("%.1f B", mb / 1_000.0);
-        return mb + " mB";
     }
 }

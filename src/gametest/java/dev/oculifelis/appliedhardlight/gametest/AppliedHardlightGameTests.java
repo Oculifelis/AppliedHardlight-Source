@@ -34,11 +34,13 @@ import net.minecraft.gametest.framework.FunctionGameTestInstance;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.TestData;
 import net.minecraft.gametest.framework.TestEnvironmentDefinition;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
@@ -47,9 +49,17 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 
+/** The GameTests, a second mod loaded only by the test runs and never part of the jar. */
+@Mod(AppliedHardlightGameTests.TEST_ID)
 public final class AppliedHardlightGameTests {
+    static final String TEST_ID = "appliedhardlight_test";
+
+    private static Identifier testId(String path) {
+        return Identifier.fromNamespaceAndPath(TEST_ID, path);
+    }
+
     private static final DeferredRegister<Consumer<GameTestHelper>> FUNCTIONS =
-            DeferredRegister.create(Registries.TEST_FUNCTION, AppliedHardlightMod.MOD_ID);
+            DeferredRegister.create(Registries.TEST_FUNCTION, TEST_ID);
     private static final Map<String, Consumer<GameTestHelper>> TESTS = new LinkedHashMap<>();
     private static final Map<String, Integer> TIMEOUTS = new java.util.HashMap<>();
 
@@ -98,6 +108,43 @@ public final class AppliedHardlightGameTests {
         build("holo_signs_join_and_show_stock", BuildTests::holoSignsJoinAndShowStock, 260);
         build("holo_sign_inside_corners_and_shapes", BuildTests::holoSignInsideCornersAndShapes, 100);
         build("channel_use_matches_ae2", BuildTests::channelUse, 60);
+        build("holo_core_waits_when_blocked_and_fires_craft_event", NextTests::holoCoreWaitsWhenBlockedAndFiresCraftEvent, 120);
+        build("broken_beam_leaves_mirrors_dark", NextTests::brokenBeamLeavesMirrorsDark, 100);
+        build("beam_culling_measures_the_path", NextTests::beamCullingMeasuresThePath, 20);
+        build("bridge_claims_wait_by_chunk", NextTests::bridgeClaimsWaitByChunk, 20);
+        build("advancements_hang_off_the_root", NextTests::advancementsHangOffTheRoot, 20);
+        build("holo_signs_follow_ad_hoc_channel_limit", NextTests::holoSignsFollowAdHocChannelLimit, 200);
+        build("crossing_barriers_keep_the_first_owner", AuditTests::crossingBarriersKeepTheFirstOwner, 200);
+        build("unchanged_machines_send_nothing", AuditTests::unchangedMachinesSendNothing, 60);
+        build("large_room_search_reads_each_block_once", AuditTests::largeRoomSearchReadsEachBlockOnce, 200);
+        build("amounts_read_as_in_ae2", AuditTests::amountsReadAsInAe2, 20);
+        build("quoted_switches_fall_back_to_default", AuditTests::quotedSwitchesFallBackToDefault, 20);
+        build("finished_craft_is_never_copied", AuditTests::finishedCraftIsNeverCopied, 120);
+        build("display_slots_never_make_items", AuditTests::displaySlotsNeverMakeItems, 120);
+        build("refused_clicks_leave_machines_alone", ClaimTests::refusedClicksLeaveMachinesAlone, 40);
+        build("allowed_wrench_takes_the_machine_and_its_contents", ClaimTests::allowedWrenchTakesTheMachineAndItsContents, 40);
+        build("refused_sign_click_takes_nothing", ClaimTests::refusedSignClickTakesNothing, 100);
+        build("route_clicks", SlotRouteTests::routeClicks, 200);
+        build("route_shift_click", SlotRouteTests::routeShiftClick, 200);
+        build("route_number_and_offhand_keys", SlotRouteTests::routeNumberAndOffhandKeys, 200);
+        build("route_swap_packet", SlotRouteTests::routeSwapPacket, 200);
+        build("route_double_click", SlotRouteTests::routeDoubleClick, 200);
+        build("route_drag", SlotRouteTests::routeDrag, 200);
+        build("route_drop", SlotRouteTests::routeDrop, 200);
+        build("route_middle_click", SlotRouteTests::routeMiddleClick, 200);
+        build("route_inventory_actions", SlotRouteTests::routeInventoryActions, 200);
+        build("route_bundles", SlotRouteTests::routeBundles, 200);
+        build("route_sub_windows", SlotRouteTests::routeSubWindows, 200);
+        build("route_config_packet", SlotRouteTests::routeConfigPacket, 200);
+        build("route_outside", SlotRouteTests::routeOutside, 200);
+        build("route_unpaid", SlotRouteTests::routeUnpaid, 200);
+        build("route_unpowered", SlotRouteTests::routeUnpowered, 200);
+        build("holo_sign_unlocked_clicks", SignTests::unlockedClicks, 200);
+        build("holo_sign_left_clicks", SignTests::leftClicks, 200);
+        build("holo_sign_locked_clicks", SignTests::lockedClicks, 200);
+        build("holo_sign_saves_lock", SignTests::saveAndLoad, 200);
+        build("holo_sign_offline_ignores_clicks", SignTests::offlineSignIgnoresClicks, 100);
+        build("holo_sign_craftable_reads_craft", SignTests::craftableItemReadsCraft, 200);
         if (net.neoforged.fml.ModList.get().isLoaded("appliedthaumaturge")) {
             TESTS.put("applied_thaumaturge_essentia_colors", StackTypeTests::appliedThaumaturgeEssentiaColors);
             TESTS.put("applied_thaumaturge_holo_core_arcs", StackTypeTests::appliedThaumaturgeHoloCoreArcs);
@@ -108,7 +155,7 @@ public final class AppliedHardlightGameTests {
         TESTS.put("feature_guide_hides_switched_off_pages", FeatureSwitchTests::guideHidesSwitchedOffPages);
     }
 
-    public static void init(IEventBus bus) {
+    public AppliedHardlightGameTests(IEventBus bus) {
         TESTS.forEach((name, fn) -> FUNCTIONS.register(name, () -> fn));
         FUNCTIONS.register(bus);
         bus.addListener(AppliedHardlightGameTests::onRegister);
@@ -116,11 +163,11 @@ public final class AppliedHardlightGameTests {
 
     private static void onRegister(RegisterGameTestsEvent event) {
         Holder<TestEnvironmentDefinition<?>> env = event.registerEnvironment(
-                AppliedHardlightMod.id("default"), new TestEnvironmentDefinition.AllOf(List.of()));
+                testId("default"), new TestEnvironmentDefinition.AllOf(List.of()));
         for (String name : TESTS.keySet()) {
-            event.registerTest(AppliedHardlightMod.id(name), new FunctionGameTestInstance(
-                    ResourceKey.create(Registries.TEST_FUNCTION, AppliedHardlightMod.id(name)),
-                    new TestData<>(env, AppliedHardlightMod.id("empty"), TIMEOUTS.getOrDefault(name, 120), 0, true)));
+            event.registerTest(testId(name), new FunctionGameTestInstance(
+                    ResourceKey.create(Registries.TEST_FUNCTION, testId(name)),
+                    new TestData<>(env, testId("empty"), TIMEOUTS.getOrDefault(name, 120), 0, true)));
         }
     }
 

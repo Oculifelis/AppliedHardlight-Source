@@ -32,7 +32,7 @@ public class HoloSignBER implements BlockEntityRenderer<HoloSignBlockEntity, Hol
     public static final class State extends BlockEntityRenderState {
         float yRot;
         int core, glow;
-        boolean single, screen, scrollBar;
+        boolean single, screen, scrollBar, online, locked;
         final HoloPanels.Cell item = new HoloPanels.Cell();
         int trend;
         int width, height, page, pages;
@@ -54,16 +54,20 @@ public class HoloSignBER implements BlockEntityRenderer<HoloSignBlockEntity, Hol
         BlockEntityRenderer.super.extractRenderState(be, s, partialTick, camera, breakProgress);
         s.single = false;
         s.screen = false;
+        s.locked = false;
         Level level = be.getLevel();
         if (level == null) return;
         Direction facing = be.getBlockState().getValue(HoloSignBlock.FACING);
         s.yRot = -facing.toYRot();
         s.core = be.getTheme().coreColor();
         s.glow = be.getTheme().glowColor();
+        s.locked = be.isLocked();
         if (be.getKey() != null) {
             s.single = true;
+            // As on an AE2 monitor, nothing shows without power and a channel, and an empty stock that can be crafted reads Craft.
+            s.online = be.isOnline();
             HoloPanels.extract(s.item.icon, be.getKey(), level);
-            s.item.label = HoloPanels.label(be.getAmount());
+            s.item.label = be.getAmount() == 0 && be.canCraft() ? "Craft" : HoloStock.format(be.getKey(), be.getAmount());
             s.trend = be.getTrend();
         } else if (be.isScreenOrigin()) {
             int w = be.getScreenWidth(), h = be.getScreenHeight();
@@ -84,27 +88,30 @@ public class HoloSignBER implements BlockEntityRenderer<HoloSignBlockEntity, Hol
             for (int i = 0; i < shown; i++) {
                 HoloStock.Line line = lines.get(first + i);
                 HoloPanels.extract(s.cells.get(i).icon, line.key(), level);
-                s.cells.get(i).label = HoloPanels.label(line.amount());
+                s.cells.get(i).label = HoloStock.format(line.key(), line.amount());
             }
         }
     }
 
     @Override
     public void submit(State s, PoseStack pose, SubmitNodeCollector collector, CameraRenderState camera) {
-        if (!s.single && !s.screen) return;
+        if (!s.single && !s.screen && !s.locked) return;
         pose.pushPose();
         pose.translate(0.5, 0.5, 0.5);
         pose.mulPose(Axis.YP.rotationDegrees(s.yRot));
         if (s.single) {
-            HoloPanels.icon(s.item.icon, 0, 0.1, FACE + 0.02, 0.48f, pose, collector);
-            HoloPanels.count(font, s.item.label, 0, -0.25, FACE + 0.01, 0.15f, s.core, pose, collector);
+            boolean online = s.online;
+            if (online) {
+                HoloPanels.icon(s.item.icon, 0, 0.1, FACE + 0.02, 0.48f, pose, collector);
+                HoloPanels.count(font, s.item.label, 0, -0.25, FACE + 0.01, 0.15f, s.core, pose, collector);
+            }
             int trend = s.trend, glow = s.glow;
             collector.submitCustomGeometry(pose, HardlightVfx.GLOW, (p, vc) -> {
-                HoloPanels.trend(p, vc, trend, 0.3, 0.32, FACE + 0.01, 0.06);
+                if (online) HoloPanels.trend(p, vc, trend, 0.3, 0.32, FACE + 0.01, 0.06);
                 // A thin frame keeps a one item sign apart from a screen or other signs beside it.
                 HoloPanels.frame(p, vc, -0.47, -0.47, 0.47, 0.47, FACE + 0.003, 0.02, HardlightVfx.rgba(glow, 0.55f));
             });
-        } else {
+        } else if (s.screen) {
             int w = s.width, h = s.height;
             for (int i = 0; i < s.cells.size(); i++) {
                 HoloPanels.Cell cell = s.cells.get(i);
@@ -124,6 +131,10 @@ public class HoloSignBER implements BlockEntityRenderer<HoloSignBlockEntity, Hol
                     HoloPanels.rect(p, vc, x0, t0, x1, t1, FACE + 0.008, HardlightVfx.rgba(HardlightVfx.whiten(glow, 0.4f), 0.9f));
                 });
             }
+        }
+        if (s.locked) {
+            int lock = HardlightVfx.rgba(s.glow, 0.95f);
+            collector.submitCustomGeometry(pose, HardlightVfx.MONITOR_LOCK, (p, vc) -> HoloPanels.lock(p, vc, 0, 0, FACE + 0.01, lock));
         }
         pose.popPose();
     }

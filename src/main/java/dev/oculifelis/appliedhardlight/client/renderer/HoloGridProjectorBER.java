@@ -69,7 +69,7 @@ public class HoloGridProjectorBER implements BlockEntityRenderer<HoloGridProject
             HoloStock.Line line = lines.get(page * perPage + i);
             HoloPanels.Cell cell = new HoloPanels.Cell();
             HoloPanels.extract(cell.icon, line.key(), level);
-            cell.label = HoloPanels.label(line.amount());
+            cell.label = HoloStock.format(line.key(), line.amount());
             s.cells.add(cell);
         }
     }

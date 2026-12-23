@@ -21,11 +21,11 @@ public enum AHFeatures {
     APPLIED_THAUMATURGE_COMPAT("applied_thaumaturge_compat", AHConfig.APPLIED_THAUMATURGE_COMPAT, "appliedthaumaturge", false);
 
     private final String key;
-    private final ModConfigSpec.BooleanValue value;
+    private final ModConfigSpec.ConfigValue<Boolean> value;
     @Nullable private final String requiredMod;
     private final boolean guidePack;
 
-    AHFeatures(String key, ModConfigSpec.BooleanValue value, @Nullable String requiredMod, boolean guidePack) {
+    AHFeatures(String key, ModConfigSpec.ConfigValue<Boolean> value, @Nullable String requiredMod, boolean guidePack) {
         this.key = key;
         this.value = value;
         this.requiredMod = requiredMod;

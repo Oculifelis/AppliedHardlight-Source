@@ -146,6 +146,19 @@ public class HardlightEmitterBlockEntity extends UpgradableHardlightGridBE {
     }
 
     public boolean isBeamActive() { return beamActive; }
+    /** True when any straight segment of the path passes within {@code max} blocks of the point (beam culling). */
+    public static boolean pathWithin(List<BlockPos> path, net.minecraft.world.phys.Vec3 camera, double max) {
+        double maxSq = max * max;
+        for (int i = 0; i + 1 < path.size(); i++) {
+            var a = net.minecraft.world.phys.Vec3.atCenterOf(path.get(i));
+            var ab = net.minecraft.world.phys.Vec3.atCenterOf(path.get(i + 1)).subtract(a);
+            double len = ab.lengthSqr();
+            double t = len < 1.0E-6 ? 0.0 : Math.max(0.0, Math.min(1.0, camera.subtract(a).dot(ab) / len));
+            if (a.add(ab.scale(t)).distanceToSqr(camera) <= maxSq) return true;
+        }
+        return false;
+    }
+
     public List<BlockPos> getResolvedPath() { return resolvedPath; }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, HardlightEmitterBlockEntity be) {
@@ -175,6 +188,7 @@ public class HardlightEmitterBlockEntity extends UpgradableHardlightGridBE {
         BlockPos curr = worldPosition;
         BlockPos next = nextHopPos;
         HardlightEmitterBlockEntity targetEmitter = null;
+        List<FluixMirrorBlockEntity> mirrors = new ArrayList<>();
 
         for (int hop = 0; hop <= maxHops; hop++) {
             if (next == null || next.equals(curr) || path.contains(next)) break;
@@ -188,7 +202,7 @@ public class HardlightEmitterBlockEntity extends UpgradableHardlightGridBE {
                 targetEmitter = other;
                 break;
             } else if (be instanceof FluixMirrorBlockEntity mirror) {
-                mirror.setLit(themeId);
+                mirrors.add(mirror);
                 curr = next;
                 next = mirror.getNextTargetPos();
             } else {
@@ -197,7 +211,7 @@ public class HardlightEmitterBlockEntity extends UpgradableHardlightGridBE {
         }
 
         boolean wasActive = beamActive;
-        boolean pathChanged = !path.equals(resolvedPath);
+        List<BlockPos> before = List.copyOf(resolvedPath);
 
         if (targetEmitter != null && targetEmitter.getMainNode().isReady()) {
             IGridNode nodeA = mainNode.getNode();
@@ -216,6 +230,8 @@ public class HardlightEmitterBlockEntity extends UpgradableHardlightGridBE {
                 beamActive = true;
                 resolvedPath.clear();
                 resolvedPath.addAll(path);
+                // mirrors light only once the whole route reaches a receiver
+                for (FluixMirrorBlockEntity m : mirrors) m.setLit(themeId);
                 double len = estimatePathLength();
                 mainNode.setIdlePowerUsage(AHConfig.EMITTER_BASE_POWER.get() + len * AHConfig.EMITTER_POWER_PER_BLOCK.get());
             } else {
@@ -231,7 +247,8 @@ public class HardlightEmitterBlockEntity extends UpgradableHardlightGridBE {
             mainNode.setIdlePowerUsage(AHConfig.EMITTER_BASE_POWER.get());
         }
 
-        if (wasActive != beamActive || pathChanged) syncToClient();
+        // compare what clients see; an unresolved attempt always differs from the cleared path
+        if (wasActive != beamActive || !before.equals(resolvedPath)) syncToClient();
     }
 
     private static boolean alreadyConnected(IGridNode a, IGridNode b) {

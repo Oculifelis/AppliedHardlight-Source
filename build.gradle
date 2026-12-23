@@ -17,6 +17,18 @@ repositories {
     mavenCentral()
 }
 
+// GameTests: a second mod, appliedhardlight_test, loaded only by the test runs. Never part of the jar.
+sourceSets {
+    gametest {
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += sourceSets.main.output
+    }
+}
+configurations {
+    gametestImplementation.extendsFrom implementation
+    gametestRuntimeOnly.extendsFrom runtimeOnly
+}
+
 dependencies {
     implementation "org.appliedenergistics:appliedenergistics2:26.1.13-beta"
     runtimeOnly "org.appliedenergistics:guideme:26.1.17-beta"
@@ -37,19 +49,19 @@ neoForge {
         gameTestServer {
             type = 'gameTestServer'
             gameDirectory = project.file('run/gametest')
-            systemProperty 'neoforge.enabledGameTestNamespaces', 'appliedhardlight'
+            systemProperty 'neoforge.enabledGameTestNamespaces', 'appliedhardlight_test'
         }
         gameTestServerOff {
             type = 'gameTestServer'
             gameDirectory = project.file('run/gametest-off')
-            systemProperty 'neoforge.enabledGameTestNamespaces', 'appliedhardlight'
+            systemProperty 'neoforge.enabledGameTestNamespaces', 'appliedhardlight_test'
             systemProperty 'appliedhardlight.expectAllOff', 'true'
         }
         // Every GameTest again with Applied Thaumaturge and its needs in run/gametest-compat/mods (see copyCompatMods).
         gameTestServerCompat {
             type = 'gameTestServer'
             gameDirectory = project.file('run/gametest-compat')
-            systemProperty 'neoforge.enabledGameTestNamespaces', 'appliedhardlight'
+            systemProperty 'neoforge.enabledGameTestNamespaces', 'appliedhardlight_test'
             systemProperty 'appliedhardlight.expectCompat', 'true'
         }
         configureEach {
@@ -61,7 +73,16 @@ neoForge {
         "${mod_id}" {
             sourceSet(sourceSets.main)
         }
+        appliedhardlight_test {
+            sourceSet(sourceSets.gametest)
+        }
     }
+}
+neoForge.addModdingDependenciesTo(sourceSets.gametest)
+neoForge.runs.client.loadedMods = [neoForge.mods.appliedhardlight]
+neoForge.runs.server.loadedMods = [neoForge.mods.appliedhardlight]
+[neoForge.runs.gameTestServer, neoForge.runs.gameTestServerOff, neoForge.runs.gameTestServerCompat].each {
+    it.loadedMods = [neoForge.mods.appliedhardlight, neoForge.mods.appliedhardlight_test]
 }
 
 // Writes an appliedhardlight-common.toml with every switch off into the off run before it starts.

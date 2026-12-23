@@ -1,6 +1,8 @@
 package dev.oculifelis.appliedhardlight.block.entity;
 
 import appeng.api.config.Actionable;
+import appeng.crafting.CraftingEvent;
+import net.minecraft.world.SimpleContainer;
 import appeng.api.config.PowerMultiplier;
 import appeng.api.crafting.IPatternDetails;
 import appeng.api.crafting.PatternDetailsHelper;
@@ -9,6 +11,7 @@ import appeng.api.implementations.blockentities.PatternContainerGroup;
 import appeng.api.inventories.InternalInventory;
 import appeng.api.inventories.ItemTransfer;
 import appeng.api.stacks.KeyCounter;
+import appeng.api.storage.StorageHelper;
 import appeng.api.upgrades.IUpgradeInventory;
 import appeng.api.upgrades.IUpgradeableObject;
 import appeng.api.upgrades.UpgradeInventories;
@@ -16,6 +19,8 @@ import appeng.blockentity.crafting.IMolecularAssemblerSupportedPattern;
 import appeng.core.definitions.AEItems;
 import dev.oculifelis.appliedhardlight.config.AHConfig;
 import net.minecraft.core.Direction;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.Containers;
 import net.minecraft.world.item.crafting.CraftingInput;
 import java.util.Arrays;
@@ -141,6 +146,7 @@ public class HoloCoreBlockEntity extends AbstractHardlightGridBE implements IUpg
 
     private void tickCrafting(Level level) {
         if (!heldOutputs.isEmpty()) {
+            // Offered again every tick, as AE2's Molecular Assembler stays awake on a 1-tick rate while its output waits.
             pushHeldOutputs(level);
             return;
         }
@@ -174,6 +180,8 @@ public class HoloCoreBlockEntity extends AbstractHardlightGridBE implements IUpg
         ItemStack out = plan.assemble(input, level);
         if (!out.isEmpty()) {
             out.onCraftedBySystem(level);
+            // same NeoForge item-crafted event AE2's Molecular Assembler fires, with the real inputs
+            CraftingEvent.fireAutoCraftingEvent(level, plan, out.copy(), new SimpleContainer(input.items().toArray(ItemStack[]::new)));
             heldOutputs.add(out);
             for (ItemStack rest : plan.getRemainingItems(input)) {
                 if (!rest.isEmpty()) heldOutputs.add(rest.copy());
@@ -185,16 +193,21 @@ public class HoloCoreBlockEntity extends AbstractHardlightGridBE implements IUpg
         plan = null;
         planStack = ItemStack.EMPTY;
         craftProgress = 0.0f;
+        setChanged();
         pushHeldOutputs(level);
+    }
+
+    public int getHeldOutputCount() {
+        return heldOutputs.size();
     }
 
     /**
      * Results go back only to the face the pattern came from, as with a Molecular Assembler. What does not fit
      * waits here and is offered to that face again on later ticks.
      */
-    private void pushHeldOutputs(Level level) {
+    private boolean pushHeldOutputs(Level level) {
         ItemTransfer target = InternalInventory.wrapExternal(level, worldPosition.relative(pushDirection), pushDirection.getOpposite());
-        if (target == null) return;
+        if (target == null) return false;
         boolean moved = false;
         for (int i = 0; i < heldOutputs.size(); i++) {
             ItemStack stack = heldOutputs.get(i);
@@ -207,6 +220,7 @@ public class HoloCoreBlockEntity extends AbstractHardlightGridBE implements IUpg
             heldOutputs.removeIf(ItemStack::isEmpty);
             setChanged();
         }
+        return moved;
     }
 
     @Override
@@ -354,6 +368,15 @@ public class HoloCoreBlockEntity extends AbstractHardlightGridBE implements IUpg
         return !activeOutput.isEmpty();
     }
 
+    /** Whether ME storage can pay out the finished item right now, with the power for it. */
+    public boolean canTakeFinished(Player player) {
+        if (level == null || level.isClientSide() || stasisStack.isEmpty()) return false;
+        IGrid grid = mainNode.getGrid();
+        return grid != null && mainNode.isActive() && KeyDisplay.keyOf(stasisStack) instanceof AEItemKey key
+                && StorageHelper.poweredExtraction(grid.getEnergyService(), grid.getStorageService().getInventory(), key, 1,
+                        IActionSource.ofPlayer(player, this), Actionable.SIMULATE) > 0;
+    }
+
     /**
      * The window's finished-craft slot: hands the player one of the finished item from ME storage and clears the
      * hologram. Without an active channel the item stays in stasis for later.
@@ -365,11 +388,14 @@ public class HoloCoreBlockEntity extends AbstractHardlightGridBE implements IUpg
         ItemStack out = ItemStack.EMPTY;
         // Only items can be handed out; any other finished stack type just clears.
         if (KeyDisplay.keyOf(stasisStack) instanceof AEItemKey key) {
-            long extracted = grid.getStorageService().getInventory().extract(
-                    key, 1, Actionable.MODULATE, IActionSource.ofPlayer(player, this));
+            long extracted = StorageHelper.poweredExtraction(grid.getEnergyService(), grid.getStorageService().getInventory(),
+                    key, 1, IActionSource.ofPlayer(player, this));
             if (extracted > 0) {
                 out = key.toStack((int) extracted);
                 level.playSound(null, worldPosition, SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.BLOCKS, 0.6f, 1.4f);
+            } else if (grid.getStorageService().getInventory().extract(key, 1, Actionable.SIMULATE, IActionSource.ofPlayer(player, this)) > 0) {
+                // Still in storage, only the power is missing: it waits here for later.
+                return ItemStack.EMPTY;
             }
         }
         stasisStack = ItemStack.EMPTY;
@@ -473,6 +499,15 @@ public class HoloCoreBlockEntity extends AbstractHardlightGridBE implements IUpg
         List<ItemStack> held = new ArrayList<>();
         for (ItemStack s : heldOutputs) if (!s.isEmpty()) held.add(s);
         output.store("HeldOutputs", ItemStack.CODEC.listOf(), held);
+    }
+
+    /** The craft under way for a Pattern Provider is server business; clients only draw the shown job. */
+    @Override
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        CompoundTag tag = super.getUpdateTag(registries);
+        for (String key : new String[]{"CraftPattern", "CraftGrid", "CraftProgress", "PushDirection", "HeldOutputs"}) tag.remove(key);
+        for (int i = 0; i < craftGrid.length; i++) tag.remove("CraftGrid" + i);
+        return tag;
     }
 
     @Override

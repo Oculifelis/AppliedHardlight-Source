@@ -11,6 +11,7 @@ import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.dimension.DimensionType;
@@ -21,25 +22,60 @@ import net.minecraft.world.level.storage.SavedDataStorage;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 
 import java.nio.file.Files;
-import java.nio.file.Path;
+import java.nio.file.Path;import org.jetbrains.annotations.Nullable;
+
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 /** Shared ownership of projected cells in this dimension, including cells in unloaded chunks. */
 public final class BridgeClaims extends SavedData {
+    /** Owners of each cell in the order they claimed it: the first one decides what the cell is. */
     private final Map<BlockPos, Set<BlockPos>> ownersByTile = new HashMap<>();
-    private final Set<BlockPos> pendingRemoval = new HashSet<>();
+    /** Released tiles in chunks that were not loaded, kept by chunk so the tick checks one entry per chunk. */
+    private final Map<Long, Set<BlockPos>> pendingByChunk = new HashMap<>();
+
+    private void addPending(BlockPos tile) {
+        pendingByChunk.computeIfAbsent(ChunkPos.pack(tile), k -> new HashSet<>()).add(tile.immutable());
+    }
+
+    private boolean removePending(BlockPos tile) {
+        long key = ChunkPos.pack(tile);
+        Set<BlockPos> set = pendingByChunk.get(key);
+        if (set == null || !set.remove(tile)) return false;
+        if (set.isEmpty()) pendingByChunk.remove(key);
+        return true;
+    }
+
+    /** Tiles waiting for their chunk to load before they are removed. */
+    public int pendingCount() {
+        int n = 0;
+        for (Set<BlockPos> set : pendingByChunk.values()) n += set.size();
+        return n;
+    }
+
+    /** Chunks holding tiles that wait for removal. */
+    public int pendingChunkCount() {
+        return pendingByChunk.size();
+    }
 
     public void claim(BlockPos projector, BlockPos tile) {
-        boolean added = ownersByTile.computeIfAbsent(tile, ignored -> new HashSet<>()).add(projector);
-        boolean canceledRemoval = pendingRemoval.remove(tile);
+        boolean added = ownersByTile.computeIfAbsent(tile, ignored -> new LinkedHashSet<>()).add(projector);
+        boolean canceledRemoval = removePending(tile);
         if (added || canceledRemoval) {
             setDirty();
         }
+    }
+
+    /** The projector that decides a cell's block and who may pass it: the first to claim it that has not let go. */
+    @Nullable
+    public BlockPos decider(BlockPos tile) {
+        Set<BlockPos> owners = ownersByTile.get(tile);
+        return owners == null || owners.isEmpty() ? null : owners.iterator().next();
     }
 
     public void release(ServerLevel level, BlockPos projector, BlockPos tile) {
@@ -56,7 +92,7 @@ public final class BridgeClaims extends SavedData {
         if (level.isLoaded(tile)) {
             removeTile(level, tile);
         } else {
-            pendingRemoval.add(tile);
+            addPending(tile);
         }
     }
 
@@ -67,14 +103,14 @@ public final class BridgeClaims extends SavedData {
     }
 
     private void removeLoadedTiles(ServerLevel level) {
-        var iterator = pendingRemoval.iterator();
+        var iterator = pendingByChunk.entrySet().iterator();
         while (iterator.hasNext()) {
-            BlockPos tile = iterator.next();
-            if (level.isLoaded(tile)) {
-                iterator.remove();
-                removeTile(level, tile);
-                setDirty();
-            }
+            var entry = iterator.next();
+            long key = entry.getKey();
+            if (!level.hasChunk(ChunkPos.getX(key), ChunkPos.getZ(key))) continue;
+            iterator.remove();
+            for (BlockPos tile : entry.getValue()) removeTile(level, tile);
+            setDirty();
         }
     }
 
@@ -100,9 +136,9 @@ public final class BridgeClaims extends SavedData {
     private static final Codec<List<Entry>> ENTRIES = Entry.CODEC.listOf();
 
     private List<Entry> entries() {
-        List<Entry> entries = new ArrayList<>(ownersByTile.size() + pendingRemoval.size());
+        List<Entry> entries = new ArrayList<>(ownersByTile.size() + pendingCount());
         ownersByTile.forEach((tile, owners) -> entries.add(new Entry(tile, List.copyOf(owners))));
-        pendingRemoval.forEach(tile -> entries.add(new Entry(tile, List.of())));
+        pendingByChunk.values().forEach(set -> set.forEach(tile -> entries.add(new Entry(tile, List.of()))));
         return entries;
     }
 
@@ -110,9 +146,9 @@ public final class BridgeClaims extends SavedData {
         BridgeClaims claims = new BridgeClaims();
         for (Entry entry : entries) {
             if (entry.owners().isEmpty()) {
-                claims.pendingRemoval.add(entry.tile());
+                claims.addPending(entry.tile());
             } else {
-                claims.ownersByTile.put(entry.tile(), new HashSet<>(entry.owners()));
+                claims.ownersByTile.put(entry.tile(), new LinkedHashSet<>(entry.owners()));
             }
         }
         return claims;

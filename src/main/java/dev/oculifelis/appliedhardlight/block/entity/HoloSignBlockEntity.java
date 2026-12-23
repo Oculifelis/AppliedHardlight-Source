@@ -1,10 +1,18 @@
 package dev.oculifelis.appliedhardlight.block.entity;
 
-import appeng.api.config.Actionable;
 import appeng.api.networking.IGrid;
+import appeng.api.networking.IGridNodeListener;
 import appeng.api.networking.security.IActionSource;
 import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.AEKey;
+import appeng.api.storage.ISubMenuHost;
+import appeng.api.storage.StorageHelper;
+import appeng.core.localization.PlayerMessages;
+import appeng.menu.ISubMenu;
+import appeng.menu.locator.MenuLocators;
+import appeng.menu.me.crafting.CraftAmountMenu;
+import appeng.util.InteractionUtil;
+import appeng.util.inv.PlayerInternalInventory;
 import dev.oculifelis.appliedhardlight.block.HoloSignBlock;
 import dev.oculifelis.appliedhardlight.registry.AHBlockEntities;
 import dev.oculifelis.appliedhardlight.registry.AHBlocks;
@@ -21,8 +29,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -31,12 +38,13 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Holo Sign panel. Given a stack type (right-click with it) it is a single-item sign: icon, live count and a
- * rising/falling arrow, and a left-click takes one out. Panels with nothing set join their empty neighbours on the
+ * rising/falling arrow. Clicks, the lock and autocraft requests follow AE2's Conversion Monitor (AbstractMonitorPart and
+ * ConversionMonitorPart), one panel at a time. Panels with nothing set join their empty neighbours on the
  * same wall into one screen that lists the network's most-stocked items and pages through the rest. A screen of any
  * shape is cut into rectangles of up to 8x4 panels; the bottom-left panel of each rectangle (as seen from the front)
  * holds the list and draws that rectangle's part of it, so the list runs on from one rectangle into the next.
  */
-public class HoloSignBlockEntity extends AbstractHardlightGridBE {
+public class HoloSignBlockEntity extends AbstractHardlightGridBE implements ISubMenuHost {
     public static final int MAX_WIDTH = 8;
     public static final int MAX_HEIGHT = 4;
     /** Stock lines a screen keeps for paging. */
@@ -46,6 +54,13 @@ public class HoloSignBlockEntity extends AbstractHardlightGridBE {
     private static final int MAX_GROUP = 256;
 
     @Nullable private AEKey key;
+    /** Set by a sneaking empty-hand click, as on an AE2 monitor: the shown item can no longer be changed or cleared. */
+    private boolean locked;
+    /** Powered and with a channel, as of the last sample. An AE2 monitor draws nothing without both. */
+    private boolean online;
+    private boolean canCraft;
+    /** Sample on the next tick instead of waiting for the one second step. */
+    private boolean resample;
     private long amount;
     private long lastSample = -1;
     private int trend;
@@ -63,6 +78,10 @@ public class HoloSignBlockEntity extends AbstractHardlightGridBE {
 
     @Nullable public AEKey getKey() { return key; }
     public long getAmount() { return amount; }
+    public boolean isLocked() { return locked; }
+    public boolean isOnline() { return online; }
+    /** The network can craft the shown stack, so an empty stock reads "Craft" and a left-click asks for it. */
+    public boolean canCraft() { return canCraft; }
     /** 1 rising, -1 falling, 0 steady, over the last five seconds. */
     public int getTrend() { return trend; }
     public int getScreenWidth() { return width; }
@@ -78,6 +97,8 @@ public class HoloSignBlockEntity extends AbstractHardlightGridBE {
         amount = 0;
         lastSample = -1;
         trend = 0;
+        canCraft = false;
+        resample = true;
         lines = List.of();
         width = height = offset = total = 0;
         pageBar = false;
@@ -87,11 +108,18 @@ public class HoloSignBlockEntity extends AbstractHardlightGridBE {
     public static void serverTick(Level level, BlockPos pos, BlockState state, HoloSignBlockEntity be) {
         if (level.isClientSide()) return;
         be.tickCounter++;
-        if (be.tickCounter % 20 != 1) return;
+        if (!be.resample && be.tickCounter % 20 != 1) return;
+        be.resample = false;
         IGrid grid = be.mainNode.getGrid();
         boolean online = grid != null && be.mainNode.isActive();
-        boolean dirty = false;
+        boolean dirty = online != be.online;
+        be.online = online;
         if (be.key != null) {
+            boolean craft = online && grid.getCraftingService().isCraftable(be.key);
+            if (craft != be.canCraft) {
+                be.canCraft = craft;
+                dirty = true;
+            }
             long now = online ? grid.getStorageService().getCachedInventory().get(be.key) : 0;
             if (now != be.amount) {
                 be.amount = now;
@@ -129,6 +157,7 @@ public class HoloSignBlockEntity extends AbstractHardlightGridBE {
 
     /** True for an empty Holo Sign panel on the same wall, facing the same way. */
     private static boolean blank(Level level, BlockPos p, Direction facing) {
+        if (!level.isLoaded(p)) return false;
         BlockState st = level.getBlockState(p);
         return st.is(AHBlocks.HOLO_SIGN.get()) && st.getValue(HoloSignBlock.FACING) == facing
                 && level.getBlockEntity(p) instanceof HoloSignBlockEntity be && be.key == null;
@@ -205,58 +234,129 @@ public class HoloSignBlockEntity extends AbstractHardlightGridBE {
         return ((long) u << 32) | (v & 0xFFFFFFFFL);
     }
 
-    /** Client guess of whether a right-click is used, from synced state only. */
-    public boolean wouldHandle(ItemStack held, boolean sneaking) {
-        if (held.isEmpty()) return sneaking && key != null;
-        return key == null || key.equals(AEItemKey.of(held));
-    }
-
-    public boolean handleRightClick(Player player, ItemStack held, boolean sneaking) {
+    /**
+     * A right-click with the held stack, which is empty for an empty hand (ConversionMonitorPart.onUseItemOn). False
+     * passes the click on to {@link #onUseWithoutItem}.
+     */
+    public boolean onUseItemOn(ItemStack held, Player player) {
         if (level == null) return false;
-        if (level.isClientSide()) return wouldHandle(held, sneaking);
-        if (held.isEmpty()) {
-            if (sneaking && key != null) {
-                setKey(null);
-                return true;
-            }
-            return false;
-        }
-        if (key == null) {
-            AEKey contained = sneaking ? null : HoloPedestalBlockEntity.containedKey(held);
-            setKey(contained != null ? contained : AEItemKey.of(held));
+        if (level.isClientSide()) return true;
+        if (!mainNode.isActive()) return false;
+        boolean sneaking = InteractionUtil.isInAlternateUseMode(player);
+        boolean shown = key != null && AEItemKey.matches(key, held);
+        if (locked && !sneaking) {
+            // AE2 turns the monitor's face here instead of storing the wrench. A sign always hangs upright.
+            if (InteractionUtil.canWrenchRotate(held) && !shown) return true;
+            if (held.isEmpty()) return false;
+            insert(player, held);
             return true;
         }
-        IGrid grid = mainNode.getGrid();
-        if (grid != null && mainNode.isActive() && key instanceof AEItemKey ik && ik.matches(held)) {
-            long inserted = grid.getStorageService().getInventory().insert(ik, held.getCount(), Actionable.MODULATE,
-                    IActionSource.ofPlayer(player, this));
-            if (inserted > 0) {
-                held.shrink((int) inserted);
-                level.playSound(null, worldPosition, SoundEvents.ITEM_PICKUP, SoundSource.BLOCKS, 0.4f, 1.3f);
-                return true;
+        if (shown) {
+            // The second click with a filled container shows what is inside, as AbstractMonitorPart and AE2's guide have it.
+            AEKey contained = locked || sneaking ? null : HoloPedestalBlockEntity.containedKey(held);
+            if (contained != null) {
+                setKey(contained);
+            } else {
+                insert(player, held);
             }
+            return true;
         }
-        return false;
+        if (locked || sneaking) return false;
+        AEKey next = AEItemKey.of(held);
+        // An empty hand gives no key, which clears the sign.
+        if (key != null || next != null) setKey(next);
+        return true;
     }
 
-    public void handleLeftClick(Player player) {
+    /** A right-click the held stack did not use (ConversionMonitorPart.onUseWithoutItem). */
+    public boolean onUseWithoutItem(Player player) {
+        if (level == null) return false;
+        boolean sneaking = InteractionUtil.isInAlternateUseMode(player);
+        if (!sneaking && !locked) return false;
+        if (level.isClientSide()) return true;
+        if (!mainNode.isActive()) return false;
+        if (sneaking) {
+            locked = !locked;
+            player.sendOverlayMessage((locked ? PlayerMessages.isNowLocked : PlayerMessages.isNowUnlocked).text());
+            syncToClient();
+        } else {
+            insertAll(player);
+        }
+        return true;
+    }
+
+    /** A left-click on the screen: a stack, or one while sneaking (ConversionMonitorPart.onClicked, onShiftClicked). */
+    public void onClicked(Player player) {
         if (level == null || level.isClientSide() || !(key instanceof AEItemKey itemKey)) return;
         IGrid grid = mainNode.getGrid();
-        if (grid == null || !mainNode.isActive()) return;
-        int want = player.isShiftKeyDown() ? itemKey.getMaxStackSize() : 1;
-        long got = grid.getStorageService().getInventory().extract(itemKey, want, Actionable.MODULATE,
-                IActionSource.ofPlayer(player, this));
-        if (got > 0) {
-            ItemStack out = itemKey.toStack((int) got);
-            if (!player.getInventory().add(out)) player.drop(out, false);
-            level.playSound(null, worldPosition, SoundEvents.ITEM_PICKUP, SoundSource.BLOCKS, 0.5f, 1.15f);
+        if (grid == null || !mainNode.isActive() || !level.mayInteract(player, worldPosition)) return;
+        if (grid.getStorageService().getCachedInventory().get(itemKey) == 0 && grid.getCraftingService().isCraftable(itemKey)) {
+            if (player instanceof ServerPlayer server) {
+                CraftAmountMenu.open(server, MenuLocators.forBlockEntity(this), itemKey, itemKey.getAmountPerUnit());
+            }
+            return;
         }
+        int want = InteractionUtil.isInAlternateUseMode(player) ? 1 : itemKey.getMaxStackSize();
+        long got = StorageHelper.poweredExtraction(grid.getEnergyService(), grid.getStorageService().getInventory(), itemKey, want,
+                IActionSource.ofPlayer(player, this));
+        if (got <= 0) return;
+        ItemStack out = itemKey.toStack((int) got);
+        if (!player.getInventory().add(out)) player.drop(out, false);
+        if (player.containerMenu != null) player.containerMenu.broadcastChanges();
+        resample = true;
+    }
+
+    private void insert(Player player, ItemStack held) {
+        IGrid grid = mainNode.getGrid();
+        AEItemKey what = AEItemKey.of(held);
+        if (grid == null || what == null) return;
+        long inserted = StorageHelper.poweredInsert(grid.getEnergyService(), grid.getStorageService().getInventory(), what,
+                held.getCount(), IActionSource.ofPlayer(player, this));
+        held.shrink((int) inserted);
+        resample = true;
+    }
+
+    /** Stores every stack of the shown item the player carries. */
+    private void insertAll(Player player) {
+        IGrid grid = mainNode.getGrid();
+        if (grid == null || !(key instanceof AEItemKey itemKey)) return;
+        PlayerInternalInventory inv = new PlayerInternalInventory(player.getInventory());
+        for (int slot = 0; slot < inv.size(); slot++) {
+            ItemStack stack = inv.getStackInSlot(slot);
+            if (!itemKey.matches(stack)) continue;
+            ItemStack movable = inv.extractItem(slot, stack.getCount(), true);
+            if (movable.isEmpty()) continue;
+            long inserted = StorageHelper.poweredInsert(grid.getEnergyService(), grid.getStorageService().getInventory(), itemKey,
+                    movable.getCount(), IActionSource.ofPlayer(player, this));
+            inv.extractItem(slot, (int) inserted, false);
+        }
+        resample = true;
+    }
+
+    @Override
+    protected void onGridStateChanged(IGridNodeListener.State state) {
+        super.onGridStateChanged(state);
+        resample = true;
+    }
+
+    /** Leaving AE2's craft amount window closes it, as it does for a monitor. */
+    @Override
+    public void returnToMainMenu(Player player, ISubMenu subMenu) {
+        player.closeContainer();
+    }
+
+    @Override
+    public ItemStack getMainMenuIcon() {
+        return new ItemStack(getBlockState().getBlock());
     }
 
     @Override
     protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
         if (key != null) output.store("Key", AEKey.CODEC, key);
+        output.putBoolean("Locked", locked);
+        output.putBoolean("Online", online);
+        output.putBoolean("CanCraft", canCraft);
         output.putLong("Amount", amount);
         output.putInt("Trend", trend);
         output.putInt("Width", width);
@@ -271,6 +371,9 @@ public class HoloSignBlockEntity extends AbstractHardlightGridBE {
     protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
         key = input.read("Key", AEKey.CODEC).orElse(null);
+        locked = input.getBooleanOr("Locked", false);
+        online = input.getBooleanOr("Online", false);
+        canCraft = input.getBooleanOr("CanCraft", false);
         amount = input.getLongOr("Amount", 0L);
         trend = input.getIntOr("Trend", 0);
         width = input.getIntOr("Width", 0);

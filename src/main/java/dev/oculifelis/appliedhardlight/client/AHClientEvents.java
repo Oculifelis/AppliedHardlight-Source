@@ -50,27 +50,27 @@ public final class AHClientEvents {
 
     @SubscribeEvent
     public static void onRegisterScreens(RegisterMenuScreensEvent event) {
-        event.<HardlightUpgradeMenu, UpgradeableScreen<HardlightUpgradeMenu>>register(
+        if (HardlightUpgradeMenu.CAPACITY.isBound()) event.<HardlightUpgradeMenu, UpgradeableScreen<HardlightUpgradeMenu>>register(
                 HardlightUpgradeMenu.CAPACITY.get(), (menu, inventory, title) ->
                 new UpgradeableScreen<>(menu, inventory, title,
                         StyleManager.loadStyleDoc("/screens/appliedhardlight_capacity.json")));
-        event.<dev.oculifelis.appliedhardlight.menu.BridgeProjectorMenu, dev.oculifelis.appliedhardlight.client.gui.BridgeProjectorScreen>register(
+        if (HardlightUpgradeMenu.BRIDGE_PROJECTOR.isBound()) event.<dev.oculifelis.appliedhardlight.menu.BridgeProjectorMenu, dev.oculifelis.appliedhardlight.client.gui.BridgeProjectorScreen>register(
                 HardlightUpgradeMenu.BRIDGE_PROJECTOR.get(), (menu, inventory, title) ->
                 new dev.oculifelis.appliedhardlight.client.gui.BridgeProjectorScreen(menu, inventory, title,
                         StyleManager.loadStyleDoc("/screens/appliedhardlight_bridge_projector.json")));
-        event.<dev.oculifelis.appliedhardlight.menu.HoloCoreUpgradeMenu, dev.oculifelis.appliedhardlight.client.gui.HoloCoreScreen>register(
+        if (HardlightUpgradeMenu.HOLO_CORE.isBound()) event.<dev.oculifelis.appliedhardlight.menu.HoloCoreUpgradeMenu, dev.oculifelis.appliedhardlight.client.gui.HoloCoreScreen>register(
                 HardlightUpgradeMenu.HOLO_CORE.get(), (menu, inventory, title) ->
                 new dev.oculifelis.appliedhardlight.client.gui.HoloCoreScreen(menu, inventory, title,
                         StyleManager.loadStyleDoc("/screens/appliedhardlight_holo_core.json")));
-        event.<dev.oculifelis.appliedhardlight.menu.GridHolotableMenu, dev.oculifelis.appliedhardlight.client.gui.GridHolotableScreen>register(
+        if (HardlightUpgradeMenu.GRID_HOLOTABLE.isBound()) event.<dev.oculifelis.appliedhardlight.menu.GridHolotableMenu, dev.oculifelis.appliedhardlight.client.gui.GridHolotableScreen>register(
                 HardlightUpgradeMenu.GRID_HOLOTABLE.get(), (menu, inventory, title) ->
                 new dev.oculifelis.appliedhardlight.client.gui.GridHolotableScreen(menu, inventory, title,
                         StyleManager.loadStyleDoc("/screens/appliedhardlight_holotable.json")));
-        event.<dev.oculifelis.appliedhardlight.menu.HoloPedestalMenu, dev.oculifelis.appliedhardlight.client.gui.HoloPedestalScreen>register(
+        if (HardlightUpgradeMenu.HOLO_PEDESTAL.isBound()) event.<dev.oculifelis.appliedhardlight.menu.HoloPedestalMenu, dev.oculifelis.appliedhardlight.client.gui.HoloPedestalScreen>register(
                 HardlightUpgradeMenu.HOLO_PEDESTAL.get(), (menu, inventory, title) ->
                 new dev.oculifelis.appliedhardlight.client.gui.HoloPedestalScreen(menu, inventory, title,
                         StyleManager.loadStyleDoc("/screens/appliedhardlight_holo_pedestal.json")));
-        event.<dev.oculifelis.appliedhardlight.menu.HoloGridProjectorMenu, dev.oculifelis.appliedhardlight.client.gui.HoloGridProjectorScreen>register(
+        if (HardlightUpgradeMenu.HOLO_GRID_PROJECTOR.isBound()) event.<dev.oculifelis.appliedhardlight.menu.HoloGridProjectorMenu, dev.oculifelis.appliedhardlight.client.gui.HoloGridProjectorScreen>register(
                 HardlightUpgradeMenu.HOLO_GRID_PROJECTOR.get(), (menu, inventory, title) ->
                 new dev.oculifelis.appliedhardlight.client.gui.HoloGridProjectorScreen(menu, inventory, title,
                         StyleManager.loadStyleDoc("/screens/appliedhardlight_grid_projector.json")));
