@@ -3,9 +3,7 @@ package dev.oculifelis.appliedhardlight.block.entity;
 import appeng.api.config.Actionable;
 import appeng.api.networking.IGrid;
 import appeng.api.networking.IGridNode;
-import appeng.api.networking.crafting.CalculationStrategy;
 import appeng.api.networking.crafting.ICraftingLink;
-import appeng.api.networking.crafting.ICraftingPlan;
 import appeng.api.networking.crafting.ICraftingRequester;
 import appeng.api.networking.crafting.ICraftingSimulationRequester;
 import appeng.api.behaviors.ContainerItemStrategies;
@@ -23,7 +21,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -39,7 +36,6 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.LinkedHashSet;
 import java.util.Set;
-import java.util.concurrent.Future;
 
 public class HoloPedestalBlockEntity extends AbstractHardlightGridBE implements ICraftingSimulationRequester, ICraftingRequester, appeng.api.storage.ISubMenuHost {
     private ItemStack displayItem = ItemStack.EMPTY;
@@ -48,10 +44,11 @@ public class HoloPedestalBlockEntity extends AbstractHardlightGridBE implements 
     private int displayTint = KeyColors.NONE;
     private long cachedAmount = 0L;
     private boolean craftable = false;
+    /** Powered and with a channel. An offline pedestal shows nothing, as an AE2 monitor. */
+    private boolean online = true;
     private int tickCounter = 0;
 
-    @Nullable private Future<ICraftingPlan> pendingPlan;
-    // Every crafting job this pedestal asked for that is still running; saved so each one reconnects after a reload.
+    // Crafting jobs started before crafting moved to AE2's own window; kept so they still finish here after an update.
     private final Set<ICraftingLink> activeLinks = new LinkedHashSet<>();
 
     public HoloPedestalBlockEntity(BlockPos pos, BlockState state) {
@@ -62,21 +59,6 @@ public class HoloPedestalBlockEntity extends AbstractHardlightGridBE implements 
     public static void serverTick(Level level, BlockPos pos, BlockState state, HoloPedestalBlockEntity be) {
         if (level.isClientSide()) return;
 
-        if (be.pendingPlan != null && be.pendingPlan.isDone()) {
-            try {
-                ICraftingPlan plan = be.pendingPlan.get();
-                IGrid grid = be.mainNode.getGrid();
-                if (grid != null && plan != null && !plan.simulation()) {
-                    var res = grid.getCraftingService().submitJob(plan, be, null, false, IActionSource.ofMachine(be));
-                    if (res.successful() && res.link() != null) {
-                        be.activeLinks.add(res.link());
-                        be.setChanged();
-                    }
-                }
-            } catch (Exception ignored) {}
-            be.pendingPlan = null;
-        }
-
         be.tickCounter++;
         if (be.tickCounter % 10 != 0) return;
 
@@ -86,10 +68,12 @@ public class HoloPedestalBlockEntity extends AbstractHardlightGridBE implements 
         AEKey key = be.getConfiguredKey();
         if (grid != null && be.mainNode.isOnline() && key != null) {
             amount = grid.getStorageService().getCachedInventory().get(key);
-            canCraft = grid.getCraftingService().isCraftable(key);
+            canCraft = be.canRequestCraft();
         }
         int tint = KeyColors.tint(be.displayKey);
-        if (amount != be.cachedAmount || canCraft != be.craftable || tint != be.displayTint) {
+        boolean active = grid != null && be.mainNode.isActive();
+        if (amount != be.cachedAmount || canCraft != be.craftable || tint != be.displayTint || active != be.online) {
+            be.online = active;
             be.cachedAmount = amount;
             be.craftable = canCraft;
             be.displayTint = tint;
@@ -207,6 +191,8 @@ public class HoloPedestalBlockEntity extends AbstractHardlightGridBE implements 
     }
 
     public ItemStack getDisplayItem() { return displayItem; }
+    public boolean isShowing() { return online && getConfiguredKey() != null; }
+
     public void setDisplayItemDirect(ItemStack stack) {
         this.displayItem = stack.isEmpty() ? ItemStack.EMPTY : stack.copyWithCount(1);
         this.displayKey = null;
@@ -255,6 +241,7 @@ public class HoloPedestalBlockEntity extends AbstractHardlightGridBE implements 
         output.putInt("DisplayTint", displayTint);
         output.putLong("CachedAmount", cachedAmount);
         output.putBoolean("Craftable", craftable);
+        output.putBoolean("Online", online);
         ValueOutput.ValueOutputList links = output.childrenList("ActiveLinks");
         for (ICraftingLink activeLink : activeLinks) activeLink.writeToNBT(links.addChild());
     }
@@ -283,6 +270,7 @@ public class HoloPedestalBlockEntity extends AbstractHardlightGridBE implements 
         displayTint = input.getIntOr("DisplayTint", KeyColors.NONE);
         cachedAmount = input.getLongOr("CachedAmount", 0L);
         craftable = input.getBooleanOr("Craftable", false);
+        online = input.getBooleanOr("Online", true);
         // Running jobs' links rejoin the grid's crafting service when the node comes back.
         activeLinks.clear();
         for (ValueInput link : input.childrenListOrEmpty("ActiveLinks")) {

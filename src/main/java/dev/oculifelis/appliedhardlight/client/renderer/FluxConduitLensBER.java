@@ -3,6 +3,7 @@ package dev.oculifelis.appliedhardlight.client.renderer;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.oculifelis.appliedhardlight.block.FluxConduitLensBlock;
 import dev.oculifelis.appliedhardlight.block.entity.FluxConduitLensBlockEntity;
+import dev.oculifelis.appliedhardlight.block.entity.HoloBounds;
 import dev.oculifelis.appliedhardlight.client.DisplayFx;
 import dev.oculifelis.appliedhardlight.client.HardlightVfx;
 import dev.oculifelis.appliedhardlight.data.HardlightTheme;
@@ -13,6 +14,7 @@ import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.core.Direction;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
@@ -69,11 +71,17 @@ public class FluxConduitLensBER implements BlockEntityRenderer<FluxConduitLensBl
                 DisplayFx.ring(p, vc, 0.5, 0.20, 0.5, 0.30, 16, 0.25f, 1.0f, -time * 0.01, glow, idleBreath + 0.2f);
             }
             if (pulse <= 0.01f) return;
-            double radius = 0.44 + (1.0 - pulse) * 0.56;
+            double radius = HoloBounds.LENS_RING_START + (1.0 - pulse) * HoloBounds.LENS_RING_GROWTH;
             DisplayFx.ring(p, vc, 0.5, 0.5, 0.5, radius, 1, 0.0f, 1.0f, 0.0, c, pulse * 0.95f);
             DisplayFx.ring(p, vc, 0.5, 0.80, 0.5, radius * 0.6, 1, 0.0f, 1.0f, 0.0, core, pulse * 0.85f);
             DisplayFx.ring(p, vc, 0.5, 0.20, 0.5, radius * 0.6, 1, 0.0f, 1.0f, 0.0, core, pulse * 0.85f);
         });
         pose.popPose();
+    }
+
+    /** The pulse ring spreads past the block. */
+    @Override
+    public AABB getRenderBoundingBox(FluxConduitLensBlockEntity be) {
+        return HoloBounds.lens(be.getBlockPos());
     }
 }

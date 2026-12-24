@@ -13,7 +13,7 @@ The **Prism Theme Card** works like AE2's Color Applicator. Use it in the air, o
 
 
 
-### Prism Dye Card
+### Prism Theme Card
 
 {{item appliedhardlight:prism_dye_card}}
 

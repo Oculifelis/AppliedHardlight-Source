@@ -123,6 +123,15 @@ var copyCompatMods = tasks.register("copyCompatMods") {
 }
 tasks.matching { it.name == 'runGameTestServerCompat' }.configureEach { dependsOn copyCompatMods }
 
+// Checks that hardlight is drawn full bright from both sides. Client classes, so it can't be a GameTest; part of every build.
+var glowCheck = tasks.register("glowCheck", JavaExec) {
+    classpath = sourceSets.gametest.runtimeClasspath
+    mainClass = 'dev.oculifelis.appliedhardlight.gametest.GlowCheck'
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+    workingDir = temporaryDir
+}
+tasks.named('check') { dependsOn glowCheck }
+
 var generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {
     var replaceProperties = [
             minecraft_version      : minecraft_version,

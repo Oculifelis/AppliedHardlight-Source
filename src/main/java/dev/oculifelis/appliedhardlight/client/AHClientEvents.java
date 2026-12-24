@@ -46,6 +46,8 @@ public final class AHClientEvents {
     @SubscribeEvent
     public static void onRegisterPipelines(RegisterRenderPipelinesEvent event) {
         event.registerPipeline(SoftBeam.CORE_PIPELINE);
+        event.registerPipeline(HardlightGlow.PIPELINE);
+        HardlightGlow.assignShaderPackPrograms();
     }
 
     @SubscribeEvent

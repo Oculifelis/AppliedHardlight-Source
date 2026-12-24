@@ -8,8 +8,6 @@ import com.mojang.serialization.Codec;
 import dev.oculifelis.appliedhardlight.config.AHConfig;
 import dev.oculifelis.appliedhardlight.registry.AHBlockEntities;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.Component;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -28,7 +26,11 @@ public class GridHolotableBlockEntity extends AbstractHardlightGridBE {
     private int[] packedNodes = new int[0];
     private int[] packedEdges = new int[0];
     private int totalGridChannels = 0;
-    private int zoomLevel = 0;
+    /** Most nodes the map draws, nearest first. */
+    public static final int MAX_NODES = 256;
+    /** More nodes are in range than the map draws. */
+    private boolean moreNodes = false;
+    private int zoomLevel = 0; // 0 = 1.0x, 1 = 1.5x, 2 = 2.0x
     private int tickCounter = 0;
 
     public GridHolotableBlockEntity(BlockPos pos, BlockState state) {
@@ -54,7 +56,9 @@ public class GridHolotableBlockEntity extends AbstractHardlightGridBE {
         return zoomLevel;
     }
 
-    public float getZoomMultiplier() { return zoomLevel == 0 ? 1.0f : (zoomLevel == 1 ? 1.5f : 2.0f); }
+    public float getZoomMultiplier() {
+        return zoomLevel == 0 ? 1.0f : (zoomLevel == 1 ? 1.5f : HoloBounds.MAX_MAP_ZOOM);
+    }
 
     public void rescanGrid() {
         IGrid grid = mainNode.getGrid();
@@ -63,6 +67,7 @@ public class GridHolotableBlockEntity extends AbstractHardlightGridBE {
                 packedNodes = new int[0];
                 packedEdges = new int[0];
                 totalGridChannels = 0;
+                moreNodes = false;
                 syncToClient();
             }
             return;
@@ -78,15 +83,15 @@ public class GridHolotableBlockEntity extends AbstractHardlightGridBE {
             {
                 BlockPos p = near.pos();
                 int used = node.getUsedChannels();
-                int max = Math.max(1, node.getMaxChannels());
-                int tier = (!node.meetsChannelRequirements() || used > max) ? 2 : (used * 4 >= max * 3 ? 1 : 0);
+                int tier = node.meetsChannelRequirements() ? loadTier(used, node.getMaxChannels()) : 2;
+
                 int idx = nodeList.size() / 4;
                 nodeIndex.put(node, idx);
                 nodeList.add(p.getX() - worldPosition.getX());
                 nodeList.add(p.getY() - worldPosition.getY());
                 nodeList.add(p.getZ() - worldPosition.getZ());
                 nodeList.add(tier);
-                if (idx >= 255) break;
+                if (idx >= MAX_NODES - 1) break;
             }
         }
 
@@ -99,8 +104,7 @@ public class GridHolotableBlockEntity extends AbstractHardlightGridBE {
                 Integer idxB = nodeIndex.get(b);
                 if (idxB != null && idxB > idxA) {
                     int used = conn.getUsedChannels();
-                    int max = Math.max(1, Math.min(a.getMaxChannels(), b.getMaxChannels()));
-                    int tier = used > max ? 2 : (used * 4 >= max * 3 ? 1 : 0);
+                    int tier = loadTier(used, linkCapacity(a.getMaxChannels(), b.getMaxChannels()));
                     edgeList.add(idxA);
                     edgeList.add(idxB);
                     edgeList.add(tier);
@@ -111,14 +115,30 @@ public class GridHolotableBlockEntity extends AbstractHardlightGridBE {
 
         int[] nextNodes = nodeList.stream().mapToInt(Integer::intValue).toArray();
         int[] nextEdges = edgeList.stream().mapToInt(Integer::intValue).toArray();
+        boolean more = nearby.size() > MAX_NODES;
         int usedTotal = grid.getPathingService().getUsedChannels();
 
-        if (!Arrays.equals(packedNodes, nextNodes) || !Arrays.equals(packedEdges, nextEdges) || totalGridChannels != usedTotal) {
+        if (!Arrays.equals(packedNodes, nextNodes) || !Arrays.equals(packedEdges, nextEdges) || totalGridChannels != usedTotal
+                || moreNodes != more) {
             packedNodes = nextNodes;
             packedEdges = nextEdges;
             totalGridChannels = usedTotal;
+            moreNodes = more;
             syncToClient();
         }
+    }
+
+    /** 0 while channels are free, 1 from three quarters used, 2 when full. A block that carries no channels is never full. */
+    public static int loadTier(int used, int max) {
+        if (max <= 0) return 0;
+        if (used >= max) return 2;
+        return used * 4L >= max * 3L ? 1 : 0;
+    }
+
+    /** What a link between two blocks can carry. An end that carries no channels of its own does not limit it. */
+    public static int linkCapacity(int maxA, int maxB) {
+        if (maxA <= 0) return maxB;
+        return maxB <= 0 ? maxA : Math.min(maxA, maxB);
     }
 
     private record Nearby(IGridNode node, BlockPos pos) {}
@@ -143,6 +163,7 @@ public class GridHolotableBlockEntity extends AbstractHardlightGridBE {
                 if (p.distSqr(worldPosition) <= rSq) nearby.add(new Nearby(node, p.immutable()));
             }
         }
+        nearby.sort(java.util.Comparator.comparingDouble(near -> near.pos().distSqr(worldPosition)));
         nearbyTopology = topology;
         nearbyGeneration = topology == null ? -1 : topology.generation();
         nearbyRadiusSq = rSq;
@@ -159,6 +180,8 @@ public class GridHolotableBlockEntity extends AbstractHardlightGridBE {
     public int[] getPackedNodes() { return packedNodes; }
     public int[] getPackedEdges() { return packedEdges; }
     public int getTotalGridChannels() { return totalGridChannels; }
+    public int getNodeCount() { return packedNodes.length / 4; }
+    public boolean hasMoreNodes() { return moreNodes; }
 
     @Override
     protected void saveAdditional(ValueOutput output) {
@@ -167,6 +190,7 @@ public class GridHolotableBlockEntity extends AbstractHardlightGridBE {
         output.store("PackedEdges", Codec.INT.listOf(), Arrays.stream(packedEdges).boxed().toList());
         output.putInt("TotalChannels", totalGridChannels);
         output.putInt("ZoomLevel", zoomLevel);
+        output.putBoolean("MoreNodes", moreNodes);
     }
 
     @Override
@@ -175,6 +199,7 @@ public class GridHolotableBlockEntity extends AbstractHardlightGridBE {
         packedNodes = input.read("PackedNodes", Codec.INT.listOf()).map(l -> l.stream().mapToInt(Integer::intValue).toArray()).orElse(new int[0]);
         packedEdges = input.read("PackedEdges", Codec.INT.listOf()).map(l -> l.stream().mapToInt(Integer::intValue).toArray()).orElse(new int[0]);
         totalGridChannels = input.getIntOr("TotalChannels", 0);
+        moreNodes = input.getBooleanOr("MoreNodes", false);
         zoomLevel = Math.floorMod(input.getIntOr("ZoomLevel", 0), 3);
     }
 }

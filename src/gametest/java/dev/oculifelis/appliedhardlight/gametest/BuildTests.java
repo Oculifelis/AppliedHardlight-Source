@@ -294,7 +294,7 @@ final class BuildTests {
     }
 
     /** A 5x5x3 stone room with a 2-high doorway in the north wall and a window hole in the east wall. */
-    private static void buildRoom(GameTestHelper helper, boolean roof) {
+    static void buildRoom(GameTestHelper helper, boolean roof) {
         for (int x = 1; x <= 7; x++) {
             for (int z = 1; z <= 7; z++) {
                 helper.setBlock(new BlockPos(x, 1, z), Blocks.STONE.defaultBlockState());

@@ -79,12 +79,18 @@ public class AppliedHardlightMod {
         // Clicks are handled late, so land claims and other protection have had their say first.
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOW, HardlightUpgradeMenu::onCapacityCardUse);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOW, dev.oculifelis.appliedhardlight.block.MemoryCards::onUse);
+        if (AHFeatures.HOLO_CRAFTING.on()) {
+            NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOW, dev.oculifelis.appliedhardlight.block.HoloPedestalClicks::onLeftClick);
+        }
         if (AHFeatures.HOLO_SIGNS.on()) {
             NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOW, dev.oculifelis.appliedhardlight.block.HoloSignClicks::onLeftClick);
         }
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOW, dev.oculifelis.appliedhardlight.block.Wrenching::onWrenchUse);
         if (AHFeatures.HARDLIGHT_BRIDGES.on()) {
             NeoForge.EVENT_BUS.addListener(BridgeClaims::onLevelTick);
+            NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.level.LevelEvent.Unload event) -> {
+                if (event.getLevel() instanceof net.minecraft.world.level.Level level) BridgeProjectorBlockEntity.forget(level);
+            });
         }
         if (AHFeatures.HARDLIGHT_BRIDGES.on()) {
             NeoForge.EVENT_BUS.addListener(dev.oculifelis.appliedhardlight.block.HardlightClimb::onPlayerTick);

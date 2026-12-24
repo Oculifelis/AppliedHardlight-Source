@@ -6,7 +6,6 @@ import dev.oculifelis.appliedhardlight.AppliedHardlightMod;
 import dev.oculifelis.appliedhardlight.data.HardlightTheme;
 
 import net.minecraft.client.renderer.rendertype.RenderType;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 
 /**
@@ -15,11 +14,11 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
  * shader packs. All methods write into a caller supplied consumer for {@link #GLOW}.
  */
 public final class HardlightVfx {
-    public static final RenderType GLOW = RenderTypes.entityTranslucentEmissive(
-            AppliedHardlightMod.id("textures/effect/hardlight_white.png"), false);
+    public static final RenderType GLOW = HardlightGlow.type(
+            net.minecraft.resources.Identifier.fromNamespaceAndPath(AppliedHardlightMod.MOD_ID, "textures/effect/hardlight_white.png"));
     /** AE2's own marker for a locked Conversion Monitor: four short bars around the screen. */
-    public static final RenderType MONITOR_LOCK = RenderTypes.entityTranslucentEmissive(
-            net.minecraft.resources.Identifier.fromNamespaceAndPath("ae2", "textures/part/conversion_monitor_dark_locked.png"), false);
+    public static final RenderType MONITOR_LOCK = HardlightGlow.type(
+            net.minecraft.resources.Identifier.fromNamespaceAndPath("ae2", "textures/part/conversion_monitor_dark_locked.png"));
 
     public static final float PX = 1.0f / 16.0f;
     private static final int LIGHT = 0xF000F0;

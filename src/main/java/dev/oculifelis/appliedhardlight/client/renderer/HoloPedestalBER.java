@@ -2,6 +2,7 @@ package dev.oculifelis.appliedhardlight.client.renderer;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
+import dev.oculifelis.appliedhardlight.block.entity.HoloBounds;
 import dev.oculifelis.appliedhardlight.block.entity.HoloPedestalBlockEntity;
 import dev.oculifelis.appliedhardlight.block.entity.HoloStock;
 import dev.oculifelis.appliedhardlight.client.DisplayFx;
@@ -24,6 +25,7 @@ import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
@@ -59,7 +61,7 @@ public class HoloPedestalBER implements BlockEntityRenderer<HoloPedestalBlockEnt
         s.keyIcon.clear();
         s.hasFluid = false;
         s.label = "";
-        if (be.getLevel() == null) return;
+        if (be.getLevel() == null || !be.isShowing()) return;
 
         ItemStack item = be.getDisplayItem();
         Fluid fluid = be.getDisplayFluid();
@@ -85,7 +87,8 @@ public class HoloPedestalBER implements BlockEntityRenderer<HoloPedestalBlockEnt
 
         String label = HoloStock.format(be.getConfiguredKey(), be.getCachedAmount());
         if (be.isCraftable()) {
-            label = be.getCachedAmount() == 0 ? "[CRAFT]" : label + " [+]";
+            label = (be.getCachedAmount() == 0 ? Component.translatable("gui.appliedhardlight.hologram.craft_only")
+                    : Component.translatable("gui.appliedhardlight.hologram.stock_craftable", label)).getString();
         }
         s.label = label;
     }
@@ -96,7 +99,7 @@ public class HoloPedestalBER implements BlockEntityRenderer<HoloPedestalBlockEnt
 
         HardlightTheme theme = s.theme;
         double time = s.time;
-        double bob = Math.sin(time * 0.08) * 0.04;
+        double bob = Math.sin(time * 0.08) * HoloBounds.BOB;
         boolean hasFluid = s.hasFluid;
         boolean hasItem = !s.displayItem.isEmpty();
         int fc = s.fluidColor;
@@ -149,9 +152,9 @@ public class HoloPedestalBER implements BlockEntityRenderer<HoloPedestalBlockEnt
 
         if (!s.label.isEmpty()) {
             pose.pushPose();
-            pose.translate(0.5, 1.72 + bob, 0.5);
+            pose.translate(0.5, HoloBounds.PEDESTAL_LABEL_Y + bob, 0.5);
             pose.mulPose(camera.orientation);
-            float sc = 0.018f * s.textScale;
+            float sc = HoloBounds.PEDESTAL_LABEL_SCALE * s.textScale;
             pose.scale(sc, -sc, sc);
             float xOff = -font.width(s.label) / 2.0f;
             int color = 0xFF000000 | theme.coreColor();
@@ -159,5 +162,11 @@ public class HoloPedestalBER implements BlockEntityRenderer<HoloPedestalBlockEnt
                     false, Font.DisplayMode.NORMAL, HardlightVfx.fullBright(), color, 0x66000000, 0);
             pose.popPose();
         }
+    }
+
+    /** The item and the stock label float above the block. */
+    @Override
+    public AABB getRenderBoundingBox(HoloPedestalBlockEntity be) {
+        return HoloBounds.pedestal(be.getBlockPos());
     }
 }

@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    { "id": "appliedhardlight:hardlight_tile", "required": false },
+    { "id": "appliedhardlight:hardlight_barrier", "required": false }
+  ]
+}

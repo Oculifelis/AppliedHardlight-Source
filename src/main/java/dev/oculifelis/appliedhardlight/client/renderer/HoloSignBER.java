@@ -17,6 +17,7 @@ import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -67,7 +68,7 @@ public class HoloSignBER implements BlockEntityRenderer<HoloSignBlockEntity, Hol
             // As on an AE2 monitor, nothing shows without power and a channel, and an empty stock that can be crafted reads Craft.
             s.online = be.isOnline();
             HoloPanels.extract(s.item.icon, be.getKey(), level);
-            s.item.label = be.getAmount() == 0 && be.canCraft() ? "Craft" : HoloStock.format(be.getKey(), be.getAmount());
+            s.item.label = be.getAmount() == 0 && be.canCraft() ? Component.translatable("gui.appliedhardlight.hologram.craft").getString() : HoloStock.format(be.getKey(), be.getAmount());
             s.trend = be.getTrend();
         } else if (be.isScreenOrigin()) {
             int w = be.getScreenWidth(), h = be.getScreenHeight();

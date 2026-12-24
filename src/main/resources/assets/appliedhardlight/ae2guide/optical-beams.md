@@ -15,7 +15,7 @@ item_ids:
 
 <BlockImage id="appliedhardlight:hardlight_emitter" scale="6" />
 
-The **ME Hardlight Optical Emitter** bridges two ME networks across open air using a visible light beam. Open the emitter and install an AE2 **Capacity Card** in its upgrade slot to increase its capacity from 8 to 32 channels.
+The **ME Hardlight Optical Emitter** bridges two ME networks across open air using a visible light beam. A link carries 8 channels, or 32 with an AE2 **Capacity Card** in the upgrade slot of both Emitters. Each Emitter uses one channel itself. The beam goes dark while the network has no power.
 
 <GameScene zoom="3" interactive={true}>
   <ImportStructure src="assets/scenes/optical_link.snbt" />
@@ -26,7 +26,7 @@ Use the **Optic Linker** to wire optical links:
 1. Sneak-right-click a source Emitter or Fluix Mirror to bind it.
 2. Right-click a target Emitter or Fluix Mirror within beam range to connect them.
 
-The Optic Linker also copies colors. Bind any Applied Hardlight block, such as a Holo-Core or Bridge Projector, then right-click another Applied Hardlight block to give it the same color theme. Copying a color has no range limit.
+The Optic Linker also copies colors. Bind any Applied Hardlight block, such as a Holo-Core or Bridge Projector, then right-click another Applied Hardlight block to give it the same color theme. Between two Emitters or Mirrors the click makes a beam link instead. The bound block has to be loaded. There is no other range limit.
 
 Chain **Fluix Relay Mirrors** around corners and through skylights at zero channel cost. Place a **Flux Conduit Lens** along the network to pulse a ring of light whenever the contents of ME storage change.
 

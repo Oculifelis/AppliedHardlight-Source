@@ -13,7 +13,8 @@ Applied Hardlight brings ME network logistics into glowing 3D space. Instead of 
 * [Optical Beams & Mirrors](appliedhardlight:optical-beams)
 * [Holo-Core & Pedestals](appliedhardlight:holographic-crafting)
 * [Hardlight Bridges](appliedhardlight:hardlight-bridges)
+* [Holo Signs](appliedhardlight:holo-signs)
 * [Grid Holotable](appliedhardlight:grid-holotable)
 * [Prism Themes](appliedhardlight:prism-themes)
 
-An AE2 wrench turns any Applied Hardlight machine around the clicked face, and a sneak-click with it picks the machine up along with its cards.
+An AE2 wrench turns an Emitter, Fluix Mirror, Bridge Projector or Holo Grid Projector around the clicked face. A sneak-click with it picks up any Applied Hardlight machine along with its cards.

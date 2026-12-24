@@ -3,6 +3,7 @@ package dev.oculifelis.appliedhardlight.client.renderer;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import dev.oculifelis.appliedhardlight.block.entity.FluixMirrorBlockEntity;
+import dev.oculifelis.appliedhardlight.block.entity.HoloBounds;
 import dev.oculifelis.appliedhardlight.client.DisplayFx;
 import dev.oculifelis.appliedhardlight.client.HardlightVfx;
 import dev.oculifelis.appliedhardlight.data.HardlightTheme;
@@ -12,6 +13,7 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
@@ -48,7 +50,7 @@ public class FluixMirrorBER implements BlockEntityRenderer<FluixMirrorBlockEntit
         boolean linked = s.linked;
 
         pose.pushPose();
-        pose.translate(0.5, 0.98 + HardlightVfx.PX + Math.sin(s.time * 0.08) * 0.04, 0.5);
+        pose.translate(0.5, HoloBounds.MIRROR_CRYSTAL_Y + Math.sin(s.time * 0.08) * HoloBounds.BOB, 0.5);
         if (linked) {
             pose.mulPose(Axis.YP.rotationDegrees(-s.yaw));
             pose.mulPose(Axis.XP.rotationDegrees(s.pitch));
@@ -56,12 +58,18 @@ public class FluixMirrorBER implements BlockEntityRenderer<FluixMirrorBlockEntit
             pose.mulPose(Axis.YP.rotationDegrees(s.time * 1.8f % 360.0f));
         }
         collector.submitCustomGeometry(pose, HardlightVfx.GLOW, (p, vc) -> {
-            HardlightVfx.octahedron(p, vc, 0, 0, 0, 0.13, 0.20,
+            HardlightVfx.octahedron(p, vc, 0, 0, 0, 0.13, HoloBounds.MIRROR_CRYSTAL_HALF,
                     HardlightVfx.rgba(HardlightVfx.whiten(theme.glowColor(), 0.2f), linked ? 0.9f : 0.65f));
             if (DisplayFx.rings()) {
-                DisplayFx.ring(p, vc, 0, 0, 0, linked ? 0.30 : 0.22, 6, 0.18f, 1.0f, 0.0, theme.coreColor(), linked ? 0.92f : 0.55f);
+                DisplayFx.ring(p, vc, 0, 0, 0, linked ? HoloBounds.MIRROR_RING : 0.22, 6, 0.18f, 1.0f, 0.0, theme.coreColor(), linked ? 0.92f : 0.55f);
             }
         });
         pose.popPose();
+    }
+
+    /** The crystal floats above the mirror. */
+    @Override
+    public AABB getRenderBoundingBox(FluixMirrorBlockEntity be) {
+        return HoloBounds.mirror(be.getBlockPos());
     }
 }

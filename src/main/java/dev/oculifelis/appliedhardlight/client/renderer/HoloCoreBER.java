@@ -81,11 +81,9 @@ public class HoloCoreBER implements BlockEntityRenderer<HoloCoreBlockEntity, Hol
         s.theme = be.getTheme();
 
         ItemStack active = be.getActiveOutput();
-        ItemStack stasis = be.getStasisStack();
-        ItemStack showcase = be.getShowcaseStack();
         boolean isPrinting = !active.isEmpty();
-        boolean isShowcase = !isPrinting && stasis.isEmpty() && !showcase.isEmpty();
-        ItemStack shown = isPrinting ? active : (!stasis.isEmpty() ? stasis : showcase);
+        boolean isShowcase = !isPrinting && !be.isHoldingFinished() && !be.getShowcaseStack().isEmpty();
+        ItemStack shown = be.getShownStack();
         if (shown.isEmpty()) return;
 
         KeyRender.extract(s.shownItem, shown, be.getLevel());

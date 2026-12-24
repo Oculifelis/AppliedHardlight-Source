@@ -2,6 +2,7 @@ package dev.oculifelis.appliedhardlight.client.renderer;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.oculifelis.appliedhardlight.block.entity.GridHolotableBlockEntity;
+import dev.oculifelis.appliedhardlight.block.entity.HoloBounds;
 import dev.oculifelis.appliedhardlight.client.DisplayFx;
 import dev.oculifelis.appliedhardlight.client.HardlightVfx;
 import dev.oculifelis.appliedhardlight.data.HardlightTheme;
@@ -13,6 +14,7 @@ import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
@@ -30,6 +32,7 @@ public class GridHolotableBER implements BlockEntityRenderer<GridHolotableBlockE
         float time;
         float zoom = 1.0f;
         int totalChannels;
+        boolean moreNodes;
     }
 
     public GridHolotableBER(BlockEntityRendererProvider.Context ctx) {
@@ -51,6 +54,7 @@ public class GridHolotableBER implements BlockEntityRenderer<GridHolotableBlockE
         s.time = be.getLevel() != null ? (be.getLevel().getGameTime() % 24000L) + partialTick : 0f;
         s.zoom = be.getZoomMultiplier();
         s.totalChannels = be.getTotalGridChannels();
+        s.moreNodes = be.hasMoreNodes();
     }
 
     @Override
@@ -73,7 +77,7 @@ public class GridHolotableBER implements BlockEntityRenderer<GridHolotableBlockE
             return;
         }
 
-        double scale = (1.0 / 28.0) * s.zoom;
+        double scale = HoloBounds.MAP_SCALE * s.zoom;
         int nodeCount = packed.length / 4;
 
         collector.submitCustomGeometry(pose, HardlightVfx.GLOW, (p, vc) -> {
@@ -90,27 +94,28 @@ public class GridHolotableBER implements BlockEntityRenderer<GridHolotableBlockE
                 int b = edges[i + 1];
                 if (a < 0 || a >= nodeCount || b < 0 || b >= nodeCount) continue;
                 HardlightVfx.bar(p, vc,
-                        0.5 + packed[a * 4] * scale, 1.06 + packed[a * 4 + 1] * scale, 0.5 + packed[a * 4 + 2] * scale,
-                        0.5 + packed[b * 4] * scale, 1.06 + packed[b * 4 + 1] * scale, 0.5 + packed[b * 4 + 2] * scale,
+                        0.5 + packed[a * 4] * scale, HoloBounds.MAP_Y + packed[a * 4 + 1] * scale, 0.5 + packed[a * 4 + 2] * scale,
+                        0.5 + packed[b * 4] * scale, HoloBounds.MAP_Y + packed[b * 4 + 1] * scale, 0.5 + packed[b * 4 + 2] * scale,
                         barHalf, HardlightVfx.rgba(tierColor(edges[i + 2]), 0.7f));
             }
 
             // Node voxels coloured by channel load
             for (int i = 0; i + 3 < packed.length; i += 4) {
-                double nx = 0.5 + packed[i] * scale, ny = 1.06 + packed[i + 1] * scale, nz = 0.5 + packed[i + 2] * scale;
+                double nx = 0.5 + packed[i] * scale, ny = HoloBounds.MAP_Y + packed[i + 1] * scale, nz = 0.5 + packed[i + 2] * scale;
                 int nodeRgb = tierColor(packed[i + 3]);
-                double nodeHalf = Math.max(HardlightVfx.PX * 0.6, scale * 0.44);
+                double nodeHalf = HoloBounds.mapNodeHalf(scale);
                 HardlightVfx.wireCube(p, vc, nx, ny, nz, nodeHalf, Math.max(HardlightVfx.PX * 0.12, nodeHalf * 0.14),
                         HardlightVfx.rgba(HardlightVfx.whiten(nodeRgb, 0.25f), 0.95f));
                 HardlightVfx.cube(p, vc, nx, ny, nz, nodeHalf * 0.45, HardlightVfx.rgba(HardlightVfx.whiten(nodeRgb, 0.5f), 0.9f));
             }
         });
 
-        String header = "ME " + nodeCount + " NODES | " + s.totalChannels + " CH";
+        String header = Component.translatable("gui.appliedhardlight.hologram.map_header",
+                nodeCount + (s.moreNodes ? "+" : ""), s.totalChannels).getString();
         pose.pushPose();
-        pose.translate(0.5, 1.66, 0.5);
+        pose.translate(0.5, HoloBounds.MAP_HEADER_Y, 0.5);
         pose.mulPose(camera.orientation);
-        float ts = 0.013f;
+        float ts = HoloBounds.MAP_HEADER_SCALE;
         pose.scale(ts, -ts, ts);
         collector.submitText(pose, -font.width(header) / 2.0f, 0, Component.literal(header).getVisualOrderText(),
                 false, Font.DisplayMode.NORMAL, HardlightVfx.fullBright(), 0xFF000000 | theme.coreColor(), 0x55000000, 0);
@@ -121,5 +126,11 @@ public class GridHolotableBER implements BlockEntityRenderer<GridHolotableBlockE
         if (tier == 2) return TIER_FULL;
         if (tier == 1) return TIER_BUSY;
         return TIER_OK;
+    }
+
+    /** The map and its header float above the table. Widest case is the largest scan radius at 2.0x zoom. */
+    @Override
+    public AABB getRenderBoundingBox(GridHolotableBlockEntity be) {
+        return HoloBounds.holotable(be.getBlockPos());
     }
 }

@@ -145,6 +145,24 @@ public final class AppliedHardlightGameTests {
         build("holo_sign_saves_lock", SignTests::saveAndLoad, 200);
         build("holo_sign_offline_ignores_clicks", SignTests::offlineSignIgnoresClicks, 100);
         build("holo_sign_craftable_reads_craft", SignTests::craftableItemReadsCraft, 200);
+        build("bridge_stops_at_a_claim", FixTests::bridgeStopsAtAClaim, 260);
+        build("moved_projector_leaves_nothing_behind", FixTests::movedProjectorLeavesNothingBehind, 120);
+        build("room_seal_reports_an_open_door", FixTests::roomSealReportsAnOpenDoor, 260);
+        build("placer_owns_every_machine", FixTests::placerOwnsEveryMachine, 60);
+        build("holotable_colors_follow_the_load", FixTests::holotableColorsFollowTheLoad, 20);
+        build("holotable_shows_the_nearest_nodes", FixTests::holotableShowsTheNearestNodes, 100);
+        build("open_windows_share_their_slots", FixTests::openWindowsShareTheirSlots, 40);
+        build("canceled_craft_is_not_shown_as_finished", FixTests::canceledCraftIsNotShownAsFinished, 300);
+        build("display_item_returns_after_a_finish", FixTests::displayItemReturnsAfterAFinish, 40);
+        build("creative_click_spares_a_pedestal", FixTests::creativeClickSparesAPedestal, 200);
+        build("linker_keeps_an_unloaded_source", FixTests::linkerKeepsAnUnloadedSource, 20);
+        build("theme_card_fails_on_plain_blocks", FixTests::themeCardFailsOnPlainBlocks, 20);
+        build("spectators_only_look", FixTests::spectatorsOnlyLook, 20);
+        build("every_recipe_unlocks", FixTests::everyRecipeUnlocks, 20);
+        build("beam_goes_dark_without_power", FixTests::beamGoesDarkWithoutPower, 260);
+        build("bridge_stays_up_when_cards_change", FixTests::bridgeStaysUpWhenCardsChange, 140);
+        build("holograms_fit_their_draw_boxes", FixTests::hologramsFitTheirDrawBoxes, 20);
+        build("hologram_words_are_translated", FixTests::hologramWordsAreTranslated, 20);
         if (net.neoforged.fml.ModList.get().isLoaded("appliedthaumaturge")) {
             TESTS.put("applied_thaumaturge_essentia_colors", StackTypeTests::appliedThaumaturgeEssentiaColors);
             TESTS.put("applied_thaumaturge_holo_core_arcs", StackTypeTests::appliedThaumaturgeHoloCoreArcs);

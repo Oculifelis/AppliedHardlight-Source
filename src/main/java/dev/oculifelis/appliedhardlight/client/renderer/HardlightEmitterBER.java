@@ -55,7 +55,7 @@ public class HardlightEmitterBER implements BlockEntityRenderer<HardlightEmitter
         BlockEntityRenderer.super.extractRenderState(be, s, partialTick, camera, breakProgress);
         s.packets.clear();
         s.count = 0;
-        s.active = be.isBeamActive() && be.getLevel() != null;
+        s.active = be.isBeamLit() && be.getLevel() != null;
         if (!s.active) return;
 
         List<BlockPos> path = be.getResolvedPath();
@@ -188,7 +188,7 @@ public class HardlightEmitterBER implements BlockEntityRenderer<HardlightEmitter
     public boolean shouldRender(HardlightEmitterBlockEntity be, Vec3 camera) {
         double max = getViewDistance();
         var path = be.getResolvedPath();
-        if (!be.isBeamActive() || path.size() < 2) {
+        if (!be.isBeamLit() || path.size() < 2) {
             return Vec3.atCenterOf(be.getBlockPos()).closerThan(camera, max);
         }
         return HardlightEmitterBlockEntity.pathWithin(path, camera, max);

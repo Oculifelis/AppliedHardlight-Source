@@ -31,7 +31,7 @@ public class OpticLinkerItem extends Item {
     }
 
     /** What a plain click with a bound linker did. */
-    public enum LinkResult { LINKED, THEME_SYNCED, TOO_FAR, NO_SOURCE, NO_TARGET, SAME_BLOCK }
+    public enum LinkResult { LINKED, THEME_SYNCED, TOO_FAR, NO_SOURCE, NO_TARGET, SAME_BLOCK, SOURCE_UNLOADED }
 
     /** Beam blocks link to a target; every other pair copies the source colour theme to the target. */
     public static boolean isBeamBlock(BlockEntity be) {
@@ -61,7 +61,7 @@ public class OpticLinkerItem extends Item {
      * accepted: the beam lights as soon as the way is clear.
      */
     public enum LinkCheck {
-        BEAM_CLEAR(true), BEAM_BLOCKED(true), THEME(true), TOO_FAR(false), NO_TARGET(false), SAME_BLOCK(false), NO_SOURCE(false);
+        BEAM_CLEAR(true), BEAM_BLOCKED(true), THEME(true), TOO_FAR(false), NO_TARGET(false), SAME_BLOCK(false), NO_SOURCE(false), SOURCE_UNLOADED(false);
 
         public final boolean accepted;
 
@@ -85,7 +85,7 @@ public class OpticLinkerItem extends Item {
     public static LinkCheck checkLink(Level level, BlockPos source, BlockPos target) {
         if (source.equals(target)) return LinkCheck.SAME_BLOCK;
         // A bound block in an unloaded chunk is not loaded just to check it.
-        if (!level.isLoaded(source)) return LinkCheck.NO_SOURCE;
+        if (!level.isLoaded(source)) return LinkCheck.SOURCE_UNLOADED;
         BlockEntity srcBe = level.getBlockEntity(source);
         if (!isThemedBlock(srcBe)) return LinkCheck.NO_SOURCE;
         BlockEntity targetBe = level.getBlockEntity(target);
@@ -103,6 +103,7 @@ public class OpticLinkerItem extends Item {
         switch (checkLink(level, source, target)) {
             case SAME_BLOCK -> { return LinkResult.SAME_BLOCK; }
             case NO_SOURCE -> { return LinkResult.NO_SOURCE; }
+            case SOURCE_UNLOADED -> { return LinkResult.SOURCE_UNLOADED; }
             case TOO_FAR -> { return LinkResult.TOO_FAR; }
             case NO_TARGET -> { return LinkResult.NO_TARGET; }
             case BEAM_CLEAR, BEAM_BLOCKED -> {
@@ -195,6 +196,11 @@ public class OpticLinkerItem extends Item {
             case NO_SOURCE -> {
                 stack.remove(AHDataComponents.BOUND_ORIGIN);
                 player.sendOverlayMessage(Component.translatable("message.appliedhardlight.linker_source_gone"));
+                return InteractionResult.FAIL;
+            }
+            case SOURCE_UNLOADED -> {
+                // The block may still be there, so the linker stays bound to it.
+                player.sendOverlayMessage(Component.translatable("message.appliedhardlight.linker_source_unloaded"));
                 return InteractionResult.FAIL;
             }
             case NO_TARGET -> {

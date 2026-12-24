@@ -3,6 +3,7 @@ package dev.oculifelis.appliedhardlight.data;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.oculifelis.appliedhardlight.AppliedHardlightMod;
+import dev.oculifelis.appliedhardlight.block.entity.BridgeProjectorBlockEntity;
 import dev.oculifelis.appliedhardlight.registry.AHBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -20,9 +21,10 @@ import net.minecraft.world.level.saveddata.SavedDataType;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.level.storage.SavedDataStorage;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
+import org.jetbrains.annotations.Nullable;
 
 import java.nio.file.Files;
-import java.nio.file.Path;import org.jetbrains.annotations.Nullable;
+import java.nio.file.Path;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -36,6 +38,8 @@ import java.util.Set;
 public final class BridgeClaims extends SavedData {
     /** Owners of each cell in the order they claimed it: the first one decides what the cell is. */
     private final Map<BlockPos, Set<BlockPos>> ownersByTile = new HashMap<>();
+    /** The cells of each projector, the same claims the other way round. */
+    private final Map<BlockPos, Set<BlockPos>> tilesByOwner = new HashMap<>();
     /** Released tiles in chunks that were not loaded, kept by chunk so the tick checks one entry per chunk. */
     private final Map<Long, Set<BlockPos>> pendingByChunk = new HashMap<>();
 
@@ -65,6 +69,7 @@ public final class BridgeClaims extends SavedData {
 
     public void claim(BlockPos projector, BlockPos tile) {
         boolean added = ownersByTile.computeIfAbsent(tile, ignored -> new LinkedHashSet<>()).add(projector);
+        tilesByOwner.computeIfAbsent(projector, ignored -> new HashSet<>()).add(tile);
         boolean canceledRemoval = removePending(tile);
         if (added || canceledRemoval) {
             setDirty();
@@ -83,6 +88,8 @@ public final class BridgeClaims extends SavedData {
         if (owners == null || !owners.remove(projector)) {
             return;
         }
+        Set<BlockPos> tiles = tilesByOwner.get(projector);
+        if (tiles != null && tiles.remove(tile) && tiles.isEmpty()) tilesByOwner.remove(projector);
         setDirty();
         if (!owners.isEmpty()) {
             return;
@@ -98,7 +105,25 @@ public final class BridgeClaims extends SavedData {
 
     public static void onLevelTick(LevelTickEvent.Post event) {
         if (event.getLevel() instanceof ServerLevel level && level.getGameTime() % 20L == 0L) {
-            get(level).removeLoadedTiles(level);
+            BridgeClaims claims = get(level);
+            claims.releaseStrays(level);
+            claims.removeLoadedTiles(level);
+        }
+    }
+
+    /**
+     * Lets go of cells whose projector is gone without being broken (moved by spatial storage or a block mover, or
+     * replaced from outside), so nothing leaves unbreakable cells behind.
+     */
+    public void releaseStrays(ServerLevel level) {
+        for (BlockPos owner : List.copyOf(tilesByOwner.keySet())) {
+            if (!level.hasChunk(owner.getX() >> 4, owner.getZ() >> 4)) continue;
+            Set<BlockPos> tiles = tilesByOwner.get(owner);
+            List<BlockPos> kept = level.getBlockEntity(owner) instanceof BridgeProjectorBlockEntity be ? be.getProjectedCells() : List.of();
+            if (tiles == null || kept.size() == tiles.size()) continue;
+            Set<BlockPos> strays = new HashSet<>(tiles);
+            kept.forEach(strays::remove);
+            for (BlockPos tile : strays) release(level, owner, tile);
         }
     }
 
@@ -149,6 +174,9 @@ public final class BridgeClaims extends SavedData {
                 claims.addPending(entry.tile());
             } else {
                 claims.ownersByTile.put(entry.tile(), new LinkedHashSet<>(entry.owners()));
+                for (BlockPos owner : entry.owners()) {
+                    claims.tilesByOwner.computeIfAbsent(owner, ignored -> new HashSet<>()).add(entry.tile());
+                }
             }
         }
         return claims;
