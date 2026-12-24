@@ -23,6 +23,8 @@ import dev.oculifelis.appliedhardlight.block.MemoryCards;
 import dev.oculifelis.appliedhardlight.block.entity.AbstractHardlightGridBE;
 import dev.oculifelis.appliedhardlight.block.entity.BridgeProjectorBlockEntity;
 import dev.oculifelis.appliedhardlight.block.entity.GridHolotableBlockEntity;
+import dev.oculifelis.appliedhardlight.block.entity.HardlightEmitterBlockEntity;
+import dev.oculifelis.appliedhardlight.block.entity.HoloBounds;
 import dev.oculifelis.appliedhardlight.block.entity.HoloCoreBlockEntity;
 import dev.oculifelis.appliedhardlight.block.entity.HoloGridProjectorBlockEntity;
 import dev.oculifelis.appliedhardlight.block.entity.HoloPedestalBlockEntity;
@@ -63,6 +65,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.eventbus.api.EventPriority;
@@ -558,6 +561,120 @@ public class FixTests {
             found++;
         }
         helper.assertTrue(found == 11, "Expected 11 recipes, got " + found);
+        helper.succeed();
+    }
+
+    // ---- power and holograms
+
+    /** The beam goes dark when the network loses power and lights again when power returns; the link itself stays. */
+    @GameTest(template = "empty", timeoutTicks = 260)
+    public static void beamGoesDarkWithoutPower(GameTestHelper helper) {
+        BlockPos pCell = new BlockPos(1, 2, 1);
+        BlockPos pA = new BlockPos(1, 2, 2);
+        BlockPos pB = new BlockPos(1, 2, 6);
+        helper.setBlock(pCell, AEBlocks.CREATIVE_ENERGY_CELL.block().defaultBlockState());
+        helper.setBlock(pA, AHBlocks.HARDLIGHT_EMITTER.get().defaultBlockState());
+        helper.setBlock(pB, AHBlocks.HARDLIGHT_EMITTER.get().defaultBlockState());
+        helper.runAfterDelay(10, () -> be(helper, pA, HardlightEmitterBlockEntity.class).setNextHopPos(helper.absolutePos(pB)));
+        helper.runAfterDelay(90, () -> {
+            helper.assertTrue(be(helper, pA, HardlightEmitterBlockEntity.class).isBeamLit(), "A linked beam on a powered network should be lit");
+            helper.setBlock(pCell, Blocks.AIR.defaultBlockState());
+        });
+        helper.runAfterDelay(120, () -> {
+            HardlightEmitterBlockEntity a = be(helper, pA, HardlightEmitterBlockEntity.class);
+            helper.assertTrue(!a.isBeamLit(), "The beam should be dark without power");
+            helper.assertTrue(a.isBeamActive() && a.getResolvedPath().size() == 2, "The link should stay while the power is out");
+            helper.assertTrue(!a.getUpdateTag().getBoolean("BeamPowered"), "Players should be told the beam is dark");
+            helper.setBlock(pCell, AEBlocks.CREATIVE_ENERGY_CELL.block().defaultBlockState());
+        });
+        helper.runAfterDelay(210, () -> {
+            helper.assertTrue(be(helper, pA, HardlightEmitterBlockEntity.class).isBeamLit(), "The beam should light again with the power back");
+            helper.succeed();
+        });
+    }
+
+    private static void assertCells(GameTestHelper helper, List<BlockPos> cells, String when) {
+        for (BlockPos cell : cells) {
+            helper.assertTrue(helper.getLevel().getBlockState(cell).is(AHBlocks.HARDLIGHT_TILE.get()), "The bridge should stay up " + when + ", but " + cell + " is gone");
+        }
+    }
+
+    /** Putting a card in or taking one out never drops the walkway under a player, not even for a moment. */
+    @GameTest(template = "empty", timeoutTicks = 140)
+    public static void bridgeStaysUpWhenCardsChange(GameTestHelper helper) {
+        BlockPos pProj = new BlockPos(5, 2, 2);
+        helper.setBlock(new BlockPos(5, 2, 1), AEBlocks.CREATIVE_ENERGY_CELL.block().defaultBlockState());
+        helper.setBlock(pProj, AHBlocks.BRIDGE_PROJECTOR.get().defaultBlockState().setValue(BridgeProjectorBlock.FACING, Direction.SOUTH));
+        List<BlockPos> middle = new ArrayList<>();
+        helper.runAfterDelay(50, () -> {
+            BridgeProjectorBlockEntity be = be(helper, pProj, BridgeProjectorBlockEntity.class);
+            middle.addAll(be.getProjectedCells());
+            helper.assertTrue(middle.size() >= 3, "The walkway should be out before the test, got " + middle.size());
+            helper.assertTrue(be.getUpgrades().insertItem(0, AEItems.CAPACITY_CARD.stack(), false).isEmpty(), "A Capacity Card should fit");
+            assertCells(helper, middle, "as a Capacity Card goes in");
+            helper.assertTrue(be.getUpgrades().insertItem(1, AEItems.REDSTONE_CARD.stack(), false).isEmpty(), "A Redstone Card should fit");
+            assertCells(helper, middle, "as a Redstone Card goes in");
+        });
+        // Every tick after a change is checked too, so a drop that fills itself again still fails.
+        for (int t = 51; t <= 110; t++) helper.runAfterDelay(t, () -> assertCells(helper, middle, "after a card change"));
+        helper.runAfterDelay(80, () -> {
+            BridgeProjectorBlockEntity be = be(helper, pProj, BridgeProjectorBlockEntity.class);
+            helper.assertTrue(be.getProjectedCount() >= middle.size() * 3, "One Capacity Card should make the walkway three wide, got " + be.getProjectedCount());
+            be.getUpgrades().extractItem(1, 1, false);
+            assertCells(helper, middle, "as the Redstone Card comes out");
+            be.getUpgrades().extractItem(0, 1, false);
+            assertCells(helper, middle, "as the Capacity Card comes out");
+        });
+        helper.runAfterDelay(112, () -> {
+            int left = be(helper, pProj, BridgeProjectorBlockEntity.class).getProjectedCount();
+            helper.assertTrue(left == middle.size(), "Only the side rows should go with the card, got " + left + " cells for " + middle.size());
+            helper.succeed();
+        });
+    }
+
+    private static void assertInside(GameTestHelper helper, AABB box, double x, double y, double z, String what) {
+        double e = 1.0E-6;
+        helper.assertTrue(x >= box.minX - e && x <= box.maxX + e && y >= box.minY - e && y <= box.maxY + e && z >= box.minZ - e && z <= box.maxZ + e,
+                what + " at " + x + ", " + y + ", " + z + " is outside the box it is drawn from");
+    }
+
+    /** Checks a flat or square shape around a point: half the width to each side, half the height up and down. */
+    private static void assertInsideShape(GameTestHelper helper, AABB box, double y, double halfWidth, double halfHeight, String what) {
+        for (int side = -1; side <= 1; side += 2) {
+            assertInside(helper, box, 0.5 + side * halfWidth, y + side * halfHeight, 0.5 + side * halfWidth, what);
+            assertInside(helper, box, 0.5 - side * halfWidth, y + side * halfHeight, 0.5 + side * halfWidth, what);
+        }
+    }
+
+    /** Every hologram stays inside the box the game uses to decide whether to draw it, so none vanishes at the screen edge. */
+    @GameTest(template = "empty", timeoutTicks = 20)
+    public static void hologramsFitTheirDrawBoxes(GameTestHelper helper) {
+        BlockPos o = BlockPos.ZERO;
+        double scale = HoloBounds.MAP_SCALE * HoloBounds.MAX_MAP_ZOOM;
+        assertInsideShape(helper, HoloBounds.holotable(o), HoloBounds.MAP_Y, HoloBounds.MAX_MAP_RADIUS * scale + HoloBounds.mapNodeHalf(scale),
+                HoloBounds.MAX_MAP_RADIUS * scale + HoloBounds.mapNodeHalf(scale), "The farthest map node");
+        // A header of 300 pixels and a label of 100 pixels leave room for longer languages. Text is 10 pixels tall.
+        assertInsideShape(helper, HoloBounds.holotable(o), HoloBounds.MAP_HEADER_Y, 150 * HoloBounds.MAP_HEADER_SCALE, 10 * HoloBounds.MAP_HEADER_SCALE, "The map header");
+        double text = HoloBounds.PEDESTAL_LABEL_SCALE * HoloBounds.MAX_PEDESTAL_TEXT;
+        assertInsideShape(helper, HoloBounds.pedestal(o), HoloBounds.PEDESTAL_LABEL_Y, 50 * text, HoloBounds.BOB, "The pedestal label");
+        assertInsideShape(helper, HoloBounds.lens(o), 0.5, HoloBounds.LENS_RING_START + HoloBounds.LENS_RING_GROWTH, 0, "The lens pulse ring");
+        assertInsideShape(helper, HoloBounds.lens(o), 0.5, 0, HoloBounds.LENS_RING_START + HoloBounds.LENS_RING_GROWTH, "The sideways lens pulse ring");
+        assertInsideShape(helper, HoloBounds.mirror(o), HoloBounds.MIRROR_CRYSTAL_Y, HoloBounds.MIRROR_RING, HoloBounds.MIRROR_RING + HoloBounds.BOB, "The mirror crystal and ring");
+        helper.succeed();
+    }
+
+    /** The words drawn on holograms come from the language file. */
+    @GameTest(template = "empty", timeoutTicks = 20)
+    public static void hologramWordsAreTranslated(GameTestHelper helper) {
+        String lang;
+        try (var in = AppliedHardlightMod.class.getResourceAsStream("/assets/appliedhardlight/lang/en_us.json")) {
+            lang = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+        for (String key : List.of("craft", "craft_only", "stock_craftable", "map_header")) {
+            helper.assertTrue(lang.contains("\"gui.appliedhardlight.hologram." + key + "\""), "The language file should have the hologram word " + key);
+        }
         helper.succeed();
     }
 }

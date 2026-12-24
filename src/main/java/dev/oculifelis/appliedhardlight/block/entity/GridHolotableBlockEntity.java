@@ -59,7 +59,7 @@ public class GridHolotableBlockEntity extends AbstractHardlightGridBE {
     }
 
     public float getZoomMultiplier() {
-        return zoomLevel == 0 ? 1.0f : (zoomLevel == 1 ? 1.5f : 2.0f);
+        return zoomLevel == 0 ? 1.0f : (zoomLevel == 1 ? 1.5f : HoloBounds.MAX_MAP_ZOOM);
     }
 
     public void rescanGrid() {
@@ -185,6 +185,12 @@ public class GridHolotableBlockEntity extends AbstractHardlightGridBE {
     public int getTotalGridChannels() { return totalGridChannels; }
     public int getNodeCount() { return packedNodes.length / 4; }
     public boolean hasMoreNodes() { return moreNodes; }
+
+    /** The map and its header float above the table. Widest case is the largest scan radius at 2.0x zoom. */
+    @Override
+    public net.minecraft.world.phys.AABB getRenderBoundingBox() {
+        return HoloBounds.holotable(worldPosition);
+    }
 
     @Override
     protected void saveAdditional(CompoundTag tag) {

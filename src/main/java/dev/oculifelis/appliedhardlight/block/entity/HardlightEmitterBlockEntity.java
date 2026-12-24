@@ -4,6 +4,7 @@ import appeng.api.networking.GridFlags;
 import appeng.api.networking.GridHelper;
 import appeng.api.networking.IGridConnection;
 import appeng.api.networking.IGridNode;
+import appeng.api.networking.IGridNodeListener;
 import appeng.api.networking.IManagedGridNode;
 import appeng.api.networking.IStackWatcher;
 import appeng.api.networking.storage.IStorageWatcherNode;
@@ -36,6 +37,8 @@ public class HardlightEmitterBlockEntity extends UpgradableHardlightGridBE {
     private BlockPos nextHopPos;
     public static final int CAPACITY_SLOTS = 1;
     private boolean beamActive = false;
+    /** Whether the network has power. The beam goes dark without it, as AE2 machines do. */
+    private boolean beamPowered = false;
     private final List<BlockPos> resolvedPath = new ArrayList<>();
     @Nullable
     private IGridConnection opticalConnection;
@@ -64,7 +67,7 @@ public class HardlightEmitterBlockEntity extends UpgradableHardlightGridBE {
     }
 
     private void onNetworkTraffic(AEKey what) {
-        if (level instanceof ServerLevel sl && beamActive && !resolvedPath.isEmpty()) {
+        if (level instanceof ServerLevel sl && isBeamLit() && !resolvedPath.isEmpty()) {
             long now = sl.getGameTime();
             if (now - lastPacketSentTick < 6) return;
             lastPacketSentTick = now;
@@ -151,8 +154,20 @@ public class HardlightEmitterBlockEntity extends UpgradableHardlightGridBE {
         refreshOpticalLink();
     }
 
+    /** True while the route reaches a receiver, with or without power. */
     public boolean isBeamActive() {
         return beamActive;
+    }
+
+    /** True while the beam shows: the route reaches a receiver and the network has power. */
+    public boolean isBeamLit() {
+        return beamActive && beamPowered;
+    }
+
+    @Override
+    protected void onGridStateChanged(IGridNodeListener.State state) {
+        beamPowered = mainNode.isPowered();
+        super.onGridStateChanged(state);
     }
 
     /** True when any straight segment of the path passes within {@code max} blocks of the point (beam culling). */
@@ -224,6 +239,7 @@ public class HardlightEmitterBlockEntity extends UpgradableHardlightGridBE {
         }
 
         boolean wasActive = beamActive;
+        boolean wasPowered = beamPowered;
         List<BlockPos> before = List.copyOf(resolvedPath);
 
         if (targetEmitter != null && targetEmitter.getMainNode().isReady()) {
@@ -243,8 +259,10 @@ public class HardlightEmitterBlockEntity extends UpgradableHardlightGridBE {
                 beamActive = true;
                 resolvedPath.clear();
                 resolvedPath.addAll(path);
-                // mirrors light only once the whole route reaches a receiver
-                for (FluixMirrorBlockEntity m : mirrors) m.setLit(themeId);
+                // Read after the link is made: it may have just joined a powered network.
+                beamPowered = mainNode.isPowered();
+                // mirrors light only once the whole route reaches a receiver and has power
+                if (beamPowered) for (FluixMirrorBlockEntity m : mirrors) m.setLit(themeId);
                 double len = estimatePathLength();
                 mainNode.setIdlePowerUsage(AHConfig.EMITTER_BASE_POWER.get() + len * AHConfig.EMITTER_POWER_PER_BLOCK.get());
             } else {
@@ -261,7 +279,7 @@ public class HardlightEmitterBlockEntity extends UpgradableHardlightGridBE {
         }
 
         // compare what clients see; an unresolved attempt always differs from the cleared path
-        if (wasActive != beamActive || !before.equals(resolvedPath)) {
+        if (wasActive != beamActive || wasPowered != beamPowered || !before.equals(resolvedPath)) {
             syncToClient();
         }
     }
@@ -344,6 +362,7 @@ public class HardlightEmitterBlockEntity extends UpgradableHardlightGridBE {
             tag.put("NextHop", PosTag.write(nextHopPos));
         }
         tag.putBoolean("BeamActive", beamActive);
+        tag.putBoolean("BeamPowered", beamPowered);
         ListTag pathList = new ListTag();
         for (BlockPos p : resolvedPath) {
             pathList.add(PosTag.write(p));
@@ -359,6 +378,7 @@ public class HardlightEmitterBlockEntity extends UpgradableHardlightGridBE {
             applyCapacityFlags();
         }
         beamActive = tag.getBoolean("BeamActive");
+        beamPowered = tag.getBoolean("BeamPowered");
         resolvedPath.clear();
         if (tag.contains("ResolvedPath", Tag.TAG_LIST)) {
             ListTag pathList = tag.getList("ResolvedPath", Tag.TAG_INT_ARRAY);

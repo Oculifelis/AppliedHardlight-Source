@@ -15,7 +15,7 @@ item_ids:
 
 <BlockImage id="appliedhardlight:hardlight_emitter" scale="6" />
 
-The **ME Hardlight Optical Emitter** bridges two ME networks across open air using a visible light beam. A link carries 8 channels, or 32 with an AE2 **Capacity Card** in the upgrade slot of both Emitters. Each Emitter uses one channel itself.
+The **ME Hardlight Optical Emitter** bridges two ME networks across open air using a visible light beam. A link carries 8 channels, or 32 with an AE2 **Capacity Card** in the upgrade slot of both Emitters. Each Emitter uses one channel itself. The beam goes dark while the network has no power.
 
 <GameScene zoom="3" interactive={true}>
   <ImportStructure src="assets/scenes/optical_link.snbt" />

@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.oculifelis.appliedhardlight.block.FluxConduitLensBlock;
 import dev.oculifelis.appliedhardlight.block.entity.FluxConduitLensBlockEntity;
+import dev.oculifelis.appliedhardlight.block.entity.HoloBounds;
 import dev.oculifelis.appliedhardlight.client.DisplayFx;
 import dev.oculifelis.appliedhardlight.client.HardlightVfx;
 import dev.oculifelis.appliedhardlight.data.HardlightTheme;
@@ -46,7 +47,7 @@ public class FluxConduitLensBER implements BlockEntityRenderer<FluxConduitLensBl
             DisplayFx.ring(p, vc, 0.5, 0.20, 0.5, 0.30, 16, 0.25f, 1.0f, -time * 0.01, glow, idleBreath + 0.2f);
         }
         if (pulse <= 0.01f) return;
-        double radius = 0.44 + (1.0 - pulse) * 0.56;
+        double radius = HoloBounds.LENS_RING_START + (1.0 - pulse) * HoloBounds.LENS_RING_GROWTH;
         DisplayFx.ring(p, vc, 0.5, 0.5, 0.5, radius, 1, 0.0f, 1.0f, 0.0, c, pulse * 0.95f);
         DisplayFx.ring(p, vc, 0.5, 0.80, 0.5, radius * 0.6, 1, 0.0f, 1.0f, 0.0, core, pulse * 0.85f);
         DisplayFx.ring(p, vc, 0.5, 0.20, 0.5, radius * 0.6, 1, 0.0f, 1.0f, 0.0, core, pulse * 0.85f);

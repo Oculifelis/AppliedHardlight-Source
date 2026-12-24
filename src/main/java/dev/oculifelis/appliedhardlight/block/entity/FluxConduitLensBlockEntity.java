@@ -53,6 +53,12 @@ public class FluxConduitLensBlockEntity extends AbstractHardlightGridBE {
         return 1.0f - (age / 16f);
     }
 
+    /** The pulse ring spreads past the block. */
+    @Override
+    public net.minecraft.world.phys.AABB getRenderBoundingBox() {
+        return HoloBounds.lens(worldPosition);
+    }
+
     public int getClientPulseColor() {
         return clientPulseColor;
     }

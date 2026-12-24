@@ -200,8 +200,22 @@ public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE implem
 
     @Override
     protected void capacityCardsChanged(ServerLevel server) {
-        clearProjectedTiles();
-        rescanNow = true;
+        // Only the cells past the new edge go, so nobody standing on the bridge falls. A wider one is filled out
+        // by the next pass over the rows. A Redstone Card, and any card in room seal mode, changes no cell.
+        if (mode == Mode.ROOM_SEAL) return;
+        Direction.Axis side = BridgeProjectorBlock.sideDir(getBlockState().getValue(BridgeProjectorBlock.FACING), wallAxis).getAxis();
+        int halfWidth = getBridgeHalfWidth();
+        BridgeClaims claims = BridgeClaims.get(server);
+        boolean removed = projectedTiles.removeIf(tile -> {
+            if (Math.abs(tile.get(side) - worldPosition.get(side)) <= halfWidth) return false;
+            granted.remove(tile);
+            claims.release(server, worldPosition, tile);
+            return true;
+        });
+        if (removed) {
+            cellsChanged = true;
+            setChanged();
+        }
     }
 
     /** Switches between bridge, barrier and room seal (the window button and the Memory Card come through here). */

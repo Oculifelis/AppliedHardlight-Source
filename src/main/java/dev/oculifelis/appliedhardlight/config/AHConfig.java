@@ -12,6 +12,7 @@ import java.util.function.Predicate;
 import net.minecraftforge.common.ForgeConfigSpec;
 import net.minecraftforge.fml.loading.FMLConfig;
 import net.minecraftforge.fml.loading.FMLPaths;
+import dev.oculifelis.appliedhardlight.block.entity.HoloBounds;
 
 public final class AHConfig {
     /** Forge's own on/off entries also accept "true" in quotes, then crash when one is read. Here it is a wrong value. */
@@ -95,7 +96,7 @@ public final class AHConfig {
         BRIDGE_TILE_POWER = server.comment("AE/t drawn per active projected Hardlight Tile.")
                 .defineInRange("bridgeTilePower", 2.0, 0.0, 100.0);
         HOLOTABLE_SCAN_RADIUS = server.comment("Block radius scanned by the ME Grid Holotable.")
-                .defineInRange("holotableScanRadius", 16, 4, 48);
+                .defineInRange("holotableScanRadius", 16, 4, HoloBounds.MAX_MAP_RADIUS);
         server.pop();
 
         server.push("hardlight_barrier");
@@ -123,7 +124,7 @@ public final class AHConfig {
         ENABLE_ASSEMBLER_ARCS = client.comment("Draw the fluix arcs from Molecular Assemblers to a Holo-Core while it shows a job.")
                 .define("enableAssemblerArcs", true, ON_OFF);
         PEDESTAL_TEXT_SCALE = client.comment("Size of the stock count text above a Holo-Pedestal.")
-                .defineInRange("pedestalTextScale", 1.0, 0.5, 2.0);
+                .defineInRange("pedestalTextScale", 1.0, 0.5, HoloBounds.MAX_PEDESTAL_TEXT);
         DISPLAY_EFFECT = client.comment("Effect around items shown on the Holo-Pedestal and Holo-Core.",
                         "GLOW: soft light under the item. SPARKLE: small twinkles beside it. NONE: the item alone.")
                 .defineEnum("displayEffect", DisplayEffect.GLOW);

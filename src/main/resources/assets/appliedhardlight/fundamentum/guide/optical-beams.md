@@ -9,7 +9,7 @@ items: appliedhardlight:hardlight_emitter, appliedhardlight:fluix_mirror, applie
 
 {{item appliedhardlight:hardlight_emitter}}
 
-The **ME Hardlight Optical Emitter** bridges two ME networks across open air using a visible light beam. A link carries 8 channels, or 32 with an AE2 **Capacity Card** in the upgrade slot of both Emitters. Each Emitter uses one channel itself.
+The **ME Hardlight Optical Emitter** bridges two ME networks across open air using a visible light beam. A link carries 8 channels, or 32 with an AE2 **Capacity Card** in the upgrade slot of both Emitters. Each Emitter uses one channel itself. The beam goes dark while the network has no power.
 
 {{multiblock appliedhardlight:guide/optical_link}}
 

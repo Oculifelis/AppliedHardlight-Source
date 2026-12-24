@@ -103,6 +103,12 @@ public class FluixMirrorBlockEntity extends BlockEntity {
         }
     }
 
+    /** The crystal floats above the mirror. */
+    @Override
+    public net.minecraft.world.phys.AABB getRenderBoundingBox() {
+        return HoloBounds.mirror(worldPosition);
+    }
+
     @Override
     protected void saveAdditional(CompoundTag tag) {
         super.saveAdditional(tag);
