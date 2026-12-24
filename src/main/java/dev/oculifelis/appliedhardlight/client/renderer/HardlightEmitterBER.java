@@ -27,7 +27,7 @@ public class HardlightEmitterBER implements BlockEntityRenderer<HardlightEmitter
 
     @Override
     public void render(HardlightEmitterBlockEntity be, float partialTick, PoseStack pose, MultiBufferSource buf, int packedLight, int packedOverlay) {
-        if (!be.isBeamActive() || be.getLevel() == null) return;
+        if (!be.isBeamLit() || be.getLevel() == null) return;
         List<BlockPos> path = be.getResolvedPath();
         int n = path.size();
         if (n < 2) return;
@@ -112,7 +112,7 @@ public class HardlightEmitterBER implements BlockEntityRenderer<HardlightEmitter
 
     @Override
     public boolean shouldRenderOffScreen(HardlightEmitterBlockEntity be) {
-        return be.isBeamActive();
+        return be.isBeamLit();
     }
 
     /** Same reach as the 26.1.2 port. */
@@ -134,7 +134,7 @@ public class HardlightEmitterBER implements BlockEntityRenderer<HardlightEmitter
     public boolean shouldRender(HardlightEmitterBlockEntity be, Vec3 camera) {
         double max = getViewDistance();
         var path = be.getResolvedPath();
-        if (!be.isBeamActive() || path.size() < 2) {
+        if (!be.isBeamLit() || path.size() < 2) {
             return Vec3.atCenterOf(be.getBlockPos()).closerThan(camera, max);
         }
         return HardlightEmitterBlockEntity.pathWithin(path, camera, max);

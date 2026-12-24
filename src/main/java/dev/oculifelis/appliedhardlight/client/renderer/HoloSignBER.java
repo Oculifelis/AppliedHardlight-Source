@@ -15,6 +15,7 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 
@@ -43,7 +44,7 @@ public class HoloSignBER implements BlockEntityRenderer<HoloSignBlockEntity> {
             boolean online = be.isOnline();
             if (online) {
                 HoloPanels.icon(be.getKey(), 0, 0.1, FACE + 0.02, 0.48f, pose, buf, level);
-                String label = be.getAmount() == 0 && be.canCraft() ? "Craft" : HoloStock.format(be.getKey(), be.getAmount());
+                String label = be.getAmount() == 0 && be.canCraft() ? Component.translatable("gui.appliedhardlight.hologram.craft").getString() : HoloStock.format(be.getKey(), be.getAmount());
                 HoloPanels.text(font, label, 0, -0.25, FACE + 0.01, 0.15f, theme.coreColor(), pose, buf);
             }
             VertexConsumer vc = buf.getBuffer(HardlightVfx.GLOW);

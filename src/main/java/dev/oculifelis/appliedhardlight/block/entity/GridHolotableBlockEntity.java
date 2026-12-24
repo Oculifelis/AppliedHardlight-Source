@@ -60,7 +60,7 @@ public class GridHolotableBlockEntity extends AbstractHardlightGridBE {
     }
 
     public float getZoomMultiplier() {
-        return zoomLevel == 0 ? 1.0f : (zoomLevel == 1 ? 1.5f : 2.0f);
+        return zoomLevel == 0 ? 1.0f : (zoomLevel == 1 ? 1.5f : HoloBounds.MAX_MAP_ZOOM);
     }
 
     public void rescanGrid() {

@@ -5,7 +5,6 @@ import appeng.api.networking.IGrid;
 import appeng.api.networking.IGridNode;
 import appeng.api.networking.crafting.CalculationStrategy;
 import appeng.api.networking.crafting.ICraftingLink;
-import appeng.api.networking.crafting.ICraftingPlan;
 import appeng.api.networking.crafting.ICraftingRequester;
 import appeng.api.networking.crafting.ICraftingSimulationRequester;
 import appeng.api.behaviors.ContainerItemStrategies;
@@ -39,7 +38,6 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.LinkedHashSet;
 import java.util.Set;
-import java.util.concurrent.Future;
 
 public class HoloPedestalBlockEntity extends AbstractHardlightGridBE implements ICraftingSimulationRequester, ICraftingRequester, appeng.api.storage.ISubMenuHost {
     private ItemStack displayItem = ItemStack.EMPTY;
@@ -51,9 +49,7 @@ public class HoloPedestalBlockEntity extends AbstractHardlightGridBE implements 
     private boolean online = true;
     private int tickCounter = 0;
 
-    @Nullable
-    private Future<ICraftingPlan> pendingPlan;
-    // Every crafting job this pedestal asked for that is still running; saved so each one reconnects after a reload.
+    // Crafting jobs started before crafting moved to AE2's own window; kept so they still finish here after an update.
     private final Set<ICraftingLink> activeLinks = new LinkedHashSet<>();
 
     public HoloPedestalBlockEntity(BlockPos pos, BlockState state) {
@@ -63,22 +59,6 @@ public class HoloPedestalBlockEntity extends AbstractHardlightGridBE implements 
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, HoloPedestalBlockEntity be) {
         if (level.isClientSide) return;
-
-        if (be.pendingPlan != null && be.pendingPlan.isDone()) {
-            try {
-                ICraftingPlan plan = be.pendingPlan.get();
-                IGrid grid = be.mainNode.getGrid();
-                if (grid != null && plan != null && !plan.simulation()) {
-                    var res = grid.getCraftingService().submitJob(plan, be, null, false, IActionSource.ofMachine(be));
-                    if (res.successful() && res.link() != null) {
-                        be.activeLinks.add(res.link());
-                        be.setChanged();
-                    }
-                }
-            } catch (Exception ignored) {
-            }
-            be.pendingPlan = null;
-        }
 
         be.tickCounter++;
         if (be.tickCounter % 10 != 0) return;

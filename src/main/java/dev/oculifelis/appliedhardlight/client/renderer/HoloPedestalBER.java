@@ -3,6 +3,7 @@ package dev.oculifelis.appliedhardlight.client.renderer;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import dev.oculifelis.appliedhardlight.block.entity.HoloBounds;
 import dev.oculifelis.appliedhardlight.block.entity.HoloPedestalBlockEntity;
 import dev.oculifelis.appliedhardlight.block.entity.HoloStock;
 import dev.oculifelis.appliedhardlight.client.DisplayFx;
@@ -17,9 +18,11 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
+import net.minecraft.world.phys.AABB;
 
 public class HoloPedestalBER implements BlockEntityRenderer<HoloPedestalBlockEntity> {
     private final Font font;
@@ -38,7 +41,7 @@ public class HoloPedestalBER implements BlockEntityRenderer<HoloPedestalBlockEnt
 
         HardlightTheme theme = be.getTheme();
         double time = (be.getLevel().getGameTime() % 24000L) + partialTick;
-        double bob = Math.sin(time * 0.08) * 0.04;
+        double bob = Math.sin(time * 0.08) * HoloBounds.BOB;
         int glow = theme.glowColor();
         PoseStack.Pose p = pose.last();
         VertexConsumer vc = buf.getBuffer(HardlightVfx.GLOW);
@@ -87,12 +90,13 @@ public class HoloPedestalBER implements BlockEntityRenderer<HoloPedestalBlockEnt
         // Stock readout and craft badge
         String label = HoloStock.format(be.getConfiguredKey(), be.getCachedAmount());
         if (be.isCraftable()) {
-            label = be.getCachedAmount() == 0 ? "[CRAFT]" : label + " [+]";
+            label = (be.getCachedAmount() == 0 ? Component.translatable("gui.appliedhardlight.hologram.craft_only")
+                    : Component.translatable("gui.appliedhardlight.hologram.stock_craftable", label)).getString();
         }
         pose.pushPose();
-        pose.translate(0.5, 1.72 + bob, 0.5);
+        pose.translate(0.5, HoloBounds.PEDESTAL_LABEL_Y + bob, 0.5);
         pose.mulPose(Minecraft.getInstance().getEntityRenderDispatcher().cameraOrientation());
-        float s = 0.018f * AHConfig.PEDESTAL_TEXT_SCALE.get().floatValue();
+        float s = HoloBounds.PEDESTAL_LABEL_SCALE * AHConfig.PEDESTAL_TEXT_SCALE.get().floatValue();
         pose.scale(s, -s, s);
         float xOff = -font.width(label) / 2.0f;
         int color = 0xFF000000 | theme.coreColor();
@@ -100,5 +104,11 @@ public class HoloPedestalBER implements BlockEntityRenderer<HoloPedestalBlockEnt
         font.drawInBatch(label, xOff, 0, color, false, pose.last().pose(), buf, Font.DisplayMode.NORMAL, 0x66000000, HardlightVfx.fullBright());
         font.drawInBatch(label, xOff, 0, color, false, pose.last().pose(), buf, Font.DisplayMode.POLYGON_OFFSET, 0, HardlightVfx.fullBright());
         pose.popPose();
+    }
+
+    /** The item and the stock label float above the block. */
+    @Override
+    public AABB getRenderBoundingBox(HoloPedestalBlockEntity be) {
+        return HoloBounds.pedestal(be.getBlockPos());
     }
 }
