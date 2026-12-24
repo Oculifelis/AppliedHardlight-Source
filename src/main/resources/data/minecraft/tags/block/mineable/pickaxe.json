@@ -1,0 +1,41 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "appliedhardlight:hardlight_emitter",
+      "required": false
+    },
+    {
+      "id": "appliedhardlight:fluix_mirror",
+      "required": false
+    },
+    {
+      "id": "appliedhardlight:holo_core",
+      "required": false
+    },
+    {
+      "id": "appliedhardlight:holo_pedestal",
+      "required": false
+    },
+    {
+      "id": "appliedhardlight:bridge_projector",
+      "required": false
+    },
+    {
+      "id": "appliedhardlight:grid_holotable",
+      "required": false
+    },
+    {
+      "id": "appliedhardlight:flux_conduit_lens",
+      "required": false
+    },
+    {
+      "id": "appliedhardlight:holo_sign",
+      "required": false
+    },
+    {
+      "id": "appliedhardlight:holo_grid_projector",
+      "required": false
+    }
+  ]
+}

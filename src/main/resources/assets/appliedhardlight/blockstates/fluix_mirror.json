@@ -1,0 +1,27 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "appliedhardlight:block/fluix_mirror"
+    },
+    "facing=south": {
+      "model": "appliedhardlight:block/fluix_mirror",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "appliedhardlight:block/fluix_mirror",
+      "y": 270
+    },
+    "facing=east": {
+      "model": "appliedhardlight:block/fluix_mirror",
+      "y": 90
+    },
+    "facing=up": {
+      "model": "appliedhardlight:block/fluix_mirror",
+      "x": 270
+    },
+    "facing=down": {
+      "model": "appliedhardlight:block/fluix_mirror",
+      "x": 90
+    }
+  }
+}

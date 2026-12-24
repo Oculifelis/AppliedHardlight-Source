@@ -1,0 +1,117 @@
+{
+  "layers": [
+    [
+      "   0AAABC",
+      "DEFGHHHIC",
+      "   JKKKLC"
+    ]
+  ],
+  "key": {
+    "0": {
+      "block": "appliedhardlight:hardlight_tile",
+      "state": {
+        "east": "true",
+        "north": "false",
+        "south": "true",
+        "west": "false"
+      }
+    },
+    "A": {
+      "block": "appliedhardlight:hardlight_tile",
+      "state": {
+        "east": "true",
+        "north": "false",
+        "south": "true",
+        "west": "true"
+      }
+    },
+    "B": {
+      "block": "appliedhardlight:hardlight_tile",
+      "state": {
+        "east": "false",
+        "north": "false",
+        "south": "true",
+        "west": "true"
+      }
+    },
+    "C": {
+      "block": "minecraft:smooth_stone"
+    },
+    "D": {
+      "block": "ae2:controller",
+      "state": {
+        "state": "online",
+        "type": "block"
+      }
+    },
+    "E": {
+      "block": "ae2:cable_bus",
+      "state": {
+        "light_level": "0",
+        "waterlogged": "false"
+      }
+    },
+    "F": {
+      "block": "appliedhardlight:bridge_projector",
+      "state": {
+        "facing": "east"
+      }
+    },
+    "G": {
+      "block": "appliedhardlight:hardlight_tile",
+      "state": {
+        "east": "true",
+        "north": "true",
+        "south": "true",
+        "west": "false"
+      }
+    },
+    "H": {
+      "block": "appliedhardlight:hardlight_tile",
+      "state": {
+        "east": "true",
+        "north": "true",
+        "south": "true",
+        "west": "true"
+      }
+    },
+    "I": {
+      "block": "appliedhardlight:hardlight_tile",
+      "state": {
+        "east": "false",
+        "north": "true",
+        "south": "true",
+        "west": "true"
+      }
+    },
+    "J": {
+      "block": "appliedhardlight:hardlight_tile",
+      "state": {
+        "east": "true",
+        "north": "true",
+        "south": "false",
+        "west": "false"
+      }
+    },
+    "K": {
+      "block": "appliedhardlight:hardlight_tile",
+      "state": {
+        "east": "true",
+        "north": "true",
+        "south": "false",
+        "west": "true"
+      }
+    },
+    "L": {
+      "block": "appliedhardlight:hardlight_tile",
+      "state": {
+        "east": "false",
+        "north": "true",
+        "south": "false",
+        "west": "true"
+      }
+    }
+  },
+  "controller": "0",
+  "name": "Bridge"
+}

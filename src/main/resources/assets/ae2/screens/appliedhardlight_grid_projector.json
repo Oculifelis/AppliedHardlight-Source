@@ -1,0 +1,43 @@
+{
+  "includes": [
+    "common/common.json",
+    "common/player_inventory.json",
+    "common/toolbox.json"
+  ],
+  "background": {
+    "texture": "guis/appliedhardlight_grid_projector.png",
+    "srcRect": [
+      0,
+      0,
+      176,
+      166
+    ]
+  },
+  "text": {
+    "dialog_title": {
+      "text": {
+        "translate": "block.appliedhardlight.holo_grid_projector"
+      },
+      "position": {
+        "left": 8,
+        "top": 6
+      }
+    },
+    "filter_label": {
+      "text": {
+        "translate": "gui.ae2.Config"
+      },
+      "position": {
+        "left": 8,
+        "top": 19
+      }
+    }
+  },
+  "slots": {
+    "CONFIG": {
+      "left": 8,
+      "top": 30,
+      "grid": "BREAK_AFTER_9COLS"
+    }
+  }
+}

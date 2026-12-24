@@ -1,0 +1,38 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "appliedhardlight:feature",
+      "feature": "holo_signs"
+    }
+  ],
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_ingredient": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "ae2:calculation_processor"
+          }
+        ]
+      }
+    },
+    "has_the_recipe": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": {
+        "recipes": "appliedhardlight:holo_grid_projector"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_ingredient",
+      "has_the_recipe"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "appliedhardlight:holo_grid_projector"
+    ]
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "appliedhardlight:feature",
+      "feature": "holo_crafting"
+    }
+  ],
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "bonus_rolls": 0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "appliedhardlight:holo_pedestal"
+        }
+      ],
+      "condition": {
+        "type": "minecraft:survives_explosion"
+      }
+    }
+  ]
+}
