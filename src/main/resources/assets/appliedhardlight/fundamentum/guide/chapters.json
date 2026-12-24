@@ -1,0 +1,11 @@
+{
+  "title": "Applied Hardlight",
+  "icon": "appliedhardlight:hardlight_emitter",
+  "chapters": [
+    {
+      "id": "network",
+      "title": "ME network builds",
+      "icon": "appliedhardlight:grid_holotable"
+    }
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "layers": [
+    [
+      "    0",
+      "ABCBB",
+      "    D"
+    ],
+    [
+      "     ",
+      "E    ",
+      "     "
+    ]
+  ],
+  "key": {
+    "0": {
+      "block": "ae2:drive",
+      "state": {
+        "facing": "south",
+        "spin": "0"
+      }
+    },
+    "A": {
+      "block": "ae2:controller",
+      "state": {
+        "state": "online",
+        "type": "block"
+      }
+    },
+    "B": {
+      "block": "ae2:cable_bus",
+      "state": {
+        "light_level": "0",
+        "waterlogged": "false"
+      }
+    },
+    "C": {
+      "block": "appliedhardlight:grid_holotable"
+    },
+    "D": {
+      "block": "ae2:molecular_assembler",
+      "state": {
+        "powered": "true"
+      }
+    },
+    "E": {
+      "block": "ae2:drive",
+      "state": {
+        "facing": "south",
+        "spin": "0"
+      }
+    }
+  },
+  "controller": "0",
+  "name": "Holotable"
+}
