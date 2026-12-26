@@ -371,7 +371,7 @@ public class FixTests {
     }
 
     /** A canceled job leaves the hologram without a finished item. A job that ends well leaves its item. */
-    @GameTest(template = "empty", timeoutTicks = 300)
+    @GameTest(template = "empty", timeoutTicks = 1200)
     public static void canceledCraftIsNotShownAsFinished(GameTestHelper helper) {
         BlockPos pChest = new BlockPos(3, 2, 2), pCpu = new BlockPos(4, 2, 2), pProvider = new BlockPos(5, 2, 2), pCore = new BlockPos(2, 2, 2);
         helper.setBlock(new BlockPos(1, 2, 2), AEBlocks.CREATIVE_ENERGY_CELL.block().defaultBlockState());
@@ -383,12 +383,12 @@ public class FixTests {
         helper.setBlock(new BlockPos(6, 2, 2), Blocks.BARREL.defaultBlockState());
         AEItemKey cobble = AEItemKey.of(Items.COBBLESTONE), diamond = AEItemKey.of(Items.DIAMOND);
         List<Future<ICraftingPlan>> plans = new ArrayList<>();
+        java.util.Map<Integer, Runnable> steps = new java.util.HashMap<>();
         Runnable plan = () -> {
             IGrid grid = be(helper, pCore, HoloCoreBlockEntity.class).getMainNode().getGrid();
             IActionSource source = IActionSource.ofMachine(be(helper, pCore, HoloCoreBlockEntity.class));
             plans.add(grid.getCraftingService().beginCraftingCalculation(helper.getLevel(), () -> source, diamond, 1, CalculationStrategy.REPORT_MISSING_ITEMS));
         };
-        // Wrapped below, as the test keeps one start time per Runnable.
         Runnable submit = () -> {
             HoloCoreBlockEntity core = be(helper, pCore, HoloCoreBlockEntity.class);
             try {
@@ -398,37 +398,44 @@ public class FixTests {
                 throw new IllegalStateException(e);
             }
         };
-        helper.runAfterDelay(20, () -> {
+        steps.put(20, () -> {
             be(helper, pChest, MEChestBlockEntity.class).setCell(AEItems.ITEM_CELL_1K.stack());
             be(helper, pProvider, PatternProviderBlockEntity.class).getLogic().getPatternInv().addItems(HardlightTestCompat.processingPattern(Items.COBBLESTONE, Items.DIAMOND));
         });
-        helper.runAfterDelay(60, () -> {
+        steps.put(60, () -> {
             be(helper, pCore, HoloCoreBlockEntity.class).getMainNode().getGrid().getStorageService().getInventory()
                     .insert(cobble, 10, Actionable.MODULATE, IActionSource.empty());
         });
-        helper.runAfterDelay(80, plan);
-        helper.runAfterDelay(100, () -> submit.run());
-        helper.runAfterDelay(120, () -> {
+        steps.put(80, plan);
+        steps.put(100, submit);
+        steps.put(120, () -> {
             HoloCoreBlockEntity core = be(helper, pCore, HoloCoreBlockEntity.class);
             helper.assertTrue(core.getActiveOutput().is(Items.DIAMOND), "The core should show the job, " + jobState(core));
             // Canceled at a terminal, not in the core's own window.
             for (ICraftingCPU cpu : core.getMainNode().getGrid().getCraftingService().getCpus()) cpu.cancelJob();
         });
-        helper.runAfterDelay(140, () -> {
+        steps.put(140, () -> {
             HoloCoreBlockEntity core = be(helper, pCore, HoloCoreBlockEntity.class);
             helper.assertTrue(core.getActiveOutput().isEmpty() && core.getStasisStack().isEmpty(), "A canceled job should not count as finished, got " + core.getStasisStack());
             plan.run();
         });
-        helper.runAfterDelay(160, () -> submit.run());
-        helper.runAfterDelay(190, () -> {
+        steps.put(160, submit);
+        steps.put(190, () -> {
             HoloCoreBlockEntity core = be(helper, pCore, HoloCoreBlockEntity.class);
             helper.assertTrue(core.getActiveOutput().is(Items.DIAMOND), "The core should show the second job, " + jobState(core));
             core.getMainNode().getGrid().getStorageService().getInventory().insert(diamond, 1, Actionable.MODULATE, IActionSource.ofMachine(core));
         });
-        helper.runAfterDelay(210, () -> {
+        steps.put(210, () -> {
             HoloCoreBlockEntity core = be(helper, pCore, HoloCoreBlockEntity.class);
             helper.assertTrue(core.getStasisStack().is(Items.DIAMOND) && core.isHoldingFinished(), "A finished job should leave its item in the hologram");
             helper.succeed();
+        });
+        // The steps wait while AE2 works out a plan. It needs server ticks for that, so blocking on it can hang the server.
+        int[] tick = {0};
+        helper.onEachTick(() -> {
+            if (!plans.isEmpty() && !plans.get(plans.size() - 1).isDone()) return;
+            Runnable step = steps.get(++tick[0]);
+            if (step != null) step.run();
         });
     }
 
@@ -483,6 +490,43 @@ public class FixTests {
         helper.runAfterDelay(150, () -> {
             helper.assertFalse(be(helper, pPedestal, HoloPedestalBlockEntity.class).isShowing(), "A pedestal without power should show nothing");
             helper.assertFalse(leftClick(helper, player, pPedestal).isCanceled(), "A dark pedestal should break in creative");
+            helper.succeed();
+        });
+    }
+
+    /** A creative left-click takes nothing where the player may not build, as on AE2's monitors. */
+    @GameTest(template = "empty", timeoutTicks = 200)
+    public static void pedestalKeepsItemsWherePlayersMayNotBuild(GameTestHelper helper) {
+        BlockPos pPower = new BlockPos(1, 2, 2), pChest = new BlockPos(2, 2, 2), pPedestal = new BlockPos(3, 2, 2);
+        helper.setBlock(pPower, AEBlocks.CREATIVE_ENERGY_CELL.block().defaultBlockState());
+        helper.setBlock(pChest, AEBlocks.ME_CHEST.block().defaultBlockState());
+        helper.setBlock(pPedestal, AHBlocks.HOLO_PEDESTAL.get().defaultBlockState());
+        ServerPlayer player = player(helper, "pedestal_guest");
+        helper.runAfterDelay(5, () -> be(helper, pChest, MEChestBlockEntity.class).setCell(AEItems.ITEM_CELL_1K.stack()));
+        helper.runAfterDelay(50, () -> {
+            HoloPedestalBlockEntity be = be(helper, pPedestal, HoloPedestalBlockEntity.class);
+            be.getMainNode().getGrid().getStorageService().getInventory().insert(AEItemKey.of(Items.DIAMOND), 5, Actionable.MODULATE, IActionSource.empty());
+            player.setGameMode(GameType.CREATIVE);
+            be.setDisplayItemDirect(new ItemStack(Items.DIAMOND));
+        });
+        helper.runAfterDelay(70, () -> {
+            helper.assertTrue(be(helper, pPedestal, HoloPedestalBlockEntity.class).isShowing(), "A powered pedestal should show its item");
+            // Outside the world border no player may touch a block. The border is back before the tick ends.
+            var border = helper.getLevel().getWorldBorder();
+            BlockPos at = helper.absolutePos(pPedestal);
+            double x = border.getCenterX(), z = border.getCenterZ(), size = border.getSize();
+            try {
+                border.setCenter(at.getX() + 1000, at.getZ() + 1000);
+                border.setSize(10);
+                helper.assertFalse(helper.getLevel().mayInteract(player, at), "The pedestal should be out of bounds here");
+                helper.assertTrue(leftClick(helper, player, pPedestal).isCanceled(), "The click should still spare the pedestal");
+            } finally {
+                border.setCenter(x, z);
+                border.setSize(size);
+            }
+            helper.assertTrue(player.getInventory().countItem(Items.DIAMOND) == 0, "A player who may not build here should get nothing");
+            leftClick(helper, player, pPedestal);
+            helper.assertTrue(player.getInventory().countItem(Items.DIAMOND) == 5, "With building rights the click takes the items");
             helper.succeed();
         });
     }

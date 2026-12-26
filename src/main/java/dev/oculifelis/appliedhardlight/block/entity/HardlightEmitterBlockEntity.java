@@ -300,9 +300,13 @@ public class HardlightEmitterBlockEntity extends UpgradableHardlightGridBE {
 
     private void destroyOpticalConnection() {
         if (opticalConnection != null) {
-            try {
-                opticalConnection.destroy();
-            } catch (Exception ignored) {
+            // An emitter that was removed has already taken the link off both ends. Destroying the link again would make
+            // AE2 build a network around the removed emitter, and nothing would ever take that network away.
+            if (opticalConnection.a().getConnections().contains(opticalConnection)) {
+                try {
+                    opticalConnection.destroy();
+                } catch (Exception ignored) {
+                }
             }
             opticalConnection = null;
         }

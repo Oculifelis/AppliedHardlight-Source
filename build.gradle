@@ -62,6 +62,13 @@ neoForge {
             systemProperty 'neoforge.enabledGameTestNamespaces', 'appliedhardlight_cfg'
             systemProperty 'appliedhardlight.expectAllOff', 'true'
         }
+        // Old world check: 1.21.1 builds a world in run/oldworld, 26.x opens a copy of it (see OldWorldProbe).
+        oldWorld {
+            server()
+            gameDirectory = project.file('run/oldworld')
+            systemProperty 'appliedhardlight.oldWorld', 'make'
+            programArgument '--nogui'
+        }
         configureEach {
             logLevel = org.slf4j.event.Level.INFO
             jvmArgument '-Xmx3G'
@@ -81,6 +88,7 @@ neoForge.addModdingDependenciesTo(sourceSets.gametest)
 neoForge.runs.client.loadedMods = [neoForge.mods.appliedhardlight, neoForge.mods.appliedhardlight_test]
 neoForge.runs.gameTestServer.loadedMods = [neoForge.mods.appliedhardlight, neoForge.mods.appliedhardlight_test]
 neoForge.runs.gameTestServerOff.loadedMods = [neoForge.mods.appliedhardlight, neoForge.mods.appliedhardlight_test]
+neoForge.runs.oldWorld.loadedMods = [neoForge.mods.appliedhardlight, neoForge.mods.appliedhardlight_test]
 
 // Writes an appliedhardlight-common.toml with every switch off into the off run before it starts.
 var writeFeaturesOffConfig = tasks.register("writeFeaturesOffConfig") {
@@ -151,5 +159,5 @@ repositories {
     }
 }
 dependencies {
-    runtimeOnly "com.fundamentum:fundamentum-neoforge:2.0.0+1.21.1"
+    runtimeOnly "com.fundamentum:fundamentum-neoforge:${providers.gradleProperty('fundamentumRun').getOrElse('1.21.1-2.8.0.3')}"
 }

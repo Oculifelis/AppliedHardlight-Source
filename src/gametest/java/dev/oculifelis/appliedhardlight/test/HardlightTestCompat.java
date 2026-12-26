@@ -36,6 +36,20 @@ final class HardlightTestCompat {
         return PatternDetailsHelper.decodePattern(encoded, level);
     }
 
+    /** Water bucket and sponge to a wet sponge, from this test mod's own recipe. */
+    @SuppressWarnings("unchecked")
+    static IPatternDetails wetSpongePattern(ServerLevel level, boolean fluid) {
+        RecipeHolder<?> holder = level.getRecipeManager().byKey(
+                ResourceLocation.fromNamespaceAndPath("appliedhardlight_test", "wet_sponge")).orElseThrow();
+        ItemStack[] in = new ItemStack[9];
+        java.util.Arrays.fill(in, ItemStack.EMPTY);
+        in[0] = new ItemStack(Items.WATER_BUCKET);
+        in[1] = new ItemStack(Items.SPONGE);
+        ItemStack encoded = PatternDetailsHelper.encodeCraftingPattern((RecipeHolder<CraftingRecipe>) holder, in,
+                new ItemStack(Items.WET_SPONGE), false, fluid);
+        return PatternDetailsHelper.decodePattern(encoded, level);
+    }
+
     /** A pattern no machine here can run, so a job on it stays on its CPU until it is canceled or fed by hand. */
     static ItemStack processingPattern(net.minecraft.world.item.Item in, net.minecraft.world.item.Item out) {
         return PatternDetailsHelper.encodeProcessingPattern(

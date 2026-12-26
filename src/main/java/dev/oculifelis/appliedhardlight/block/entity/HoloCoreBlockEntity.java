@@ -10,6 +10,7 @@ import appeng.api.implementations.blockentities.ICraftingMachine;
 import appeng.api.implementations.blockentities.PatternContainerGroup;
 import appeng.api.inventories.InternalInventory;
 import appeng.api.inventories.ItemTransfer;
+import appeng.api.stacks.GenericStack;
 import appeng.api.stacks.KeyCounter;
 import appeng.api.storage.StorageHelper;
 import appeng.api.upgrades.IUpgradeInventory;
@@ -180,7 +181,8 @@ public class HoloCoreBlockEntity extends AbstractHardlightGridBE implements IUpg
             out.onCraftedBySystem(level);
             // same NeoForge item-crafted event AE2's Molecular Assembler fires, with the real inputs
             CraftingEvent.fireAutoCraftingEvent(level, plan, out.copy(), new SimpleContainer(input.items().toArray(ItemStack[]::new)));
-            heldOutputs.add(out);
+            // Copied: a processed pattern can return its own stack, and what leaves here shrinks it.
+            heldOutputs.add(out.copy());
             for (ItemStack rest : plan.getRemainingItems(input)) {
                 if (!rest.isEmpty()) heldOutputs.add(rest.copy());
             }
@@ -232,8 +234,27 @@ public class HoloCoreBlockEntity extends AbstractHardlightGridBE implements IUpg
                 upgrades.setItemDirect(i, ItemStack.EMPTY);
             }
         }
-        for (ItemStack s : craftGrid) if (!s.isEmpty()) out.add(s.copy());
-        for (ItemStack s : heldOutputs) if (!s.isEmpty()) out.add(s.copy());
+        out.addAll(takeCraftContents(level, worldPosition));
+        return out;
+    }
+
+    /**
+     * Empties the craft: unfinished inputs and outputs still waiting for room. A fluid in the grid is a wrapped stack
+     * that must never reach the world, so it goes through its key, as AE2's AEBaseInvBlockEntity.addAdditionalDrops does.
+     */
+    private List<ItemStack> takeCraftContents(Level level, BlockPos pos) {
+        List<ItemStack> out = new ArrayList<>();
+        List<ItemStack> all = new ArrayList<>(Arrays.asList(craftGrid));
+        all.addAll(heldOutputs);
+        for (ItemStack s : all) {
+            if (s.isEmpty()) continue;
+            GenericStack wrapped = GenericStack.unwrapItemStack(s);
+            if (wrapped != null) {
+                wrapped.what().addDrops(wrapped.amount(), out, level, pos);
+            } else {
+                out.add(s.copy());
+            }
+        }
         Arrays.fill(craftGrid, ItemStack.EMPTY);
         heldOutputs.clear();
         plan = null;
@@ -244,12 +265,7 @@ public class HoloCoreBlockEntity extends AbstractHardlightGridBE implements IUpg
     public void dropContents(Level level, BlockPos pos) {
         if (level.isClientSide) return;
         Containers.dropContents(level, pos, upgrades.toContainer());
-        for (ItemStack s : craftGrid) if (!s.isEmpty()) Containers.dropItemStack(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, s);
-        for (ItemStack s : heldOutputs) if (!s.isEmpty()) Containers.dropItemStack(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, s);
-        Arrays.fill(craftGrid, ItemStack.EMPTY);
-        heldOutputs.clear();
-        plan = null;
-        planStack = ItemStack.EMPTY;
+        for (ItemStack s : takeCraftContents(level, pos)) Containers.dropItemStack(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, s);
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, HoloCoreBlockEntity be) {
