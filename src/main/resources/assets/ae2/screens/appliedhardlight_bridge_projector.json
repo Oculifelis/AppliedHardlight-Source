@@ -23,5 +23,20 @@
         "top": 6
       }
     }
+  },
+  "slots": {
+    "TOOLBOX": {
+      "top": 108,
+      "right": 1,
+      "grid": "BREAK_AFTER_3COLS"
+    }
+  },
+  "widgets": {
+    "toolbox": {
+      "right": 2,
+      "top": 102,
+      "width": 59,
+      "height": 66
+    }
   }
 }

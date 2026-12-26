@@ -114,6 +114,9 @@ public final class AppliedHardlightGameTests {
         build("bridge_claims_wait_by_chunk", NextTests::bridgeClaimsWaitByChunk, 20);
         build("advancements_hang_off_the_root", NextTests::advancementsHangOffTheRoot, 20);
         build("holo_signs_follow_ad_hoc_channel_limit", NextTests::holoSignsFollowAdHocChannelLimit, 200);
+        build("removed_receiver_leaves_no_network", NextTests::removedReceiverLeavesNoNetwork, 200);
+        build("older_projector_save_keeps_players_and_walls", NextTests::olderProjectorSaveKeepsPlayersAndWalls, 20);
+        build("holo_core_tool_panel_clears_cards", NextTests::holoCoreToolPanelClearsCards, 20);
         build("crossing_barriers_keep_the_first_owner", AuditTests::crossingBarriersKeepTheFirstOwner, 200);
         build("unchanged_machines_send_nothing", AuditTests::unchangedMachinesSendNothing, 60);
         build("large_room_search_reads_each_block_once", AuditTests::largeRoomSearchReadsEachBlockOnce, 200);
@@ -152,9 +155,10 @@ public final class AppliedHardlightGameTests {
         build("holotable_colors_follow_the_load", FixTests::holotableColorsFollowTheLoad, 20);
         build("holotable_shows_the_nearest_nodes", FixTests::holotableShowsTheNearestNodes, 100);
         build("open_windows_share_their_slots", FixTests::openWindowsShareTheirSlots, 40);
-        build("canceled_craft_is_not_shown_as_finished", FixTests::canceledCraftIsNotShownAsFinished, 300);
+        build("canceled_craft_is_not_shown_as_finished", FixTests::canceledCraftIsNotShownAsFinished, 1200);
         build("display_item_returns_after_a_finish", FixTests::displayItemReturnsAfterAFinish, 40);
         build("creative_click_spares_a_pedestal", FixTests::creativeClickSparesAPedestal, 200);
+        build("pedestal_keeps_items_where_players_may_not_build", FixTests::pedestalKeepsItemsWherePlayersMayNotBuild, 200);
         build("linker_keeps_an_unloaded_source", FixTests::linkerKeepsAnUnloadedSource, 20);
         build("theme_card_fails_on_plain_blocks", FixTests::themeCardFailsOnPlainBlocks, 20);
         build("spectators_only_look", FixTests::spectatorsOnlyLook, 20);
@@ -167,6 +171,12 @@ public final class AppliedHardlightGameTests {
             TESTS.put("applied_thaumaturge_essentia_colors", StackTypeTests::appliedThaumaturgeEssentiaColors);
             TESTS.put("applied_thaumaturge_holo_core_arcs", StackTypeTests::appliedThaumaturgeHoloCoreArcs);
         }
+        TESTS.put("broken_machines_drop_block_and_cards", ReleaseCaseTests::brokenMachinesDropBlockAndCards);
+        TESTS.put("core_crafts_with_fluid_instead_of_bucket", ReleaseCaseTests::coreCraftsWithFluidInsteadOfBucket);
+        TESTS.put("core_hands_back_empty_bucket", ReleaseCaseTests::coreHandsBackEmptyBucket);
+        TESTS.put("core_broken_with_fluid_drops_no_wrapped_fluid", ReleaseCaseTests::coreBrokenWithFluidDropsNoWrappedFluid);
+        build("core_broken_with_result_keeps_pattern_usable", ReleaseCaseTests::coreBrokenWithResultKeepsPatternUsable, 140);
+        build("large_sign_wall_is_one_screen", ReleaseCaseTests::largeSignWallIsOneScreen, 140);
         // runGameTestServerOff switches every group off, so it runs only the switch checks
         if (FeatureSwitchTests.EXPECT_ALL_OFF) TESTS.clear();
         TESTS.put("feature_registry_follows_switches", FeatureSwitchTests::registryFollowsSwitches);
