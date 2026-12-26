@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "appliedhardlight:block/holo_grid_projector"
+    },
+    "facing=east": {
+      "model": "appliedhardlight:block/holo_grid_projector",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "appliedhardlight:block/holo_grid_projector",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "appliedhardlight:block/holo_grid_projector",
+      "y": 270
+    }
+  }
+}

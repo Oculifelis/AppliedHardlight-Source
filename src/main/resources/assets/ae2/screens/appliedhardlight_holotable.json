@@ -1,0 +1,34 @@
+{
+  "includes": [
+    "common/common.json",
+    "common/player_inventory.json",
+    "common/toolbox.json"
+  ],
+  "generatedBackground": {
+    "width": 176,
+    "height": 132
+  },
+  "text": {
+    "dialog_title": {
+      "text": {
+        "translate": "block.appliedhardlight.grid_holotable"
+      },
+      "position": {
+        "left": 8,
+        "top": 6
+      }
+    },
+    "zoom_status": {
+      "text": {
+        "translate": "gui.appliedhardlight.holotable_zoom_status",
+        "with": [
+          "1.0x"
+        ]
+      },
+      "position": {
+        "left": 8,
+        "top": 19
+      }
+    }
+  }
+}

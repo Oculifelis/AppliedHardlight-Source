@@ -1,0 +1,29 @@
+{
+  "display": {
+    "icon": {
+      "id": "appliedhardlight:optic_linker"
+    },
+    "title": {
+      "translate": "advancement.appliedhardlight.root.title"
+    },
+    "description": {
+      "translate": "advancement.appliedhardlight.root.desc"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": false,
+    "background": "appliedhardlight:block/sky_chassis_top"
+  },
+  "criteria": {
+    "has_item": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "appliedhardlight:optic_linker"
+          }
+        ]
+      }
+    }
+  }
+}

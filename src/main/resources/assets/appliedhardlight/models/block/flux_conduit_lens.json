@@ -1,0 +1,534 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "appliedhardlight:block/flux_conduit_lens",
+    "collar": "appliedhardlight:block/flux_conduit_lens",
+    "collar_top": "appliedhardlight:block/flux_conduit_lens_top",
+    "steel": "appliedhardlight:block/steel_trim",
+    "crystal": "appliedhardlight:block/hardlight_crystal",
+    "glow": "appliedhardlight:block/hardlight_glow"
+  },
+  "display": {
+    "gui": {
+      "rotation": [
+        30,
+        225,
+        0
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "ground": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        0,
+        3,
+        0
+      ],
+      "scale": [
+        0.5,
+        0.5,
+        0.5
+      ]
+    },
+    "fixed": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "thirdperson_righthand": {
+      "rotation": [
+        75,
+        45,
+        0
+      ],
+      "translation": [
+        0,
+        2.5,
+        0
+      ],
+      "scale": [
+        0.6,
+        0.6,
+        0.6
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        0,
+        45,
+        0
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.6,
+        0.6,
+        0.6
+      ]
+    },
+    "firstperson_lefthand": {
+      "rotation": [
+        0,
+        225,
+        0
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.6,
+        0.6,
+        0.6
+      ]
+    }
+  },
+  "elements": [
+    {
+      "name": "collar_north",
+      "from": [
+        4.25,
+        6,
+        4.25
+      ],
+      "to": [
+        11.75,
+        10,
+        6
+      ],
+      "faces": {
+        "north": {
+          "texture": "#collar"
+        },
+        "south": {
+          "texture": "#collar"
+        },
+        "east": {
+          "texture": "#collar"
+        },
+        "west": {
+          "texture": "#collar"
+        },
+        "up": {
+          "texture": "#collar_top"
+        },
+        "down": {
+          "texture": "#collar_top"
+        }
+      }
+    },
+    {
+      "name": "collar_south",
+      "from": [
+        4.25,
+        6,
+        10
+      ],
+      "to": [
+        11.75,
+        10,
+        11.75
+      ],
+      "faces": {
+        "north": {
+          "texture": "#collar"
+        },
+        "south": {
+          "texture": "#collar"
+        },
+        "east": {
+          "texture": "#collar"
+        },
+        "west": {
+          "texture": "#collar"
+        },
+        "up": {
+          "texture": "#collar_top"
+        },
+        "down": {
+          "texture": "#collar_top"
+        }
+      }
+    },
+    {
+      "name": "collar_west",
+      "from": [
+        4.25,
+        6,
+        6
+      ],
+      "to": [
+        6,
+        10,
+        10
+      ],
+      "faces": {
+        "east": {
+          "texture": "#collar"
+        },
+        "west": {
+          "texture": "#collar"
+        },
+        "up": {
+          "texture": "#collar_top"
+        },
+        "down": {
+          "texture": "#collar_top"
+        }
+      }
+    },
+    {
+      "name": "collar_east",
+      "from": [
+        10,
+        6,
+        6
+      ],
+      "to": [
+        11.75,
+        10,
+        10
+      ],
+      "faces": {
+        "east": {
+          "texture": "#collar"
+        },
+        "west": {
+          "texture": "#collar"
+        },
+        "up": {
+          "texture": "#collar_top"
+        },
+        "down": {
+          "texture": "#collar_top"
+        }
+      }
+    },
+    {
+      "name": "band_north",
+      "from": [
+        4,
+        7.5,
+        4
+      ],
+      "to": [
+        12,
+        8.5,
+        4.25
+      ],
+      "shade": false,
+      "neoforge_data": {},
+      "faces": {
+        "north": {
+          "texture": "#glow"
+        },
+        "east": {
+          "texture": "#glow"
+        },
+        "west": {
+          "texture": "#glow"
+        }
+      },
+      "light_emission": 15
+    },
+    {
+      "name": "band_south",
+      "from": [
+        4,
+        7.5,
+        11.75
+      ],
+      "to": [
+        12,
+        8.5,
+        12
+      ],
+      "shade": false,
+      "neoforge_data": {},
+      "faces": {
+        "south": {
+          "texture": "#glow"
+        },
+        "east": {
+          "texture": "#glow"
+        },
+        "west": {
+          "texture": "#glow"
+        }
+      },
+      "light_emission": 15
+    },
+    {
+      "name": "band_west",
+      "from": [
+        4,
+        7.5,
+        4.25
+      ],
+      "to": [
+        4.25,
+        8.5,
+        11.75
+      ],
+      "shade": false,
+      "neoforge_data": {},
+      "faces": {
+        "west": {
+          "texture": "#glow"
+        }
+      },
+      "light_emission": 15
+    },
+    {
+      "name": "band_east",
+      "from": [
+        11.75,
+        7.5,
+        4.25
+      ],
+      "to": [
+        12,
+        8.5,
+        11.75
+      ],
+      "shade": false,
+      "neoforge_data": {},
+      "faces": {
+        "east": {
+          "texture": "#glow"
+        }
+      },
+      "light_emission": 15
+    },
+    {
+      "name": "spoke_west",
+      "from": [
+        6,
+        7.5,
+        7.5
+      ],
+      "to": [
+        6.75,
+        8.5,
+        8.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#steel"
+        },
+        "south": {
+          "texture": "#steel"
+        },
+        "east": {
+          "texture": "#steel"
+        },
+        "up": {
+          "texture": "#steel"
+        },
+        "down": {
+          "texture": "#steel"
+        }
+      }
+    },
+    {
+      "name": "spoke_east",
+      "from": [
+        9.25,
+        7.5,
+        7.5
+      ],
+      "to": [
+        10,
+        8.5,
+        8.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#steel"
+        },
+        "south": {
+          "texture": "#steel"
+        },
+        "west": {
+          "texture": "#steel"
+        },
+        "up": {
+          "texture": "#steel"
+        },
+        "down": {
+          "texture": "#steel"
+        }
+      }
+    },
+    {
+      "name": "spoke_north",
+      "from": [
+        7.5,
+        7.5,
+        6
+      ],
+      "to": [
+        8.5,
+        8.5,
+        6.75
+      ],
+      "faces": {
+        "south": {
+          "texture": "#steel"
+        },
+        "east": {
+          "texture": "#steel"
+        },
+        "west": {
+          "texture": "#steel"
+        },
+        "up": {
+          "texture": "#steel"
+        },
+        "down": {
+          "texture": "#steel"
+        }
+      }
+    },
+    {
+      "name": "spoke_south",
+      "from": [
+        7.5,
+        7.5,
+        9.25
+      ],
+      "to": [
+        8.5,
+        8.5,
+        10
+      ],
+      "faces": {
+        "north": {
+          "texture": "#steel"
+        },
+        "east": {
+          "texture": "#steel"
+        },
+        "west": {
+          "texture": "#steel"
+        },
+        "up": {
+          "texture": "#steel"
+        },
+        "down": {
+          "texture": "#steel"
+        }
+      }
+    },
+    {
+      "name": "spindle",
+      "from": [
+        7,
+        4,
+        7
+      ],
+      "to": [
+        9,
+        12,
+        9
+      ],
+      "rotation": {
+        "angle": 45,
+        "axis": "y",
+        "origin": [
+          8,
+          8,
+          8
+        ]
+      },
+      "shade": false,
+      "neoforge_data": {},
+      "faces": {
+        "north": {
+          "texture": "#crystal",
+          "uv": [
+            0,
+            0,
+            2,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#crystal",
+          "uv": [
+            4,
+            0,
+            6,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#crystal",
+          "uv": [
+            8,
+            0,
+            10,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#crystal",
+          "uv": [
+            12,
+            0,
+            14,
+            16
+          ]
+        },
+        "up": {
+          "texture": "#crystal",
+          "uv": [
+            5,
+            0,
+            7,
+            2
+          ]
+        },
+        "down": {
+          "texture": "#crystal",
+          "uv": [
+            5,
+            14,
+            7,
+            16
+          ]
+        }
+      },
+      "light_emission": 15
+    }
+  ]
+}

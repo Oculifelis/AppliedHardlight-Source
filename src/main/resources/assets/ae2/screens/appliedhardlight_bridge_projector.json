@@ -1,0 +1,37 @@
+{
+  "includes": [
+    "common/common.json",
+    "common/player_inventory.json",
+    "common/toolbox.json"
+  ],
+  "generatedBackground": {
+    "width": 176,
+    "height": 120
+  },
+  "text": {
+    "dialog_title": {
+      "text": {
+        "translate": "block.appliedhardlight.bridge_projector"
+      },
+      "position": {
+        "left": 8,
+        "top": 6
+      }
+    }
+  },
+  "slots": {
+    "TOOLBOX": {
+      "top": 108,
+      "right": 1,
+      "grid": "BREAK_AFTER_3COLS"
+    }
+  },
+  "widgets": {
+    "toolbox": {
+      "right": 2,
+      "top": 102,
+      "width": 59,
+      "height": 66
+    }
+  }
+}

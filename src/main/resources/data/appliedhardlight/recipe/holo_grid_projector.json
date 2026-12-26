@@ -1,0 +1,24 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "appliedhardlight:feature",
+      "feature": "holo_signs"
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " V ",
+    "FPF",
+    "SSS"
+  ],
+  "key": {
+    "V": "ae2:quartz_vibrant_glass",
+    "F": "ae2:fluix_crystal",
+    "P": "ae2:calculation_processor",
+    "S": "ae2:smooth_sky_stone_block"
+  },
+  "result": {
+    "id": "appliedhardlight:holo_grid_projector",
+    "count": 1
+  }
+}

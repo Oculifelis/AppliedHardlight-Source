@@ -1,0 +1,22 @@
+{
+    DataVersion: 3337,
+    size: [7, 1, 7],
+    data: [
+        {pos: [0, 0, 0], state: "ae2:controller{state:online,type:block}", nbt: {id: "ae2:controller", internalCurrentPower: 0.0d, visual: {}}},
+        {pos: [1, 0, 0], state: "ae2:cable_bus{light_level:0,waterlogged:false}", nbt: {cable: {gn: {g: 1L, k: -1L, p: 0}, id: "ae2:fluix_glass_cable", visual: {channelsWest: 0, channelsEast: 0, connections: ["west", "east"], missingChannel: 0b, powered: 1b}}, hasRedstone: 2, id: "ae2:cable_bus", visual: {}}},
+        {pos: [2, 0, 0], state: "appliedhardlight:hardlight_emitter{facing:east}", nbt: {id: "appliedhardlight:hardlight_emitter", NextHop: [I; 6, 0, 0], BeamActive: 1b, DenseMode: 0b, ResolvedPath: [[I; 2, 0, 0], [I; 6, 0, 0], [I; 6, 0, 4]]}},
+        {pos: [6, 0, 0], state: "appliedhardlight:fluix_mirror{facing:up}", nbt: {id: "appliedhardlight:fluix_mirror", NextTarget: [I; 6, 0, 4]}},
+        {pos: [6, 0, 4], state: "appliedhardlight:hardlight_emitter{facing:north}", nbt: {id: "appliedhardlight:hardlight_emitter"}},
+        {pos: [6, 0, 5], state: "ae2:cable_bus{light_level:0,waterlogged:false}", nbt: {cable: {gn: {g: 1L, k: -1L, p: 0}, id: "ae2:fluix_glass_cable", visual: {channelsNorth: 0, channelsSouth: 0, connections: ["north", "south"], missingChannel: 0b, powered: 1b}}, hasRedstone: 2, id: "ae2:cable_bus", visual: {}}},
+        {pos: [6, 0, 6], state: "ae2:drive{facing:east,spin:0}", nbt: {id: "ae2:drive", inv: {item0: {Count: 1b, id: "ae2:item_storage_cell_4k", tag: {}}, item1: {Count: 1b, id: "ae2:item_storage_cell_4k", tag: {}}, item2: {Count: 1b, id: "ae2:item_storage_cell_16k", tag: {}}}, visual: {}}}
+    ],
+    entities: [],
+    palette: [
+        "ae2:controller{state:online,type:block}",
+        "ae2:cable_bus{light_level:0,waterlogged:false}",
+        "appliedhardlight:hardlight_emitter{facing:east}",
+        "appliedhardlight:fluix_mirror{facing:up}",
+        "appliedhardlight:hardlight_emitter{facing:north}",
+        "ae2:drive{facing:east,spin:0}"
+    ]
+}
