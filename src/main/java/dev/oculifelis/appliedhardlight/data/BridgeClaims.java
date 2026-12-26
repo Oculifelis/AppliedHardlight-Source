@@ -13,6 +13,7 @@ import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.dimension.DimensionType;
@@ -196,10 +197,19 @@ public final class BridgeClaims extends SavedData {
         return claims;
     }
 
-    /** Claims a 1.21.1 world saved under the old file name, so tiles waiting for removal there still go away. */
+    /**
+     * Claims a 1.21.1 world saved under the old file name, so tiles waiting for removal there still go away. The game
+     * moves the three vanilla dimensions to new folders on upgrade and leaves other mods' files in the old ones.
+     */
     private static BridgeClaims importLegacy(ServerLevel level) {
-        Path data = DimensionType.getStorageFolder(level.dimension(), level.getServer().getWorldPath(LevelResource.ROOT)).resolve("data");
-        for (Path file : List.of(data.resolve(LEGACY_FILE), data.resolve("minecraft").resolve(LEGACY_FILE))) {
+        Path root = level.getServer().getWorldPath(LevelResource.ROOT);
+        Path data = DimensionType.getStorageFolder(level.dimension(), root).resolve("data");
+        Path old = level.dimension() == Level.OVERWORLD ? root
+                : level.dimension() == Level.NETHER ? root.resolve("DIM-1")
+                : level.dimension() == Level.END ? root.resolve("DIM1") : null;
+        List<Path> files = new ArrayList<>(List.of(data.resolve(LEGACY_FILE), data.resolve("minecraft").resolve(LEGACY_FILE)));
+        if (old != null) files.add(old.resolve("data").resolve(LEGACY_FILE));
+        for (Path file : files) {
             if (!Files.isRegularFile(file)) continue;
             try {
                 CompoundTag tag = NbtIo.readCompressed(file, NbtAccounter.unlimitedHeap()).getCompoundOrEmpty("data");

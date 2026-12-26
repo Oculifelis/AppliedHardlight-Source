@@ -53,6 +53,19 @@
       "left": 152,
       "top": 28,
       "grid": "HORIZONTAL"
+    },
+    "TOOLBOX": {
+      "top": 90,
+      "right": 1,
+      "grid": "BREAK_AFTER_3COLS"
+    }
+  },
+  "widgets": {
+    "toolbox": {
+      "right": 2,
+      "top": 84,
+      "width": 59,
+      "height": 66
     }
   }
 }

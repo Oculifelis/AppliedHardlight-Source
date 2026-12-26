@@ -177,4 +177,89 @@ public final class NextTests {
             helper.succeed();
         });
     }
+
+    // ---- audit 24b: taking away a linked receiver on the controller's side leaves no network running around it
+    // registered as removed_receiver_leaves_no_network (200 ticks)
+    public static void removedReceiverLeavesNoNetwork(GameTestHelper helper) {
+        BlockPos pSender = new BlockPos(1, 2, 1);
+        BlockPos pReceiver = new BlockPos(1, 2, 5);
+        BlockPos pController = new BlockPos(1, 2, 6);
+        BlockPos pCell = new BlockPos(1, 2, 7);
+        helper.setBlock(pSender, AHBlocks.HARDLIGHT_EMITTER.get().defaultBlockState());
+        helper.setBlock(pReceiver, AHBlocks.HARDLIGHT_EMITTER.get().defaultBlockState());
+        helper.setBlock(pController, AEBlocks.CONTROLLER.block().defaultBlockState());
+        helper.setBlock(pCell, AEBlocks.CREATIVE_ENERGY_CELL.block().defaultBlockState());
+        appeng.api.networking.IGridNode[] removed = new appeng.api.networking.IGridNode[1];
+        helper.runAfterDelay(10, () -> helper.getBlockEntity(pSender, HardlightEmitterBlockEntity.class).setNextHopPos(helper.absolutePos(pReceiver)));
+        helper.runAfterDelay(100, () -> {
+            helper.assertTrue(helper.getBlockEntity(pSender, HardlightEmitterBlockEntity.class).isBeamActive(), "The beam should link the two emitters");
+            removed[0] = helper.getBlockEntity(pReceiver, HardlightEmitterBlockEntity.class).getMainNode().getNode();
+            helper.assertTrue(removed[0] != null, "The receiver should be on the network");
+            boolean fromReceiver = false;
+            for (var link : helper.getBlockEntity(pSender, HardlightEmitterBlockEntity.class).getMainNode().getNode().getConnections()) fromReceiver |= link.a() == removed[0];
+            helper.assertTrue(fromReceiver, "The link should run from the receiver, which is nearer the controller");
+            helper.setBlock(pReceiver, Blocks.AIR.defaultBlockState());
+        });
+        helper.runAfterDelay(150, () -> {
+            helper.assertFalse(helper.getBlockEntity(pSender, HardlightEmitterBlockEntity.class).isBeamActive(), "The beam should be off without its receiver");
+            for (appeng.me.Grid grid : appeng.hooks.ticking.TickHandler.instance().getGridList()) {
+                for (var node : grid.getNodes()) {
+                    helper.assertTrue(node != removed[0], "The removed receiver should not have a network of its own");
+                }
+            }
+            helper.succeed();
+        });
+    }
+
+    // ---- audit 24b: a projector saved on Minecraft 1.20.1 or 1.21.1 keeps its players and the way its room walls face
+    // registered as older_projector_save_keeps_players_and_walls (20 ticks)
+    public static void olderProjectorSaveKeepsPlayersAndWalls(GameTestHelper helper) {
+        BlockPos at = helper.absolutePos(new BlockPos(5, 3, 2));
+        var registries = helper.getLevel().registryAccess();
+        java.util.UUID friend = java.util.UUID.fromString("0f3a5c1e-7b2d-4e6f-8a9b-1c2d3e4f5a6b");
+        var ids = new net.minecraft.nbt.ListTag();
+        ids.add(net.minecraft.nbt.StringTag.valueOf(friend.toString()));
+        var walls = new net.minecraft.nbt.ListTag();
+        walls.add(new net.minecraft.nbt.IntArrayTag(new int[]{at.getX() + 2, at.getY(), at.getZ(), Direction.Axis.Z.ordinal()}));
+        var old = new net.minecraft.nbt.CompoundTag();
+        old.put("Allowed", ids);
+        old.put("AllowedByHand", ids.copy());
+        old.put("RoomAxes", walls);
+        // the second pass reads what this version wrote
+        for (int pass = 0; pass < 2; pass++) {
+            var projector = new dev.oculifelis.appliedhardlight.block.entity.BridgeProjectorBlockEntity(at,
+                    AHBlocks.BRIDGE_PROJECTOR.get().defaultBlockState());
+            projector.loadWithComponents(net.minecraft.world.level.storage.TagValueInput.create(
+                    net.minecraft.util.ProblemReporter.DISCARDING, registries, old));
+            old = projector.saveWithoutMetadata(registries);
+            for (String key : new String[]{"Allowed", "AllowedByHand"}) {
+                var kept = old.read(key, net.minecraft.core.UUIDUtil.CODEC.listOf()).orElse(List.of());
+                helper.assertTrue(kept.equals(List.of(friend)), key + " should keep the player, got " + kept);
+            }
+            var wall = old.getListOrEmpty("RoomAxes").getCompoundOrEmpty(0);
+            helper.assertTrue(wall.getIntOr("Axis", -1) == Direction.Axis.Z.ordinal()
+                    && wall.read("Pos", BlockPos.CODEC).orElse(BlockPos.ZERO).equals(at.east(2)), "The wall should keep its place and facing, got " + wall);
+        }
+        helper.succeed();
+    }
+
+    /** AE2's Network Tool panel starts below the Holo Core's card slots (10 pixels of frame, 18 a card). */
+    // registered as holo_core_tool_panel_clears_cards (20 ticks)
+    public static void holoCoreToolPanelClearsCards(GameTestHelper helper) {
+        com.google.gson.JsonObject style;
+        try (var in = HoloCoreBlockEntity.class.getResourceAsStream("/assets/ae2/screens/appliedhardlight_holo_core.json")) {
+            style = com.google.gson.JsonParser.parseString(new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8))
+                    .getAsJsonObject();
+        } catch (java.io.IOException e) {
+            throw new IllegalStateException(e);
+        }
+        helper.assertTrue(style.has("widgets") && style.getAsJsonObject("widgets").has("toolbox"),
+                "The Holo Core window should place the Network Tool panel itself");
+        int cardsEnd = 10 + 18 * HoloCoreBlockEntity.ACCELERATION_SLOTS;
+        int panel = style.getAsJsonObject("widgets").getAsJsonObject("toolbox").get("top").getAsInt();
+        int slots = style.getAsJsonObject("slots").getAsJsonObject("TOOLBOX").get("top").getAsInt();
+        helper.assertTrue(panel >= cardsEnd, "The Network Tool panel starts at " + panel + ", over the cards that end at " + cardsEnd);
+        helper.assertTrue(slots > panel, "The Network Tool's slots should sit inside its panel");
+        helper.succeed();
+    }
 }

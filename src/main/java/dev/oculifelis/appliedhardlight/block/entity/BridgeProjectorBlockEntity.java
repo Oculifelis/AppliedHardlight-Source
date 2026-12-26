@@ -749,6 +749,11 @@ public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE implem
             BlockPos.CODEC.fieldOf("Pos").forGetter(AxisEntry::pos),
             Codec.INT.fieldOf("Axis").forGetter(AxisEntry::axis)).apply(i, AxisEntry::new));
 
+    /** Also reads the four plain numbers a wall cell was saved as on Minecraft 1.20.1 and 1.21.1. */
+    private static final Codec<AxisEntry> AXIS_READER = Codec.withAlternative(AXIS_CODEC,
+            Codec.INT.listOf(4, 4).xmap(n -> new AxisEntry(new BlockPos(n.get(0), n.get(1), n.get(2)), n.get(3)),
+                    a -> List.of(a.pos().getX(), a.pos().getY(), a.pos().getZ(), a.axis())));
+
     @Override
     protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
@@ -811,13 +816,14 @@ public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE implem
             seal = RoomSeal.Seal.NONE;
         }
         roomAxes.clear();
-        for (AxisEntry a : input.read("RoomAxes", AXIS_CODEC.listOf()).orElse(List.of())) {
+        for (AxisEntry a : input.read("RoomAxes", AXIS_READER.listOf()).orElse(List.of())) {
             roomAxes.put(a.pos(), Direction.Axis.values()[Math.floorMod(a.axis(), 3)]);
         }
         allowed.clear();
-        input.read("Allowed", UUIDUtil.CODEC.listOf()).ifPresent(allowed::addAll);
+        // Minecraft 1.20.1 and 1.21.1 saved player ids as text.
+        input.read("Allowed", UUIDUtil.LENIENT_CODEC.listOf()).ifPresent(allowed::addAll);
         addedByHand.clear();
-        input.read("AllowedByHand", UUIDUtil.CODEC.listOf()).ifPresent(addedByHand::addAll);
+        input.read("AllowedByHand", UUIDUtil.LENIENT_CODEC.listOf()).ifPresent(addedByHand::addAll);
         fieldCells.clear();
         input.read("FieldCells", Codec.LONG_STREAM).ifPresent(cells -> cells.forEach(cell -> fieldCells.add(BlockPos.of(cell))));
         loadedDimension = input.getString("SavedIn").orElse(null);

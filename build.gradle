@@ -64,6 +64,13 @@ neoForge {
             systemProperty 'neoforge.enabledGameTestNamespaces', 'appliedhardlight_test'
             systemProperty 'appliedhardlight.expectCompat', 'true'
         }
+        // Old world check: 1.21.1 builds a world in run/oldworld, 26.x opens a copy of it (see OldWorldProbe).
+        oldWorld {
+            server()
+            gameDirectory = project.file('run/oldworld')
+            systemProperty 'appliedhardlight.oldWorld', 'check'
+            programArgument '--nogui'
+        }
         configureEach {
             logLevel = org.slf4j.event.Level.INFO
             jvmArgument '-Xmx3G'
@@ -81,7 +88,7 @@ neoForge {
 neoForge.addModdingDependenciesTo(sourceSets.gametest)
 neoForge.runs.client.loadedMods = [neoForge.mods.appliedhardlight]
 neoForge.runs.server.loadedMods = [neoForge.mods.appliedhardlight]
-[neoForge.runs.gameTestServer, neoForge.runs.gameTestServerOff, neoForge.runs.gameTestServerCompat].each {
+[neoForge.runs.gameTestServer, neoForge.runs.gameTestServerOff, neoForge.runs.gameTestServerCompat, neoForge.runs.oldWorld].each {
     it.loadedMods = [neoForge.mods.appliedhardlight, neoForge.mods.appliedhardlight_test]
 }
 
@@ -183,5 +190,5 @@ repositories {
     }
 }
 dependencies {
-    runtimeOnly "com.fundamentum:fundamentum-neoforge:2.0.0+26.1.2"
+    runtimeOnly "com.fundamentum:fundamentum-neoforge:${providers.gradleProperty('fundamentumRun').getOrElse('26.1.2-2.8.0.3')}"
 }
