@@ -168,7 +168,7 @@ public class HoloPedestalBlockEntity extends AbstractHardlightGridBE implements 
     public void handleLeftClick(Player player) {
         if (level == null || level.isClientSide) return;
         IGrid grid = mainNode.getGrid();
-        if (grid == null || !mainNode.isActive()) return;
+        if (grid == null || !mainNode.isActive() || !level.mayInteract(player, worldPosition)) return;
 
         AEKey key = getConfiguredKey();
         if (key instanceof AEItemKey itemKey) {

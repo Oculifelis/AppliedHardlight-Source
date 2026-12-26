@@ -596,8 +596,10 @@ public class SlotRouteTests {
     }
 
     /** Hoppers, pipes and AE2 buses: no machine of this mod opens an inventory to the outside, on any face. */
-    @GameTest(template = "empty", timeoutTicks = 200)
+    // Its own batch: hoppers take any loose item, so other tests running alongside can spill into them.
+    @GameTest(template = "empty", batch = "hopperOutside", timeoutTicks = 200)
     public static void routeOutside(GameTestHelper helper) {
+        helper.killAllEntities(); // loose items left in this spot by an earlier batch
         BlockPos hopperIn = CORE.above(), hopperOut = CORE.below();
         helper.setBlock(hopperIn, Blocks.HOPPER.defaultBlockState());
         helper.setBlock(hopperOut, Blocks.HOPPER.defaultBlockState());
@@ -617,7 +619,8 @@ public class SlotRouteTests {
                 }
             }
             Container in = (Container) rig.at(hopperIn), out = (Container) rig.at(hopperOut);
-            helper.assertTrue(in.getItem(0).getCount() == 9 && out.isEmpty(), "Fifty ticks of hoppers should move nothing");
+            helper.assertTrue(in.getItem(0).getCount() == 9 && out.isEmpty(), "Fifty ticks of hoppers should move nothing; above holds "
+                    + in.getItem(0) + ", below holds " + out.getItem(0));
         });
     }
 }

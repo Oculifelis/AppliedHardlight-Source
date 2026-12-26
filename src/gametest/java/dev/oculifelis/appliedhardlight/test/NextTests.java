@@ -180,4 +180,57 @@ public class NextTests {
             helper.succeed();
         });
     }
+
+    // ---- audit 24b: taking away a linked receiver on the controller's side leaves no network running around it
+    @GameTest(template = "empty", timeoutTicks = 200)
+    public static void removedReceiverLeavesNoNetwork(GameTestHelper helper) {
+        BlockPos pSender = new BlockPos(1, 2, 1);
+        BlockPos pReceiver = new BlockPos(1, 2, 5);
+        BlockPos pController = new BlockPos(1, 2, 6);
+        BlockPos pCell = new BlockPos(1, 2, 7);
+        helper.setBlock(pSender, AHBlocks.HARDLIGHT_EMITTER.get().defaultBlockState());
+        helper.setBlock(pReceiver, AHBlocks.HARDLIGHT_EMITTER.get().defaultBlockState());
+        helper.setBlock(pController, AEBlocks.CONTROLLER.block().defaultBlockState());
+        helper.setBlock(pCell, AEBlocks.CREATIVE_ENERGY_CELL.block().defaultBlockState());
+        appeng.api.networking.IGridNode[] removed = new appeng.api.networking.IGridNode[1];
+        helper.runAfterDelay(10, () -> ((HardlightEmitterBlockEntity) helper.getBlockEntity(pSender)).setNextHopPos(helper.absolutePos(pReceiver)));
+        helper.runAfterDelay(100, () -> {
+            helper.assertTrue(((HardlightEmitterBlockEntity) helper.getBlockEntity(pSender)).isBeamActive(), "The beam should link the two emitters");
+            removed[0] = ((HardlightEmitterBlockEntity) helper.getBlockEntity(pReceiver)).getMainNode().getNode();
+            helper.assertTrue(removed[0] != null, "The receiver should be on the network");
+            boolean fromReceiver = false;
+            for (var link : ((HardlightEmitterBlockEntity) helper.getBlockEntity(pSender)).getMainNode().getNode().getConnections()) fromReceiver |= link.a() == removed[0];
+            helper.assertTrue(fromReceiver, "The link should run from the receiver, which is nearer the controller");
+            helper.setBlock(pReceiver, Blocks.AIR.defaultBlockState());
+        });
+        helper.runAfterDelay(150, () -> {
+            helper.assertFalse(((HardlightEmitterBlockEntity) helper.getBlockEntity(pSender)).isBeamActive(), "The beam should be off without its receiver");
+            for (appeng.me.Grid grid : appeng.hooks.ticking.TickHandler.instance().getGridList()) {
+                for (var node : grid.getNodes()) {
+                    helper.assertTrue(node != removed[0], "The removed receiver should not have a network of its own");
+                }
+            }
+            helper.succeed();
+        });
+    }
+
+    /** AE2's Network Tool panel starts below the Holo Core's card slots (14 pixels of frame, 18 a card). */
+    @GameTest(template = "empty", timeoutTicks = 20)
+    public static void holoCoreToolPanelClearsCards(GameTestHelper helper) {
+        com.google.gson.JsonObject style;
+        try (var in = HoloCoreBlockEntity.class.getResourceAsStream("/assets/ae2/screens/appliedhardlight_holo_core.json")) {
+            style = com.google.gson.JsonParser.parseString(new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8))
+                    .getAsJsonObject();
+        } catch (java.io.IOException e) {
+            throw new IllegalStateException(e);
+        }
+        helper.assertTrue(style.has("widgets") && style.getAsJsonObject("widgets").has("toolbox"),
+                "The Holo Core window should place the Network Tool panel itself");
+        int cardsEnd = 14 + 18 * HoloCoreBlockEntity.ACCELERATION_SLOTS;
+        int panel = style.getAsJsonObject("widgets").getAsJsonObject("toolbox").get("top").getAsInt();
+        int slots = style.getAsJsonObject("slots").getAsJsonObject("TOOLBOX").get("top").getAsInt();
+        helper.assertTrue(panel >= cardsEnd, "The Network Tool panel starts at " + panel + ", over the cards that end at " + cardsEnd);
+        helper.assertTrue(slots > panel, "The Network Tool's slots should sit inside its panel");
+        helper.succeed();
+    }
 }
