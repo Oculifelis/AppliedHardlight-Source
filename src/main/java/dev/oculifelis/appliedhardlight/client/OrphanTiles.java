@@ -1,8 +1,7 @@
 package dev.oculifelis.appliedhardlight.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import dev.oculifelis.appliedhardlight.config.AHConfig;
+import dev.oculifelis.appliedhardlight.block.HardlightTileBlock;
 import dev.oculifelis.appliedhardlight.config.BridgeTileStyle;
 import dev.oculifelis.appliedhardlight.data.HardlightTheme;
 import dev.oculifelis.appliedhardlight.registry.AHBlocks;
@@ -12,38 +11,43 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Draws themed bridge tiles whose projector is not drawing them, for example when the client has the tiles' chunk
- * but not the projector's. The block model is hidden for themed styles, so without this such tiles would be solid
- * but invisible. They are drawn in the default theme, since the theme lives in the projector.
+ * Draws bridge tiles and painted barrier panes whose projector is not drawing them, for example when the client has
+ * the tiles' chunk but not the projector's. Painted cells have no block model, so without this they would be solid
+ * but invisible. They are drawn in the default pattern and theme, since both live in the projector.
  */
 public final class OrphanTiles {
     private static final int SCAN_TICKS = 20;
     private static final int MAX_TILES = 4096;
 
-    private static final Map<Long, List<BridgeTiles.Tile>> BY_SECTION = new HashMap<>();
+    /** What one chunk section holds. */
+    private record Cells(List<BridgeTiles.Tile> tiles, List<BarrierPanes.Pane> panes) {}
+
+    private static final Map<Long, Cells> BY_SECTION = new HashMap<>();
     private static final BridgeTiles SKINS = new BridgeTiles();
     private static long scannedAt = Long.MIN_VALUE;
     private static Level scannedLevel;
 
     private OrphanTiles() {}
 
-    public static void render(PoseStack pose, MultiBufferSource.BufferSource buf, Vec3 cam) {
+    /** Drawn before water and glass, like the tiles of a projector, so they stay in sight behind both. */
+    public static void render(PoseStack pose, SubmitNodeCollector collector, Vec3 cam) {
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
-        BridgeTileStyle style = AHConfig.BRIDGE_TILE_STYLE.get();
-        if (level == null || mc.player == null || style == BridgeTileStyle.CLASSIC) {
+        if (level == null || mc.player == null) {
             BY_SECTION.clear();
             scannedLevel = null;
             return;
@@ -55,38 +59,41 @@ public final class OrphanTiles {
             scannedAt = now;
         }
         if (BY_SECTION.isEmpty()) return;
-        BridgeTiles.Skin skin = SKINS.skin(style, HardlightTheme.DEFAULT_ID);
-        if (skin == null) return;
+        BridgeTiles.Skin skin = SKINS.skin(BridgeTileStyle.CLASSIC, HardlightTheme.DEFAULT_ID);
+        BridgeTiles.Skin paneSkin = SKINS.paneSkin(HardlightTheme.DEFAULT_ID);
+        if (skin == null || paneSkin == null) return;
 
-        var floorType = BridgeTiles.culled(skin.floor());
-        VertexConsumer floor = buf.getBuffer(floorType);
-        for (var e : BY_SECTION.entrySet()) draw(pose, floor, e.getKey(), e.getValue(), skin, now, cam, true);
-        buf.endBatch(floorType);
-        var rimType = BridgeTiles.culled(skin.rim());
-        VertexConsumer rim = buf.getBuffer(rimType);
-        for (var e : BY_SECTION.entrySet()) draw(pose, rim, e.getKey(), e.getValue(), skin, now, cam, false);
-        buf.endBatch(rimType);
+        for (var e : BY_SECTION.entrySet()) {
+            BlockPos origin = SectionPos.of(e.getKey()).origin();
+            List<BridgeTiles.Tile> tiles = e.getValue().tiles();
+            List<BarrierPanes.Pane> panes = e.getValue().panes();
+            double cx = cam.x - origin.getX(), cy = cam.y - origin.getY(), cz = cam.z - origin.getZ();
+            pose.pushPose();
+            pose.translate(-cx, -cy, -cz);
+            if (!tiles.isEmpty()) {
+                LateFloors.submit(collector, pose, origin, true, tiles, skin, now, cx, cy, cz);
+                TileLight.submit(collector, 1, pose, skin.rim(), (p, vc) -> BridgeTiles.drawRims(p, vc, tiles, cx, cy, cz));
+            }
+            if (!panes.isEmpty()) {
+                TileLight.submit(collector, 0, pose, paneSkin.floor(),
+                        (p, vc) -> BarrierPanes.draw(p, vc, panes, paneSkin, now, cx, cy, cz));
+            }
+            pose.popPose();
+        }
     }
 
-    private static void draw(PoseStack pose, VertexConsumer vc, long section, List<BridgeTiles.Tile> tiles,
-                             BridgeTiles.Skin skin, long now, Vec3 cam, boolean floors) {
-        int ox = SectionPos.sectionToBlockCoord(SectionPos.x(section));
-        int oy = SectionPos.sectionToBlockCoord(SectionPos.y(section));
-        int oz = SectionPos.sectionToBlockCoord(SectionPos.z(section));
-        pose.pushPose();
-        pose.translate(ox - cam.x, oy - cam.y, oz - cam.z);
-        double cx = cam.x - ox, cy = cam.y - oy, cz = cam.z - oz;
-        if (floors) BridgeTiles.drawFloors(pose.last(), vc, tiles, skin, now, cx, cy, cz);
-        else BridgeTiles.drawRims(pose.last(), vc, tiles, cx, cy, cz);
-        pose.popPose();
-    }
-
-    /** Finds loaded tiles no projector drew lately. Sections without the tile block are skipped by their palette. */
+    /**
+     * Finds loaded painted tiles and panes no projector drew lately. Sections without such blocks are skipped by their
+     * palette. The block model shows the other tiles.
+     */
     private static void scan(ClientLevel level, BlockPos center, int radiusChunks, long now) {
         BY_SECTION.clear();
         Block tile = AHBlocks.HARDLIGHT_TILE.get();
+        Block barrier = AHBlocks.HARDLIGHT_BARRIER.get();
+        Predicate<BlockState> drawnHere = st -> (st.is(tile) || st.is(barrier)) && st.getValue(HardlightTileBlock.PAINTED);
         Set<Long> covered = new HashSet<>();
         BridgeTiles.coveredCells(level, now, covered);
+        BarrierPanes.coveredCells(level, now, covered);
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
         BlockPos.MutableBlockPos n = new BlockPos.MutableBlockPos();
         int ccx = center.getX() >> 4, ccz = center.getZ() >> 4;
@@ -98,28 +105,33 @@ public final class OrphanTiles {
                 LevelChunkSection[] sections = chunk.getSections();
                 for (int i = 0; i < sections.length; i++) {
                     LevelChunkSection sec = sections[i];
-                    if (sec == null || sec.hasOnlyAir() || !sec.maybeHas(st -> st.is(tile))) continue;
+                    if (sec == null || sec.hasOnlyAir() || !sec.maybeHas(drawnHere)) continue;
                     int sy = chunk.getSectionYFromSectionIndex(i);
                     int bx = (ccx + x) << 4, by = SectionPos.sectionToBlockCoord(sy), bz = (ccz + z) << 4;
-                    List<BridgeTiles.Tile> list = null;
+                    Cells cells = null;
                     for (int ly = 0; ly < 16; ly++) {
                         for (int lz = 0; lz < 16; lz++) {
                             for (int lx = 0; lx < 16; lx++) {
-                                if (!sec.getBlockState(lx, ly, lz).is(tile)) continue;
+                                BlockState st = sec.getBlockState(lx, ly, lz);
+                                if (!drawnHere.test(st)) continue;
                                 m.set(bx + lx, by + ly, bz + lz);
                                 if (covered.contains(m.asLong())) continue;
-                                BridgeTiles.Tile t = BridgeTiles.tileAt(level, m, n, lx, ly, lz);
-                                if (t == null) continue;
-                                if (list == null) list = new ArrayList<>();
-                                list.add(t);
+                                if (cells == null) cells = new Cells(new ArrayList<>(), new ArrayList<>());
+                                if (st.is(tile)) {
+                                    BridgeTiles.Tile t = BridgeTiles.tileAt(level, m, n, lx, ly, lz);
+                                    if (t != null) cells.tiles().add(t);
+                                } else {
+                                    BarrierPanes.Pane p = BarrierPanes.paneAt(level, m, n, lx, ly, lz);
+                                    if (p != null) cells.panes().add(p);
+                                }
                                 if (++count >= MAX_TILES) {
-                                    BY_SECTION.put(SectionPos.asLong(ccx + x, sy, ccz + z), list);
+                                    BY_SECTION.put(SectionPos.asLong(ccx + x, sy, ccz + z), cells);
                                     return;
                                 }
                             }
                         }
                     }
-                    if (list != null) BY_SECTION.put(SectionPos.asLong(ccx + x, sy, ccz + z), list);
+                    if (cells != null) BY_SECTION.put(SectionPos.asLong(ccx + x, sy, ccz + z), cells);
                 }
             }
         }

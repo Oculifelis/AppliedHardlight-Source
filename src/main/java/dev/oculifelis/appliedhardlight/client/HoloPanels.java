@@ -6,6 +6,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.oculifelis.appliedhardlight.block.entity.HoloStock;
 import dev.oculifelis.appliedhardlight.compat.KeyDisplay;
+import dev.oculifelis.appliedhardlight.data.HardlightTheme;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -67,6 +68,31 @@ public final class HoloPanels {
             Minecraft.getInstance().getItemModelResolver()
                     .updateForTopItem(icon.item, stack, ItemDisplayContext.GUI, level, null, 0);
         }
+    }
+
+    /** How light a paint is made at least, out of 255. */
+    private static final float MIN_LIGHT = 95;
+
+    /** Whether a block has a paint of its own. Fluix, the default, counts as unpainted. */
+    public static boolean painted(HardlightTheme theme) {
+        return !theme.id().equals(HardlightTheme.DEFAULT_ID);
+    }
+
+    /** Color of a pedestal's text: the paint itself, lifted where it is too dark to read. Fluix keeps its pale text. */
+    public static int text(HardlightTheme theme) {
+        return painted(theme) ? paint(theme) : theme.coreColor();
+    }
+
+    /** Color of a sign's text: a pale tint of the paint, which reads well on the painted background. */
+    public static int signText(HardlightTheme theme) {
+        return painted(theme) ? HardlightVfx.whiten(paint(theme), 0.5f) : theme.coreColor();
+    }
+
+    /** The paint of a block, never darker than text on a dark screen can be. */
+    public static int paint(HardlightTheme theme) {
+        int c = theme.glowColor();
+        float light = 0.299f * ((c >> 16) & 0xFF) + 0.587f * ((c >> 8) & 0xFF) + 0.114f * (c & 0xFF);
+        return light >= MIN_LIGHT ? c : HardlightVfx.whiten(c, (MIN_LIGHT - light) / (255 - light));
     }
 
     /** A flat icon {@code size} blocks across, centred on (x, y) just in front of z. */

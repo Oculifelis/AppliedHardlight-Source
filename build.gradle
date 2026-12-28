@@ -166,7 +166,7 @@ tasks.withType(JavaCompile).configureEach {
 }
 
 tasks.named('jar', Jar).configure {
-    from([file('LICENSE')]) { into 'META-INF' }
+    from([file('LICENSE'), file('COPYING'), file('CREDITS')]) { into 'META-INF' }
     manifest {
         attributes(['Implementation-Vendor': 'Oculifelis', 'Implementation-Version': project.version.toString()])
     }

@@ -61,6 +61,7 @@ public final class AHNetwork {
                 ByteBufCodecs.INT, HardlightTheme::glowColor,
                 ByteBufCodecs.FLOAT, HardlightTheme::scanlineSpeed,
                 ByteBufCodecs.INT, HardlightTheme::packetTrailColor,
+                ByteBufCodecs.INT, HardlightTheme::darkColor,
                 HardlightTheme::new
         );
 

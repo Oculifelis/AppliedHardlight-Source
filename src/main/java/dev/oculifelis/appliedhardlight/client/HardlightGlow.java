@@ -5,9 +5,12 @@ import com.mojang.blaze3d.pipeline.ColorTargetState;
 import com.mojang.blaze3d.pipeline.DepthStencilState;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.platform.CompareOp;
+import com.mojang.blaze3d.vertex.PoseStack;
 import dev.oculifelis.appliedhardlight.AppliedHardlightMod;
 import java.lang.reflect.Method;
+import java.util.function.BooleanSupplier;
 import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.resources.Identifier;
@@ -28,6 +31,10 @@ public final class HardlightGlow {
             .withDepthStencilState(new DepthStencilState(CompareOp.LESS_THAN_OR_EQUAL, false))
             .build();
 
+    private static final Identifier WHITE = Identifier.fromNamespaceAndPath(AppliedHardlightMod.MOD_ID, "textures/effect/hardlight_white.png");
+
+    private static final BooleanSupplier SHADER_PACK = shaderPackCheck();
+
     private HardlightGlow() {}
 
     public static RenderType type(Identifier texture) {
@@ -37,6 +44,12 @@ public final class HardlightGlow {
                 .affectsCrumbling()
                 .sortOnUpload()
                 .createRenderSetup());
+    }
+
+    /** Draws hardlight shapes: their color at {@code order}, then the depth of their bright parts, so water behind them does not cover them. */
+    public static void submit(SubmitNodeCollector collector, int order, PoseStack pose, SubmitNodeCollector.CustomGeometryRenderer shapes) {
+        collector.order(order).submitCustomGeometry(pose, HardlightVfx.GLOW, shapes);
+        TileLight.depth(collector, pose, WHITE, shapes);
     }
 
     /**
@@ -56,12 +69,35 @@ public final class HardlightGlow {
         }
     }
 
+    /** Whether Iris is drawing with a shader pack. */
+    static boolean shaderPackOn() {
+        return SHADER_PACK.getAsBoolean();
+    }
+
+    private static BooleanSupplier shaderPackCheck() {
+        try {
+            Class<?> api = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
+            Object iris = api.getMethod("getInstance").invoke(null);
+            Method inUse = api.getMethod("isShaderPackInUse");
+            return () -> {
+                try {
+                    return (boolean) inUse.invoke(iris);
+                } catch (ReflectiveOperationException e) {
+                    return true;
+                }
+            };
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError noIris) {
+            return () -> false;
+        }
+    }
+
     private static void assign(Class<?> api, Object iris, String name, String program) throws ReflectiveOperationException {
         for (Method method : api.getMethods()) {
             if (!method.getName().equals(name)) continue;
             Object value = method.getParameterTypes()[1].getField(program).get(null);
             method.invoke(iris, PIPELINE, value);
             method.invoke(iris, SoftBeam.CORE_PIPELINE, value);
+            method.invoke(iris, TileLight.FIELD_PIPELINE, value);
             return;
         }
     }

@@ -520,13 +520,6 @@ public class HoloCoreBlockEntity extends AbstractHardlightGridBE implements IUpg
         return index < assemblerArcColors.size() ? assemblerArcColors.get(index) : KeyColors.NONE;
     }
 
-    public float getCompletionFlash(float partialTick) {
-        if (level == null) return 0f;
-        float age = (level.getGameTime() - completionFlashTick) + partialTick;
-        if (age < 0 || age > 16f) return 0f;
-        return 1.0f - (age / 16f);
-    }
-
     @Override
     protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);

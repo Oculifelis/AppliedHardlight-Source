@@ -5,6 +5,7 @@ import dev.oculifelis.appliedhardlight.block.FluxConduitLensBlock;
 import dev.oculifelis.appliedhardlight.block.entity.FluxConduitLensBlockEntity;
 import dev.oculifelis.appliedhardlight.block.entity.HoloBounds;
 import dev.oculifelis.appliedhardlight.client.DisplayFx;
+import dev.oculifelis.appliedhardlight.client.HardlightGlow;
 import dev.oculifelis.appliedhardlight.client.HardlightVfx;
 import dev.oculifelis.appliedhardlight.data.HardlightTheme;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -64,7 +65,7 @@ public class FluxConduitLensBER implements BlockEntityRenderer<FluxConduitLensBl
             default -> { }
         }
         pose.translate(-0.5, -0.5, -0.5);
-        collector.submitCustomGeometry(pose, HardlightVfx.GLOW, (p, vc) -> {
+        HardlightGlow.submit(collector, 0, pose, (p, vc) -> {
             // Idle halos are optional; when on they sit clear of the collar, past the spindle tips, and follow the lens axis
             if (DisplayFx.rings()) {
                 DisplayFx.ring(p, vc, 0.5, 0.80, 0.5, 0.30, 16, 0.25f, 1.0f, time * 0.01, glow, idleBreath + 0.3f);

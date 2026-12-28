@@ -5,6 +5,7 @@ import com.mojang.math.Axis;
 import dev.oculifelis.appliedhardlight.block.HoloGridProjectorBlock;
 import dev.oculifelis.appliedhardlight.block.entity.HoloGridProjectorBlockEntity;
 import dev.oculifelis.appliedhardlight.block.entity.HoloStock;
+import dev.oculifelis.appliedhardlight.client.HardlightGlow;
 import dev.oculifelis.appliedhardlight.client.HardlightVfx;
 import dev.oculifelis.appliedhardlight.client.HoloPanels;
 import java.util.ArrayList;
@@ -85,7 +86,7 @@ public class HoloGridProjectorBER implements BlockEntityRenderer<HoloGridProject
         pose.pushPose();
         pose.translate(0.5, 0.5, 0.5);
         pose.mulPose(Axis.YP.rotationDegrees(s.yRot));
-        collector.submitCustomGeometry(pose, HardlightVfx.GLOW, (p, vc) -> {
+        HardlightGlow.submit(collector, 0, pose, (p, vc) -> {
             // Beam fanning up from the lens to the grid's lower edge.
             int c0 = HardlightVfx.rgba(HardlightVfx.whiten(glow, 0.3f), 0.32f), c1 = HardlightVfx.rgba(glow, 0.03f);
             HardlightVfx.quad4(p, vc, -0.12, LENS_Y, 0, 0.12, LENS_Y, 0, -left, bottom, 0, left, bottom, 0, c0, c0, c1, c1);

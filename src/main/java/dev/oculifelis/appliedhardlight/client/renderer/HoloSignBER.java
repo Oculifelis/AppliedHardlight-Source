@@ -5,8 +5,11 @@ import com.mojang.math.Axis;
 import dev.oculifelis.appliedhardlight.block.HoloSignBlock;
 import dev.oculifelis.appliedhardlight.block.entity.HoloSignBlockEntity;
 import dev.oculifelis.appliedhardlight.block.entity.HoloStock;
+import dev.oculifelis.appliedhardlight.client.HardlightGlow;
 import dev.oculifelis.appliedhardlight.client.HardlightVfx;
 import dev.oculifelis.appliedhardlight.client.HoloPanels;
+import dev.oculifelis.appliedhardlight.client.PaintParts;
+import dev.oculifelis.appliedhardlight.data.HardlightTheme;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.gui.Font;
@@ -32,7 +35,9 @@ public class HoloSignBER implements BlockEntityRenderer<HoloSignBlockEntity, Hol
 
     public static final class State extends BlockEntityRenderState {
         float yRot;
-        int core, glow;
+        int text, glow;
+        /** The theme of a painted sign, or null. */
+        @Nullable HardlightTheme paint;
         boolean single, screen, scrollBar, online, locked;
         final HoloPanels.Cell item = new HoloPanels.Cell();
         int trend;
@@ -56,12 +61,15 @@ public class HoloSignBER implements BlockEntityRenderer<HoloSignBlockEntity, Hol
         s.single = false;
         s.screen = false;
         s.locked = false;
+        s.paint = null;
         Level level = be.getLevel();
         if (level == null) return;
         Direction facing = be.getBlockState().getValue(HoloSignBlock.FACING);
         s.yRot = -facing.toYRot();
-        s.core = be.getTheme().coreColor();
-        s.glow = be.getTheme().glowColor();
+        HardlightTheme theme = be.getTheme();
+        s.paint = HoloPanels.painted(theme) ? theme : null;
+        s.text = HoloPanels.signText(theme);
+        s.glow = theme.glowColor();
         s.locked = be.isLocked();
         if (be.getKey() != null) {
             s.single = true;
@@ -96,21 +104,24 @@ public class HoloSignBER implements BlockEntityRenderer<HoloSignBlockEntity, Hol
 
     @Override
     public void submit(State s, PoseStack pose, SubmitNodeCollector collector, CameraRenderState camera) {
-        if (!s.single && !s.screen && !s.locked) return;
+        HardlightTheme paint = s.paint;
+        if (!s.single && !s.screen && !s.locked && paint == null) return;
         pose.pushPose();
         pose.translate(0.5, 0.5, 0.5);
         pose.mulPose(Axis.YP.rotationDegrees(s.yRot));
+        if (paint != null) PaintParts.sign(pose, collector, paint, FACE - 0.001, s.lightCoords);
         if (s.single) {
             boolean online = s.online;
             if (online) {
                 HoloPanels.icon(s.item.icon, 0, 0.1, FACE + 0.02, 0.48f, pose, collector);
-                HoloPanels.count(font, s.item.label, 0, -0.25, FACE + 0.01, 0.15f, s.core, pose, collector);
+                HoloPanels.count(font, s.item.label, 0, -0.25, FACE + 0.01, 0.15f, s.text, pose, collector);
             }
-            int trend = s.trend, glow = s.glow;
-            collector.submitCustomGeometry(pose, HardlightVfx.GLOW, (p, vc) -> {
+            int trend = s.trend;
+            int frame = paint != null ? HardlightVfx.rgba(HoloPanels.paint(paint), 1.0f) : HardlightVfx.rgba(s.glow, 0.55f);
+            HardlightGlow.submit(collector, 0, pose, (p, vc) -> {
                 if (online) HoloPanels.trend(p, vc, trend, 0.3, 0.32, FACE + 0.01, 0.06);
                 // A thin frame keeps a one item sign apart from a screen or other signs beside it.
-                HoloPanels.frame(p, vc, -0.47, -0.47, 0.47, 0.47, FACE + 0.003, 0.02, HardlightVfx.rgba(glow, 0.55f));
+                HoloPanels.frame(p, vc, -0.47, -0.47, 0.47, 0.47, FACE + 0.003, paint != null ? 0.035 : 0.02, frame);
             });
         } else if (s.screen) {
             int w = s.width, h = s.height;
@@ -119,12 +130,12 @@ public class HoloSignBER implements BlockEntityRenderer<HoloSignBlockEntity, Hol
                 double x = i % w;
                 double y = h - 1 - i / w;
                 HoloPanels.icon(cell.icon, x, y + 0.1, FACE + 0.02, 0.46f, pose, collector);
-                HoloPanels.count(font, cell.label, x, y - 0.25, FACE + 0.01, 0.15f, s.core, pose, collector);
+                HoloPanels.count(font, cell.label, x, y - 0.25, FACE + 0.01, 0.15f, s.text, pose, collector);
             }
             if (s.scrollBar) {
                 // Scroll bar down the right edge of the screen, with the shown page lit.
                 int page = s.page, pages = s.pages, glow = s.glow;
-                collector.submitCustomGeometry(pose, HardlightVfx.GLOW, (p, vc) -> {
+                HardlightGlow.submit(collector, 0, pose, (p, vc) -> {
                     double x1 = w - 1 + 0.44, x0 = x1 - 0.035;
                     double top = h - 1 + 0.4, bottom = -0.4, len = top - bottom;
                     HoloPanels.rect(p, vc, x0, bottom, x1, top, FACE + 0.006, HardlightVfx.rgba(glow, 0.25f));

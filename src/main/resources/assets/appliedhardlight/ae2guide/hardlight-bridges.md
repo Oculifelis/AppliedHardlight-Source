@@ -27,6 +27,7 @@ The **ME Hardlight Bridge Projector** extends a solid translucent walkway across
 * An AE2 **Redstone Card** in a fifth upgrade slot adds AE2's **Redstone Mode** button below it. Without the card the projector ignores redstone, like AE2 machines. With it, a redstone signal switches the projector off by default. It can also run only with a signal, or ignore redstone. Every mode follows it. Projectors placed before 1.1.0 get a Redstone Card on their first load, so they keep reacting to redstone.
 * Place it while looking up at a ceiling to project down, or looking down at a floor to project up. Up and down bridges form a wall that players can climb.
 * Right-click with a wrench to turn the projector around the clicked face, the way AE2 machines turn. Sneak-right-click with a wrench to pick it up along with its cards.
-* An AE2 **Memory Card** copies the mode, redstone mode, upgrade cards and theme. Sneak-right-click a projector to save them, then right-click another projector to paste them.
+* The **Bridge Pattern** button on the left edge of the window picks one of fifteen patterns for this projector's bridge. Right-click the button to go back one. Everyone on the server sees the same pattern, and it takes the projector's color. The server config sets the pattern new projectors start with.
+* An AE2 **Memory Card** copies the mode, redstone mode, bridge pattern, upgrade cards and theme. Sneak-right-click a projector to save them, then right-click another projector to paste them.
 
 <RecipeFor id="appliedhardlight:bridge_projector" />
