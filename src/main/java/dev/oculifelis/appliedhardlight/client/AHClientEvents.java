@@ -125,10 +125,10 @@ public final class AHClientEvents {
         Minecraft mc = Minecraft.getInstance();
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES && AHFeatures.HARDLIGHT_BRIDGES.on()) {
             OrphanTiles.render(event.getPoseStack(), mc.renderBuffers().bufferSource(), event.getCamera().getPosition());
+            LateFloors.mark(event.getPoseStack(), mc.renderBuffers().bufferSource(), event.getCamera().getPosition());
         }
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) return;
         if (AHFeatures.HARDLIGHT_BRIDGES.on()) {
-            OrphanTiles.renderLate(event.getPoseStack(), mc.renderBuffers().bufferSource(), event.getCamera().getPosition());
             LateFloors.render(event.getPoseStack(), mc.renderBuffers().bufferSource(), event.getCamera().getPosition());
         }
         Player player = mc.player;

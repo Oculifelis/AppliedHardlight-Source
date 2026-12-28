@@ -12,6 +12,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -67,18 +68,18 @@ public final class OrphanTiles {
         BridgeTiles.Skin paneSkin = SKINS.paneSkin(HardlightTheme.DEFAULT_ID);
         if (skin == null || paneSkin == null) return;
 
-        all(pose, buf, TileLight.field(skin.floor()), skin, now, cam, Part.FLOOR, LateFloors.HALF);
+        if (LateFloors.drawnEarly()) all(pose, buf, TileLight.field(skin.floor()), skin, now, cam, Part.FLOOR, LateFloors.HALF);
         all(pose, buf, RenderType.entityTranslucent(skin.rim()), skin, now, cam, Part.RIM, BridgeTiles.WHITE);
         all(pose, buf, TileLight.field(paneSkin.floor()), paneSkin, now, cam, Part.PANE, BridgeTiles.WHITE);
         all(pose, buf, TileLight.lineDepth(paneSkin.floor()), paneSkin, now, cam, Part.PANE, TileLight.LINE_CUTOFF);
     }
 
-    /** The second half of the floors, drawn after water. See {@link LateFloors}. */
-    public static void renderLate(PoseStack pose, MultiBufferSource.BufferSource buf, Vec3 cam) {
+    /** The floors again, for one pass of {@link LateFloors}. */
+    static void floors(PoseStack pose, MultiBufferSource.BufferSource buf, Vec3 cam, Function<BridgeTiles.Skin, RenderType> pass, int color) {
         ClientLevel level = Minecraft.getInstance().level;
         if (BY_SECTION.isEmpty() || level == null || level != scannedLevel) return;
         BridgeTiles.Skin skin = SKINS.skin(BridgeTileStyle.CLASSIC, HardlightTheme.DEFAULT_ID);
-        if (skin != null) all(pose, buf, TileLight.field(skin.floor()), skin, level.getGameTime(), cam, Part.FLOOR, LateFloors.HALF);
+        if (skin != null) all(pose, buf, pass.apply(skin), skin, level.getGameTime(), cam, Part.FLOOR, color);
     }
 
     private static void all(PoseStack pose, MultiBufferSource.BufferSource buf, RenderType type, BridgeTiles.Skin skin, long now,

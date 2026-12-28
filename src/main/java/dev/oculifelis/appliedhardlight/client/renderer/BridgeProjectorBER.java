@@ -95,7 +95,7 @@ public class BridgeProjectorBER implements BlockEntityRenderer<BridgeProjectorBl
         PoseStack.Pose p = pose.last();
         boolean late = !preview && style == BridgeTileStyle.CLASSIC;
         if (late) LateFloors.add(pos, scratch, skin, gameTime);
-        BridgeTiles.drawFloors(p, buf.getBuffer(preview ? BridgeTiles.culled(skin.floor()) : TileLight.field(skin.floor())),
+        if (!late || LateFloors.drawnEarly()) BridgeTiles.drawFloors(p, buf.getBuffer(preview ? BridgeTiles.culled(skin.floor()) : TileLight.field(skin.floor())),
                 scratch, skin, gameTime, cx, cy, cz, late ? LateFloors.HALF : BridgeTiles.WHITE);
         if (!preview && !late) BridgeTiles.drawFloors(p, buf.getBuffer(TileLight.lineDepth(skin.floor())), scratch, skin, gameTime, cx, cy, cz, TileLight.LINE_CUTOFF);
         BridgeTiles.drawRims(p, buf.getBuffer(preview ? BridgeTiles.culled(skin.rim()) : RenderType.entityTranslucent(skin.rim())),
