@@ -5,6 +5,7 @@ import com.mojang.math.Axis;
 import dev.oculifelis.appliedhardlight.block.entity.FluixMirrorBlockEntity;
 import dev.oculifelis.appliedhardlight.block.entity.HoloBounds;
 import dev.oculifelis.appliedhardlight.client.DisplayFx;
+import dev.oculifelis.appliedhardlight.client.HardlightGlow;
 import dev.oculifelis.appliedhardlight.client.HardlightVfx;
 import dev.oculifelis.appliedhardlight.data.HardlightTheme;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -57,7 +58,7 @@ public class FluixMirrorBER implements BlockEntityRenderer<FluixMirrorBlockEntit
         } else {
             pose.mulPose(Axis.YP.rotationDegrees(s.time * 1.8f % 360.0f));
         }
-        collector.submitCustomGeometry(pose, HardlightVfx.GLOW, (p, vc) -> {
+        HardlightGlow.submit(collector, pose, (p, vc) -> {
             HardlightVfx.octahedron(p, vc, 0, 0, 0, 0.13, HoloBounds.MIRROR_CRYSTAL_HALF,
                     HardlightVfx.rgba(HardlightVfx.whiten(theme.glowColor(), 0.2f), linked ? 0.9f : 0.65f));
             if (DisplayFx.rings()) {

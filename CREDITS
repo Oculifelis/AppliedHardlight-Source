@@ -1,0 +1,19 @@
+Applied Hardlight is made by Oculifelis. The code and the art made for this mod are under the GNU Lesser General Public License, version 3 (LGPL-3.0). See LICENSE for the LGPL and COPYING for the GPL it builds on.
+
+Applied Energistics 2 is made by Team Applied Energistics.
+https://github.com/AppliedEnergistics/Applied-Energistics-2
+
+- Applied Hardlight is an addon for Applied Energistics 2 and needs it to run.
+
+Pictures under a different license
+
+These five window pictures are based on the window art of Applied Energistics 2 and were changed to fit the machines of this mod:
+
+- assets/ae2/textures/guis/appliedhardlight_capacity.png
+- assets/ae2/textures/guis/appliedhardlight_grid_projector.png
+- assets/ae2/textures/guis/appliedhardlight_holo_core.png
+- assets/ae2/textures/guis/appliedhardlight_holo_pedestal.png
+- assets/ae2/textures/guis/appliedhardlight_holotable.png
+
+The original art is by Team Applied Energistics and is under the Creative Commons Attribution-NonCommercial-ShareAlike 3.0 license (CC BY-NC-SA 3.0). These five pictures stay under that same license. The LGPL-3.0 does not cover them.
+https://creativecommons.org/licenses/by-nc-sa/3.0/

@@ -5,10 +5,13 @@ import com.mojang.blaze3d.pipeline.ColorTargetState;
 import com.mojang.blaze3d.pipeline.DepthStencilState;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.platform.CompareOp;
+import com.mojang.blaze3d.vertex.PoseStack;
 import dev.oculifelis.appliedhardlight.AppliedHardlightMod;
 import java.lang.reflect.Method;
+import java.util.function.BooleanSupplier;
 import net.minecraft.client.renderer.BindGroupLayouts;
 import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.resources.Identifier;
@@ -29,7 +32,42 @@ public final class HardlightGlow {
             .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false))
             .build();
 
+    /**
+     * Depth without color, only where the light is at least about half opaque. Water, ice and stained glass come later in
+     * the frame, and without that depth they would cover beams and holograms in front of them. The alpha of these shapes
+     * is in their vertices, which the shader's cutout does not look at, so its dissolve step does the cut.
+     */
+    public static final RenderPipeline DEPTH_PIPELINE = RenderPipeline.builder(RenderPipelines.ENTITY_EMISSIVE_SNIPPET)
+            .withLocation(Identifier.fromNamespaceAndPath(AppliedHardlightMod.MOD_ID, "pipeline/hardlight_glow_depth"))
+            .withShaderDefine("ALPHA_CUTOUT", 0.1F)
+            .withShaderDefine("NO_CARDINAL_LIGHTING")
+            .withShaderDefine("DISSOLVE")
+            .withBindGroupLayout(BindGroupLayouts.SAMPLER1)
+            .withBindGroupLayout(BindGroupLayouts.DISSOLVE_MASK_SAMPLER)
+            .withColorTargetState(TileLight.NO_COLOR)
+            .withCull(false)
+            .withDepthStencilState(TileLight.PUSHED_BACK)
+            .build();
+
+    private static final RenderType DEPTH = RenderType.create("appliedhardlight_glow_depth", depth().createRenderSetup());
+    private static final RenderType WATER_DEPTH = RenderType.create("appliedhardlight_water_glow_depth",
+            depth().setOutputTarget(TileLight.WITH_WATER).createRenderSetup());
+
     private HardlightGlow() {}
+
+    private static RenderSetup.RenderSetupBuilder depth() {
+        return RenderSetup.builder(DEPTH_PIPELINE)
+                .withTexture("Sampler0", Identifier.fromNamespaceAndPath(AppliedHardlightMod.MOD_ID, "textures/effect/hardlight_white.png"))
+                .withTexture("DissolveMaskSampler", Identifier.fromNamespaceAndPath(AppliedHardlightMod.MOD_ID, "textures/effect/hardlight_half.png"))
+                .useOverlay();
+    }
+
+    /** Sends glowing shapes twice: their color, then the depth of their bright parts. */
+    public static void submit(SubmitNodeCollector collector, PoseStack pose, SubmitNodeCollector.CustomGeometryRenderer shapes) {
+        collector.submitCustomGeometry(pose, HardlightVfx.GLOW, shapes);
+        collector.order(TileLight.DEPTH_ORDER).submitCustomGeometry(pose, DEPTH, shapes);
+        if (TileLight.waterApart()) collector.order(TileLight.DEPTH_ORDER).submitCustomGeometry(pose, WATER_DEPTH, shapes); // see TileLight.submit
+    }
 
     public static RenderType type(Identifier texture) {
         return RenderType.create("appliedhardlight_glow", RenderSetup.builder(PIPELINE)
@@ -42,14 +80,15 @@ public final class HardlightGlow {
 
     /**
      * Tells Iris to draw the mod's own pipelines with a shader pack's glowing entity program, the one it uses for the
-     * game's emissive entities. Without this Iris falls back to the plain game shader. Uses Iris's public API by name, so Iris stays optional.
+     * game's emissive entities, and the tiles with its see-through entity program. Without this Iris falls back to the plain game shader. Uses Iris's public API by name, so Iris stays optional.
      */
     static void assignShaderPackPrograms() {
         try {
             Class<?> api = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
             Object iris = api.getMethod("getInstance").invoke(null);
-            assign(api, iris, "assignPipeline", "EMISSIVE_ENTITIES");
-            assign(api, iris, "assignPipelineShadow", "SHADOW_ENTITIES");
+            assign(api, iris, "assignPipeline", "EMISSIVE_ENTITIES", PIPELINE, SoftBeam.CORE_PIPELINE);
+            assign(api, iris, "assignPipeline", "ENTITIES_TRANSLUCENT", TileLight.FIELD_PIPELINE);
+            assign(api, iris, "assignPipelineShadow", "SHADOW_ENTITIES", PIPELINE, SoftBeam.CORE_PIPELINE, TileLight.FIELD_PIPELINE);
         } catch (ClassNotFoundException noIris) {
             // Nothing to tell.
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
@@ -57,12 +96,36 @@ public final class HardlightGlow {
         }
     }
 
-    private static void assign(Class<?> api, Object iris, String name, String program) throws ReflectiveOperationException {
+    private static final BooleanSupplier SHADER_PACK = shaderPackCheck();
+
+    /** Whether Iris is drawing with a shader pack right now. */
+    static boolean shaderPackOn() {
+        return SHADER_PACK.getAsBoolean();
+    }
+
+    private static BooleanSupplier shaderPackCheck() {
+        try {
+            Class<?> api = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
+            Object iris = api.getMethod("getInstance").invoke(null);
+            Method inUse = api.getMethod("isShaderPackInUse");
+            return () -> {
+                try {
+                    return (boolean) inUse.invoke(iris);
+                } catch (ReflectiveOperationException e) {
+                    return true;
+                }
+            };
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError noIris) {
+            return () -> false;
+        }
+    }
+
+    private static void assign(Class<?> api, Object iris, String name, String program,
+                               RenderPipeline... pipelines) throws ReflectiveOperationException {
         for (Method method : api.getMethods()) {
             if (!method.getName().equals(name)) continue;
             Object value = method.getParameterTypes()[1].getField(program).get(null);
-            method.invoke(iris, PIPELINE, value);
-            method.invoke(iris, SoftBeam.CORE_PIPELINE, value);
+            for (RenderPipeline pipeline : pipelines) method.invoke(iris, pipeline, value);
             return;
         }
     }

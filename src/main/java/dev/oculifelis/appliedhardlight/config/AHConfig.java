@@ -41,7 +41,8 @@ public final class AHConfig {
     public static final ModConfigSpec.EnumValue<DisplayEffect> DISPLAY_EFFECT;
     public static final ModConfigSpec.ConfigValue<Boolean> SHOW_HALO_RINGS;
     public static final ModConfigSpec.ConfigValue<Boolean> SHOW_LINKER_PREVIEW;
-    public static final ModConfigSpec.EnumValue<BridgeTileStyle> BRIDGE_TILE_STYLE;
+    public static final ModConfigSpec.EnumValue<BridgeTileStyle> DEFAULT_BRIDGE_PATTERN;
+    public static final ModConfigSpec.EnumValue<BeamStyle> BEAM_STYLE;
 
     static {
         ModConfigSpec.Builder features = new ModConfigSpec.Builder();
@@ -109,6 +110,24 @@ public final class AHConfig {
                         "Molecular Assembler that holds the same number of Acceleration Cards.")
                 .defineInRange("cradleSpeedMultiplier", 1.25, 0.1, 10.0);
         server.pop();
+
+        server.push("bridge");
+        DEFAULT_BRIDGE_PATTERN = server.comment("Pattern a newly placed Bridge Projector starts with. Each projector's window changes its own.",
+                        "CLASSIC: the original striped field. HEX: hex cells. SCAN: scan panels. CIRCUIT: circuit plate.",
+                        "CHEVRONS: caution chevrons. STARFIELD: a field of stars. WEAVE: woven lattice.",
+                        "DATA_RAIN: falling data. LIGHT_STREAKS: streaks of light. PULSE_PADS: pulsing pads.",
+                        "CRYSTAL_FACETS: crystal facets. RUNE_GLYPHS: rune glyphs. HERRINGBONE: herringbone parquet.",
+                        "WAVEFORM: a moving waveform. BRAIDED_ENERGY: braided energy.",
+                        "Every pattern takes the theme color of the Bridge Projector.")
+                .defineEnum("defaultBridgePattern", BridgeTileStyle.CLASSIC);
+        server.pop();
+
+        server.push("beams");
+        BEAM_STYLE = server.comment("Look of optical beams and of the beams around a Holo-Core, the same for every player.",
+                        "CHANNEL_LINES: two channel lines with light running along them. CLEAN_RAY: one bright ray.",
+                        "HARDLIGHT_BLADE: a square rod of light. Every look takes its colors from the color theme.")
+                .defineEnum("beamStyle", BeamStyle.CHANNEL_LINES);
+        server.pop();
         SERVER_SPEC = server.build();
 
         ModConfigSpec.Builder client = new ModConfigSpec.Builder();
@@ -117,7 +136,7 @@ public final class AHConfig {
                 .defineInRange("maxVisiblePacketsPerBeam", 6, 1, 24);
         BEAM_BLOOM_INTENSITY = client.comment("How bright optical beams glow and how many sparks hardlight blocks give off.")
                 .defineInRange("beamBloomIntensity", 1.0, 0.1, 2.0);
-        ENABLE_ASSEMBLER_ARCS = client.comment("Draw the fluix arcs from Molecular Assemblers to a Holo-Core while it shows a job.")
+        ENABLE_ASSEMBLER_ARCS = client.comment("Draw light pixels flying from Molecular Assemblers to a Holo-Core while it shows a job.")
                 .define("enableAssemblerArcs", true, ON_OFF);
         PEDESTAL_TEXT_SCALE = client.comment("Size of the stock count text above a Holo-Pedestal.")
                 .defineInRange("pedestalTextScale", 1.0, 0.5, HoloBounds.MAX_PEDESTAL_TEXT);
@@ -129,14 +148,6 @@ public final class AHConfig {
         SHOW_LINKER_PREVIEW = client.comment("While a bound Optic Linker is held, show a line to the targeted block",
                         "with its distance and whether a link there would work.")
                 .define("showLinkerPreview", true, ON_OFF);
-        BRIDGE_TILE_STYLE = client.comment("Pattern on hardlight bridge tiles.",
-                        "CLASSIC: the original striped field. HEX: hex cells. SCAN: scan panels. CIRCUIT: circuit plate.",
-                        "CHEVRONS: caution chevrons. STARFIELD: a field of stars. WEAVE: woven lattice.",
-                        "DATA_RAIN: falling data. LIGHT_STREAKS: streaks of light. PULSE_PADS: pulsing pads.",
-                        "CRYSTAL_FACETS: crystal facets. RUNE_GLYPHS: rune glyphs. HERRINGBONE: herringbone parquet.",
-                        "WAVEFORM: a moving waveform. BRAIDED_ENERGY: braided energy.",
-                        "Every pattern except CLASSIC takes the theme color of the Bridge Projector.")
-                .defineEnum("bridgeTileStyle", BridgeTileStyle.CLASSIC);
         client.pop();
         CLIENT_SPEC = client.build();
     }

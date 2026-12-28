@@ -2,12 +2,18 @@ package dev.oculifelis.appliedhardlight.client.renderer;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
+import dev.oculifelis.appliedhardlight.block.HardlightEmitterBlock;
 import dev.oculifelis.appliedhardlight.block.entity.HardlightEmitterBlockEntity;
+import dev.oculifelis.appliedhardlight.client.BeamFloor;
+import dev.oculifelis.appliedhardlight.client.HardlightGlow;
 import dev.oculifelis.appliedhardlight.client.HardlightSparks;
 import dev.oculifelis.appliedhardlight.client.HardlightVfx;
 import dev.oculifelis.appliedhardlight.client.KeyRender;
+import dev.oculifelis.appliedhardlight.client.LightBeam;
+import dev.oculifelis.appliedhardlight.client.SoftBeam;
 import dev.oculifelis.appliedhardlight.config.AHConfig;
 import dev.oculifelis.appliedhardlight.data.HardlightTheme;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
@@ -15,11 +21,15 @@ import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 public class HardlightEmitterBER implements BlockEntityRenderer<HardlightEmitterBlockEntity, HardlightEmitterBER.State> {
@@ -27,7 +37,6 @@ public class HardlightEmitterBER implements BlockEntityRenderer<HardlightEmitter
         double dist;
         final double[] at = new double[3];
         final KeyRender.Slot item = new KeyRender.Slot();
-        int tint = -1;
     }
 
     public static final class State extends BlockEntityRenderState {
@@ -40,6 +49,14 @@ public class HardlightEmitterBER implements BlockEntityRenderer<HardlightEmitter
         double[] pts = new double[0];
         double[] cum = new double[0];
         final List<PacketRender> packets = new ArrayList<>();
+        /** Lit ground below the beam, laid out as in {@link BeamFloor}. */
+        double[] strips = new double[0];
+        int stripCount;
+        /** Emitters at the ends of the beam: block corner, then facing. */
+        final List<int[]> faces = new ArrayList<>();
+        double camX, camY, camZ;
+        /** Not the player's world (a guide scene): its camera is not the one passed in. */
+        boolean preview;
     }
 
     public HardlightEmitterBER(BlockEntityRendererProvider.Context ctx) {}
@@ -54,6 +71,7 @@ public class HardlightEmitterBER implements BlockEntityRenderer<HardlightEmitter
                                    ModelFeatureRenderer.@Nullable CrumblingOverlay breakProgress) {
         BlockEntityRenderer.super.extractRenderState(be, s, partialTick, camera, breakProgress);
         s.packets.clear();
+        s.faces.clear();
         s.count = 0;
         s.active = be.isBeamLit() && be.getLevel() != null;
         if (!s.active) return;
@@ -91,6 +109,16 @@ public class HardlightEmitterBER implements BlockEntityRenderer<HardlightEmitter
             spawnEndSpark(pts, ox, oy, oz, n - 1, s.theme);
         }
 
+        slot.floor.update(be.getLevel(), origin, path, gameTime);
+        s.stripCount = slot.floor.count();
+        s.strips = Arrays.copyOf(slot.floor.strips(), s.stripCount * BeamFloor.STRIDE);
+        addFace(s, be.getLevel(), path.get(0), origin);
+        addFace(s, be.getLevel(), path.get(n - 1), origin);
+        s.preview = be.getLevel() != Minecraft.getInstance().level;
+        s.camX = camera.x - origin.getX();
+        s.camY = camera.y - origin.getY();
+        s.camZ = camera.z - origin.getZ();
+
         if (s.total < 0.1) return;
         for (HardlightEmitterBlockEntity.FlyingPacket pkt : be.getClientPackets()) {
             float t = ((gameTime - pkt.spawnGameTime()) + partialTick) / (float) pkt.durationTicks();
@@ -99,9 +127,17 @@ public class HardlightEmitterBER implements BlockEntityRenderer<HardlightEmitter
             pr.dist = t * s.total;
             HardlightVfx.pointAt(pts, cum, n, pr.dist, pr.at);
             KeyRender.extractKey(pr.item, pkt.key(), be.getLevel());
-            pr.tint = pkt.tint();
             s.packets.add(pr);
         }
+    }
+
+    /** Notes an emitter at either end of the beam, whose lens and recess light up. */
+    private static void addFace(State s, Level level, BlockPos pos, BlockPos origin) {
+        BlockState state = level.getBlockState(pos);
+        if (!(state.getBlock() instanceof HardlightEmitterBlock)) return;
+        Direction f = state.getValue(HardlightEmitterBlock.FACING);
+        s.faces.add(new int[] {pos.getX() - origin.getX(), pos.getY() - origin.getY(), pos.getZ() - origin.getZ(),
+                f.getStepX(), f.getStepY(), f.getStepZ()});
     }
 
     /** Sparks shed where the beam leaves the emitter and where it lands. */
@@ -120,36 +156,40 @@ public class HardlightEmitterBER implements BlockEntityRenderer<HardlightEmitter
         if (!s.active || s.count < 2) return;
         HardlightTheme theme = s.theme;
         double time = s.time;
-        double scroll = time * 0.03 * theme.scanlineSpeed();
-        float breath = 0.93f + 0.07f * (float) Math.sin(time * 0.2 * theme.scanlineSpeed());
-        float sheath = (0.05f + 0.02f * s.bloom) * breath;
-        float core = 0.026f * breath;
+        double beat = time * theme.scanlineSpeed();
         int n = s.count;
-        double[] pts = s.pts;
-        double[] cum = s.cum;
-        int pc = s.packets.size();
-        double[] pktDist = new double[pc];
-        HardlightTheme[] pktTheme = new HardlightTheme[pc];
-        for (int i = 0; i < pc; i++) {
-            pktDist[i] = s.packets.get(i).dist;
-            // Packets of a stack type with a datapack color (essentia by aspect) glow in that color.
-            pktTheme[i] = theme.tinted(s.packets.get(i).tint);
-        }
+        double[] pts = s.pts, cum = s.cum, strips = s.strips;
+        int stripCount = s.stripCount;
+        float bloom = s.bloom;
+        List<int[]> faces = List.copyOf(s.faces);
+        double[] tails = s.packets.stream().mapToDouble(pr -> pr.dist).toArray();
+        boolean preview = s.preview;
+        double cx = s.camX, cy = s.camY, cz = s.camZ;
 
-        collector.submitCustomGeometry(pose, HardlightVfx.GLOW, (p, vc) -> {
+        HardlightGlow.submit(collector, pose, (p, vc) -> {
+            LightBeam.camera(preview, cx, cy, cz, p);
+            LightBeam.colors(theme);
             for (int i = 0; i < n - 1; i++) {
-                double ax = pts[i * 3], ay = pts[i * 3 + 1], az = pts[i * 3 + 2];
-                double bx = pts[i * 3 + 3], by = pts[i * 3 + 4], bz = pts[i * 3 + 5];
-                HardlightVfx.beam(p, vc, ax, ay, az, bx, by, bz, theme, core, sheath, 1.0f, scroll, cum[i], true);
-                double len = cum[i + 1] - cum[i];
-                if (len > 1.05) {
-                    double dx = (bx - ax) / len, dy = (by - ay) / len, dz = (bz - az) / len;
-                    HardlightVfx.beamCollar(p, vc, ax + dx * 0.5, ay + dy * 0.5, az + dz * 0.5, dx, dy, dz, sheath, theme, 1.0f);
-                    HardlightVfx.beamCollar(p, vc, bx - dx * 0.5, by - dy * 0.5, bz - dz * 0.5, -dx, -dy, -dz, sheath, theme, 1.0f);
-                }
+                segment(pts, cum, i);
+                LightBeam.body(p, vc, 1.0, 1.0f, beat);
             }
-            for (int i = 0; i < pktDist.length; i++) {
-                HardlightVfx.packet(p, vc, pts, cum, n, pktDist[i], pktTheme[i]);
+            for (int[] f : faces) LightBeam.emitterFace(p, vc, f[0], f[1], f[2], f[3], f[4], f[5], 1.0f);
+        });
+        collector.order(1).submitCustomGeometry(pose, SoftBeam.ADD, (p, add) -> {
+            LightBeam.camera(preview, cx, cy, cz, p);
+            LightBeam.colors(theme);
+            for (int i = 0; i < stripCount; i++) {
+                int o = i * BeamFloor.STRIDE;
+                LightBeam.floor(p, add, strips[o], strips[o + 1], strips[o + 2], strips[o + 3], strips[o + 4],
+                        (float) strips[o + 5] * bloom);
+            }
+            for (int i = 0; i < n - 1; i++) {
+                segment(pts, cum, i);
+                LightBeam.halo(p, add, 1.0, 1.0f);
+                for (double dist : tails) LightBeam.tail(p, add, dist, 1.0f);
+            }
+            for (int i = 1; i < n - 1; i++) {
+                LightBeam.glint(p, add, pts[i * 3], pts[i * 3 + 1], pts[i * 3 + 2], 1.0f);
             }
         });
 
@@ -163,6 +203,11 @@ public class HardlightEmitterBER implements BlockEntityRenderer<HardlightEmitter
             KeyRender.submit(pr.item, pose, collector);
             pose.popPose();
         }
+    }
+
+    private static void segment(double[] pts, double[] cum, int i) {
+        int k = i * 3;
+        LightBeam.line(pts[k], pts[k + 1], pts[k + 2], pts[k + 3], pts[k + 4], pts[k + 5], cum[i]);
     }
 
     @Override

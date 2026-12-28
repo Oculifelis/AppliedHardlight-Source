@@ -4,10 +4,14 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.oculifelis.appliedhardlight.block.BridgeProjectorBlock;
 import dev.oculifelis.appliedhardlight.block.entity.BridgeProjectorBlockEntity;
+import dev.oculifelis.appliedhardlight.client.BarrierPanes;
 import dev.oculifelis.appliedhardlight.client.BridgeTiles;
+import dev.oculifelis.appliedhardlight.client.HardlightGlow;
 import dev.oculifelis.appliedhardlight.client.HardlightSparks;
 import dev.oculifelis.appliedhardlight.client.HardlightVfx;
-import dev.oculifelis.appliedhardlight.config.AHConfig;
+import dev.oculifelis.appliedhardlight.client.LightBeam;
+import dev.oculifelis.appliedhardlight.client.SoftBeam;
+import dev.oculifelis.appliedhardlight.client.TileLight;
 import dev.oculifelis.appliedhardlight.config.BridgeTileStyle;
 import dev.oculifelis.appliedhardlight.data.HardlightTheme;
 import dev.oculifelis.appliedhardlight.registry.AHBlocks;
@@ -45,9 +49,13 @@ public class BridgeProjectorBER implements BlockEntityRenderer<BridgeProjectorBl
         long gameTime;
         BridgeTiles.@Nullable Skin skin;
         final List<BridgeTiles.Tile> tiles = new ArrayList<>();
+        BridgeTiles.@Nullable Skin paneSkin;
+        final List<BarrierPanes.Pane> panes = new ArrayList<>();
         double camX, camY, camZ;
         /** Not the player's world (a guide scene): its camera is not the one passed in. */
         boolean preview;
+        /** A painted Classic bridge: its even fill is drawn before and again after water. */
+        boolean late;
     }
 
     private final BridgeTiles tileSkins = new BridgeTiles();
@@ -82,18 +90,26 @@ public class BridgeProjectorBER implements BlockEntityRenderer<BridgeProjectorBl
         s.gameTime = gameTime;
         s.skin = null;
         s.tiles.clear();
-        BridgeTileStyle style = AHConfig.BRIDGE_TILE_STYLE.get();
-        if (style != BridgeTileStyle.CLASSIC && s.span > 0) {
+        s.paneSkin = null;
+        s.panes.clear();
+        BlockPos pos = be.getBlockPos();
+        s.preview = level != Minecraft.getInstance().level;
+        s.camX = s.preview ? BridgeTiles.NO_CAMERA : camera.x - pos.getX();
+        s.camY = camera.y - pos.getY();
+        s.camZ = camera.z - pos.getZ();
+        BridgeTileStyle style = be.getBridgePattern();
+        boolean classic = style == BridgeTileStyle.CLASSIC;
+        s.late = classic && !s.preview;
+        if (classic && s.theme.id().equals(HardlightTheme.DEFAULT_ID)) {
+            BridgeTiles.idle(slot.tiles);
+        } else if (s.span > 0) {
             s.skin = tileSkins.skin(style, s.theme.id());
             if (s.skin != null) {
-                BlockPos pos = be.getBlockPos();
-                s.tiles.addAll(BridgeTiles.cached(slot.tiles, level, pos, s.facing, s.side, s.halfWidth, s.span, gameTime));
-                s.preview = level != Minecraft.getInstance().level;
-                s.camX = s.preview ? BridgeTiles.NO_CAMERA : camera.x - pos.getX();
-                s.camY = camera.y - pos.getY();
-                s.camZ = camera.z - pos.getZ();
+                s.tiles.addAll(BridgeTiles.cached(slot.tiles, level, pos, s.facing, s.side, s.halfWidth, s.span, style, gameTime));
             }
         }
+        s.panes.addAll(BarrierPanes.cached(slot.panes, be, level, gameTime));
+        if (!s.panes.isEmpty()) s.paneSkin = tileSkins.paneSkin(s.theme.id());
     }
 
     @Override
@@ -105,28 +121,54 @@ public class BridgeProjectorBER implements BlockEntityRenderer<BridgeProjectorBl
         int span = s.span;
         BridgeProjectorBlockEntity.Status st = s.status;
 
-        collector.submitCustomGeometry(pose, HardlightVfx.GLOW, (p, vc) -> {
+        if (st == BridgeProjectorBlockEntity.Status.ACTIVE && span == 0) {
+            // No room to project: a short beam stands in front of the lens.
             double fx = facing.getStepX(), fy = facing.getStepY(), fz = facing.getStepZ();
-            double frontX = 0.5 + fx * 0.54, frontY = 0.5 + fy * 0.54, frontZ = 0.5 + fz * 0.54;
-            if (st == BridgeProjectorBlockEntity.Status.ACTIVE && span == 0) {
-                HardlightVfx.beam(p, vc, frontX, frontY, frontZ, frontX + fx * 0.45, frontY + fy * 0.45, frontZ + fz * 0.45,
-                        theme, 0.02f, 0.045f, 0.9f, time * 0.03, 0.0, false);
-            }
+            double x = 0.5 + fx * 0.54, y = 0.5 + fy * 0.54, z = 0.5 + fz * 0.54;
+            boolean preview = s.preview;
+            double cx = s.camX, cy = s.camY, cz = s.camZ;
+            HardlightGlow.submit(collector, pose, (p, vc) -> {
+                LightBeam.camera(preview, cx, cy, cz, p);
+                LightBeam.colors(theme);
+                LightBeam.line(x, y, z, x + fx * 0.45, y + fy * 0.45, z + fz * 0.45, 0.0);
+                LightBeam.body(p, vc, 0.5, 0.9f, time * theme.scanlineSpeed());
+            });
+            collector.order(1).submitCustomGeometry(pose, SoftBeam.ADD, (p, add) -> {
+                LightBeam.camera(preview, cx, cy, cz, p);
+                LightBeam.colors(theme);
+                LightBeam.line(x, y, z, x + fx * 0.45, y + fy * 0.45, z + fz * 0.45, 0.0);
+                LightBeam.halo(p, add, 0.5, 0.9f);
+            });
+        }
+        if (span > 0) {
+            HardlightGlow.submit(collector, pose,
+                    (p, vc) -> drawWalkway(p, vc, facing, s.side, halfWidth, span, theme, time, s.sinceMove));
+        }
 
-            if (span > 0) drawWalkway(p, vc, facing, s.side, halfWidth, span, theme, time, s.sinceMove);
-        });
-
-        // Tiles in the picked pattern and theme color; CLASSIC leaves them to the block model.
+        // Tiles in the picked pattern and theme color. CLASSIC leaves unpainted ones to the block model.
         BridgeTiles.Skin skin = s.skin;
         if (skin != null && !s.tiles.isEmpty()) {
             List<BridgeTiles.Tile> tiles = List.copyOf(s.tiles);
             long gameTime = s.gameTime;
             double cx = s.camX, cy = s.camY, cz = s.camZ;
             boolean preview = s.preview;
-            collector.submitCustomGeometry(pose, preview ? BridgeTiles.culled(skin.floor()) : RenderTypes.entityTranslucent(skin.floor()),
-                    (p, vc) -> BridgeTiles.drawFloors(p, vc, tiles, skin, gameTime, cx, cy, cz));
-            collector.submitCustomGeometry(pose, preview ? BridgeTiles.culled(skin.rim()) : RenderTypes.entityTranslucent(skin.rim()),
-                    (p, vc) -> BridgeTiles.drawRims(p, vc, tiles, cx, cy, cz));
+            SubmitNodeCollector.CustomGeometryRenderer floors = (p, vc) -> BridgeTiles.drawFloors(p, vc, tiles, skin, gameTime, cx, cy, cz, BridgeTiles.WHITE);
+            if (preview) collector.submitCustomGeometry(pose, BridgeTiles.culled(skin.floor()), floors);
+            else if (s.late) TileLight.submitEven(collector, pose, skin.floor(),
+                    (p, vc, color) -> BridgeTiles.drawFloors(p, vc, tiles, skin, gameTime, cx, cy, cz, color));
+            else TileLight.submit(collector, pose, skin.floor(), floors);
+            SubmitNodeCollector.CustomGeometryRenderer rims = (p, vc) -> BridgeTiles.drawRims(p, vc, tiles, cx, cy, cz);
+            collector.submitCustomGeometry(pose, preview ? BridgeTiles.culled(skin.rim()) : RenderTypes.entityTranslucent(skin.rim()), rims);
+            if (!preview) TileLight.keepOverWater(collector, pose, skin.rim(), rims);
+        }
+        BridgeTiles.Skin paneSkin = s.paneSkin;
+        if (paneSkin != null) {
+            List<BarrierPanes.Pane> panes = List.copyOf(s.panes);
+            long gameTime = s.gameTime;
+            double cx = s.camX, cy = s.camY, cz = s.camZ;
+            SubmitNodeCollector.CustomGeometryRenderer faces = (p, vc) -> BarrierPanes.draw(p, vc, panes, paneSkin, gameTime, cx, cy, cz);
+            if (s.preview) collector.submitCustomGeometry(pose, BridgeTiles.culled(paneSkin.floor()), faces);
+            else TileLight.submit(collector, pose, paneSkin.floor(), faces);
         }
     }
 
@@ -223,8 +265,11 @@ public class BridgeProjectorBER implements BlockEntityRenderer<BridgeProjectorBl
         BlockPos pos = be.getBlockPos();
         Direction f = be.getBlockState().getValue(BridgeProjectorBlock.FACING);
         double ex = f.getStepX() * (MAX_SCAN + 1), ey = f.getStepY() * (MAX_SCAN + 1), ez = f.getStepZ() * (MAX_SCAN + 1);
-        return new AABB(pos.getX() + Math.min(0, ex), pos.getY() + Math.min(0, ey), pos.getZ() + Math.min(0, ez),
+        AABB box = new AABB(pos.getX() + Math.min(0, ex), pos.getY() + Math.min(0, ey), pos.getZ() + Math.min(0, ez),
                 pos.getX() + 1 + Math.max(0, ex), pos.getY() + 1 + Math.max(0, ey), pos.getZ() + 1 + Math.max(0, ez))
                 .inflate(Math.max(2.0, be.getBridgeHalfWidth() + 1.0));
+        // Room seal panes can stand on any side of the projector.
+        AABB field = be.fieldBox();
+        return field == null ? box : box.minmax(field);
     }
 }

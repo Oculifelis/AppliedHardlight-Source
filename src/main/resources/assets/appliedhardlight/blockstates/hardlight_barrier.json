@@ -1,15 +1,24 @@
 {
   "variants": {
-    "axis=z": {
+    "axis=z,painted=false": {
       "model": "appliedhardlight:block/hardlight_barrier"
     },
-    "axis=x": {
+    "axis=x,painted=false": {
       "model": "appliedhardlight:block/hardlight_barrier",
       "y": 90
     },
-    "axis=y": {
+    "axis=y,painted=false": {
       "model": "appliedhardlight:block/hardlight_barrier",
       "x": 90
+    },
+    "axis=z,painted=true": {
+      "model": "appliedhardlight:block/hardlight_barrier_painted"
+    },
+    "axis=x,painted=true": {
+      "model": "appliedhardlight:block/hardlight_barrier_painted"
+    },
+    "axis=y,painted=true": {
+      "model": "appliedhardlight:block/hardlight_barrier_painted"
     }
   }
 }

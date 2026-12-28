@@ -64,7 +64,7 @@ public final class LinkerPreview {
     }
 
     static void submit(PoseStack pose, SubmitNodeCollector collector, State s) {
-        collector.submitCustomGeometry(pose, HardlightVfx.GLOW, (p, vc) -> draw(p, vc, s));
+        HardlightGlow.submit(collector, pose, (p, vc) -> draw(p, vc, s));
         if (s.target() == null) return;
         Vec3 at = Vec3.atCenterOf(s.target()).subtract(s.cam());
         int textArgb = 0xFF000000 | HardlightVfx.whiten(colour(s.check(), s.glow()), 0.35f);
