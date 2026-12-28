@@ -166,7 +166,7 @@
         4,
         11
       ],
-      "shade": false,
+      "shade_direction_override": "up",
       "neoforge_data": {},
       "faces": {
         "up": {
@@ -265,7 +265,7 @@
           2.5
         ]
       },
-      "shade": false,
+      "shade_direction_override": "up",
       "neoforge_data": {},
       "faces": {
         "north": {
@@ -406,7 +406,7 @@
           2.5
         ]
       },
-      "shade": false,
+      "shade_direction_override": "up",
       "neoforge_data": {},
       "faces": {
         "north": {
@@ -547,7 +547,7 @@
           13.5
         ]
       },
-      "shade": false,
+      "shade_direction_override": "up",
       "neoforge_data": {},
       "faces": {
         "north": {
@@ -688,7 +688,7 @@
           13.5
         ]
       },
-      "shade": false,
+      "shade_direction_override": "up",
       "neoforge_data": {},
       "faces": {
         "north": {

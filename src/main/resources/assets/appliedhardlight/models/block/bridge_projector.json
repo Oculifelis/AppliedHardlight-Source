@@ -225,7 +225,7 @@
         9,
         2
       ],
-      "shade": false,
+      "shade_direction_override": "up",
       "neoforge_data": {},
       "faces": {
         "north": {
@@ -283,7 +283,7 @@
           "cullface": "up"
         }
       },
-      "shade": false,
+      "shade_direction_override": "up",
       "neoforge_data": {
         "ambient_occlusion": false
       },
@@ -388,7 +388,7 @@
           "cullface": "up"
         }
       },
-      "shade": false,
+      "shade_direction_override": "up",
       "neoforge_data": {
         "ambient_occlusion": false
       },
@@ -443,7 +443,7 @@
           "cullface": "up"
         }
       },
-      "shade": false,
+      "shade_direction_override": "up",
       "neoforge_data": {
         "ambient_occlusion": false
       },
@@ -548,7 +548,7 @@
           "cullface": "up"
         }
       },
-      "shade": false,
+      "shade_direction_override": "up",
       "neoforge_data": {
         "ambient_occlusion": false
       },

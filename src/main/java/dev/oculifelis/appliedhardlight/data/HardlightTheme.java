@@ -3,27 +3,30 @@ package dev.oculifelis.appliedhardlight.data;
 import dev.oculifelis.appliedhardlight.AppliedHardlightMod;
 import net.minecraft.resources.Identifier;
 
+/**
+ * One color of hardlight. The shades of every color the mod ships are in one table,
+ * {@code data/appliedhardlight/appliedhardlight/themes/colors.json}. From dark to light they are
+ * {@link #darkColor}, {@link #glowColor}, {@link #packetTrailColor} and {@link #coreColor}.
+ */
 public record HardlightTheme(
         Identifier id,
         int coreColor,
         int glowColor,
         float scanlineSpeed,
-        int packetTrailColor
+        int packetTrailColor,
+        int darkColor
 ) {
     public static final Identifier DEFAULT_ID = AppliedHardlightMod.id("fluix");
-    public static final HardlightTheme FLUIX = new HardlightTheme(DEFAULT_ID, 0xE6FFFF, 0x7A5CFF, 1.0f, 0xB388FF);
+    /** Used until the color table has loaded, and when a pack takes Fluix out of it. */
+    public static final HardlightTheme FLUIX = new HardlightTheme(
+            DEFAULT_ID, 0xE6FFFF, 0x7A5CFF, 1.0f, 0xB388FF, 0x5A479E);
     public static final HardlightTheme DEFAULT = FLUIX;
-    public static final HardlightTheme CERTUS = new HardlightTheme(AppliedHardlightMod.id("certus"), 0xF0FFFF, 0x38C6FF, 1.1f, 0x82E4FF);
-    public static final HardlightTheme EMERALD = new HardlightTheme(AppliedHardlightMod.id("emerald"), 0xE8FFF0, 0x2CE07F, 0.95f, 0x7AFFB2);
-    public static final HardlightTheme AMBER = new HardlightTheme(AppliedHardlightMod.id("amber"), 0xFFF7E0, 0xFFB02E, 1.05f, 0xFFD478);
-    public static final HardlightTheme CRIMSON = new HardlightTheme(AppliedHardlightMod.id("crimson"), 0xFFE8EC, 0xF03258, 1.25f, 0xFF7A94);
-    public static final HardlightTheme PEARL = new HardlightTheme(AppliedHardlightMod.id("pearl"), 0xFFFFFF, 0xC8DCFF, 0.85f, 0xE8F2FF);
 
     /** This theme recolored to one stack color (an aspect, say), keeping its scanline speed. Negative keeps it as is. */
     public HardlightTheme tinted(int rgb) {
         if (rgb < 0) return this;
         int c = rgb & 0xFFFFFF;
-        return new HardlightTheme(id, blend(c, 0xFFFFFF, 0.7f), c, scanlineSpeed, blend(c, 0xFFFFFF, 0.3f));
+        return new HardlightTheme(id, blend(c, 0xFFFFFF, 0.7f), c, scanlineSpeed, blend(c, 0xFFFFFF, 0.3f), blend(c, 0x000000, 0.35f));
     }
 
     private static int blend(int a, int b, float t) {

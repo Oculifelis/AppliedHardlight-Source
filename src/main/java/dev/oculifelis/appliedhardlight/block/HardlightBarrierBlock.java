@@ -29,12 +29,12 @@ public class HardlightBarrierBlock extends HalfTransparentBlock {
 
     public HardlightBarrierBlock(Properties props) {
         super(props);
-        registerDefaultState(stateDefinition.any().setValue(AXIS, Direction.Axis.Z));
+        registerDefaultState(stateDefinition.any().setValue(AXIS, Direction.Axis.Z).setValue(HardlightTileBlock.PAINTED, false));
     }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(AXIS);
+        builder.add(AXIS, HardlightTileBlock.PAINTED);
     }
 
     public static VoxelShape pane(Direction.Axis axis) {

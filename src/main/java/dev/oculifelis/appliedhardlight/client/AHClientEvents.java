@@ -12,10 +12,8 @@ import dev.oculifelis.appliedhardlight.client.renderer.GridHolotableBER;
 import dev.oculifelis.appliedhardlight.client.renderer.HardlightEmitterBER;
 import dev.oculifelis.appliedhardlight.client.renderer.HoloCoreBER;
 import dev.oculifelis.appliedhardlight.client.renderer.HoloPedestalBER;
-import dev.oculifelis.appliedhardlight.block.HardlightTileBlock;
 import dev.oculifelis.appliedhardlight.config.AHConfig;
 import dev.oculifelis.appliedhardlight.config.AHFeatures;
-import dev.oculifelis.appliedhardlight.config.BridgeTileStyle;
 import dev.oculifelis.appliedhardlight.menu.HardlightUpgradeMenu;
 import dev.oculifelis.appliedhardlight.registry.AHBlockEntities;
 import dev.oculifelis.appliedhardlight.registry.AHDataComponents;
@@ -26,6 +24,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
+import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.BlockHitResult;
@@ -33,13 +32,13 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.neoforge.client.event.AddClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.RegisterRenderPipelinesEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
 import net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.ExtractLevelRenderStateEvent;
 import net.neoforged.neoforge.client.event.SubmitCustomGeometryEvent;
 import org.jetbrains.annotations.Nullable;
@@ -51,7 +50,17 @@ public final class AHClientEvents {
         event.registerPipeline(SoftBeam.CORE_PIPELINE);
         event.registerPipeline(HardlightGlow.PIPELINE);
         event.registerOitPipelineSet(HardlightGlow.OIT_PIPELINES);
+        event.registerPipeline(HardlightGlow.DEPTH_PIPELINE);
+        event.registerPipeline(TileLight.FIELD_PIPELINE);
+        event.registerPipeline(TileLight.LINE_DEPTH_PIPELINE);
+        TileLight.EVEN_PIPELINES.forEach(event::registerPipeline);
         HardlightGlow.assignShaderPackPrograms();
+    }
+
+    /** Painted sign and pedestal parts are made from the block textures of the packs in use. */
+    @SubscribeEvent
+    public static void onAddReloadListeners(AddClientReloadListenersEvent event) {
+        event.addListener(AppliedHardlightMod.id("painted_parts"), (ResourceManagerReloadListener) manager -> PaintParts.clear());
     }
 
     @SubscribeEvent
@@ -80,6 +89,10 @@ public final class AHClientEvents {
                 HardlightUpgradeMenu.HOLO_GRID_PROJECTOR.get(), (menu, inventory, title) ->
                 new dev.oculifelis.appliedhardlight.client.gui.HoloGridProjectorScreen(menu, inventory, title,
                         StyleManager.loadStyleDoc("/screens/appliedhardlight_grid_projector.json")));
+        if (HardlightUpgradeMenu.PRISM_THEME_CARD.isBound()) event.<dev.oculifelis.appliedhardlight.menu.PrismThemeCardMenu, dev.oculifelis.appliedhardlight.client.gui.PrismThemeCardScreen>register(
+                HardlightUpgradeMenu.PRISM_THEME_CARD.get(), (menu, inventory, title) ->
+                new dev.oculifelis.appliedhardlight.client.gui.PrismThemeCardScreen(menu, inventory, title,
+                        StyleManager.loadStyleDoc("/screens/appliedhardlight_prism_theme_card.json")));
     }
 
     @SubscribeEvent
@@ -116,11 +129,6 @@ public final class AHClientEvents {
     }
 
     @SubscribeEvent
-    public static void onClientTick(ClientTickEvent.Post event) {
-        if (Minecraft.getInstance().level != null && AHFeatures.HARDLIGHT_BRIDGES.on()) syncTileStyle();
-    }
-
-    @SubscribeEvent
     public static void onSubmitGeometry(SubmitCustomGeometryEvent event) {
         OrphanTiles.State tiles = event.getLevelRenderState().getRenderData(OrphanTiles.STATE);
         if (tiles != null) OrphanTiles.submit(event.getPoseStack(), event.getSubmitNodeCollector(), tiles);
@@ -154,14 +162,6 @@ public final class AHClientEvents {
                 ? bhr.getBlockPos() : null;
         Vec3 free = player.getEyePosition().add(player.getLookAngle().scale(8.0)).subtract(cam);
         return LinkerPreview.extract(level, origin.pos(), target, free, cam, camera.rotation());
-    }
-
-    /** Hides the tile block model while a themed tile style is picked, and rebuilds chunks when that changes. */
-    private static void syncTileStyle() {
-        boolean hide = AHConfig.BRIDGE_TILE_STYLE.get() != BridgeTileStyle.CLASSIC;
-        if (hide == HardlightTileBlock.modelHidden) return;
-        HardlightTileBlock.modelHidden = hide;
-        Minecraft.getInstance().levelExtractor.allChanged();
     }
 
     private AHClientEvents() {}
