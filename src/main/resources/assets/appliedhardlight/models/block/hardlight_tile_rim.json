@@ -16,7 +16,7 @@
         16.01,
         1
       ],
-      "shade": false,
+      "shade_direction_override": "up",
       "faces": {
         "up": {
           "uv": [
@@ -55,7 +55,7 @@
         1,
         1
       ],
-      "shade": false,
+      "shade_direction_override": "up",
       "faces": {
         "down": {
           "uv": [

@@ -289,7 +289,7 @@
         10,
         3
       ],
-      "shade": false,
+      "shade_direction_override": "up",
       "neoforge_data": {},
       "faces": {
         "north": {

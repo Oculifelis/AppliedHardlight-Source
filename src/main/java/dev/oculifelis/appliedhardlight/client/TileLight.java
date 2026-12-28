@@ -1,0 +1,190 @@
+package dev.oculifelis.appliedhardlight.client;
+
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.renderpearl.api.pipeline.BlendFactor;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
+import com.mojang.renderpearl.api.pipeline.ColorTargetState;
+import com.mojang.renderpearl.api.pipeline.CompareOp;
+import com.mojang.renderpearl.api.pipeline.DepthStencilState;
+import dev.oculifelis.appliedhardlight.AppliedHardlightMod;
+import java.util.List;
+import java.util.Optional;
+import java.util.function.Function;
+import java.util.function.IntFunction;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.SubmitNodeCollection;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.feature.CustomFeatureRenderer;
+import net.minecraft.client.renderer.oit.OitStage;
+import net.minecraft.client.renderer.pipeline.RenderPipelines;
+import net.minecraft.client.renderer.pipeline.variant.EntityRenderPipelineVariant;
+import net.minecraft.client.renderer.rendertype.RenderSetup;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.Util;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * The two passes of a hardlight tile or pane. Water, ice and stained glass are drawn after them, so the faint field
+ * between the lines must not write depth, or whatever is behind it would be missing. The bright lines do write depth,
+ * so water behind the bridge does not cover them. Improved Transparency blends everything by distance on its own and
+ * needs only the first pass. Pipelines are registered in {@link AHClientEvents}.
+ */
+public final class TileLight {
+    /** Texture alpha that counts as a line. */
+    static final float LINE_ALPHA = 0.49f;
+    /** Vertex color of each half of an even fill. The fill's alpha is about 0.3, and two layers at this share of it add up to one full layer. */
+    private static final int HALF = 0x8BFFFFFF;
+    /** Drawn after every color pass, so light on top of other light is not cut off by it. */
+    private static final int DEPTH_ORDER = 100;
+    /** Depth test and write, a hair behind the light itself. Light lying in the same plane then stays whole. */
+    private static final DepthStencilState PUSHED_BACK = new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, true, -1.0f, -10.0f);
+
+    /** The game's see-through entity variant without its alpha cutout, so the line pass can set its own. */
+    private static final EntityRenderPipelineVariant LINES = new EntityRenderPipelineVariant(
+            AppliedHardlightMod.MOD_ID + "_tile_lines",
+            new ColorTargetState(BlendFunction.TRANSLUCENT),
+            PUSHED_BACK,
+            EntityRenderPipelineVariant.Lighting.PER_FACE,
+            false,  // Improved Transparency
+            true,   // overlay
+            false,  // alpha cutout
+            false,  // back face culling
+            false,  // glint
+            false,  // emissive
+            false,  // texture matrix
+            false,  // dissolve
+            false); // additive
+
+    public static final RenderPipeline FIELD_PIPELINE = translucent(null).toBuilder()
+            .withLocation(net.minecraft.resources.Identifier.fromNamespaceAndPath(AppliedHardlightMod.MOD_ID, "pipeline/tile_field"))
+            .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false))
+            .build();
+
+    /** Writes no color. It keeps a blend function because the game sorts passes without one in with solid blocks. */
+    public static final RenderPipeline LINE_DEPTH_PIPELINE = RenderPipelines.entity(new RenderPipelines.EntityParameters(LINES, null)).toBuilder()
+            .withLocation(net.minecraft.resources.Identifier.fromNamespaceAndPath(AppliedHardlightMod.MOD_ID, "pipeline/tile_line_depth"))
+            .withColorTargetState(new ColorTargetState(Optional.of(BlendFunction.TRANSLUCENT), ColorTargetState.WRITE_NONE))
+            .withShaderDefine("ALPHA_CUTOUT", LINE_ALPHA)
+            .build();
+
+    private static final Function<Identifier, RenderType> FIELD = Util.memoize(texture ->
+            RenderType.create("appliedhardlight_tile_field", RenderSetup.builder(stage -> stage == null ? FIELD_PIPELINE : translucent(stage))
+                    .withTexture("Sampler0", texture)
+                    .useLightmap()
+                    .useOverlay()
+                    .sortOnUpload()
+                    .createRenderSetup()));
+
+    private static final Function<Identifier, RenderType> LINE_DEPTH = Util.memoize(texture ->
+            RenderType.create("appliedhardlight_tile_line_depth", RenderSetup.nonOitBuilder(LINE_DEPTH_PIPELINE)
+                    .withTexture("Sampler0", texture)
+                    .useLightmap()
+                    .useOverlay()
+                    .createRenderSetup()));
+
+    /** Vertex color of {@link #WEAKEN}. Its alpha is what the fill leaves of the picture behind it, seen through water or glass. */
+    private static final int KEEP = 0xB3FFFFFF;
+
+    /*
+     * The passes that show an even fill behind water, ice and stained glass. Depth alone cannot tell whether glass or a
+     * wall hides the fill, so they keep a mark in the picture's alpha, which nothing on screen uses: 1 is hidden by
+     * something solid, 0 is in sight. Water and glass drawn later raise the 0 but never quite to 1.
+     */
+    private static final RenderPipeline CLEAR = mark("clear", BlendFactor.ONE, BlendFactor.ZERO, CompareOp.ALWAYS_PASS);
+    private static final RenderPipeline IN_SIGHT = mark("in_sight", BlendFactor.ZERO, BlendFactor.ZERO, CompareOp.GREATER_THAN_OR_EQUAL);
+    /** Squares the mark, which brings it back toward 0 behind water and glass and leaves 1 alone. */
+    private static final RenderPipeline SHARPEN = mark("sharpen", BlendFactor.ZERO, BlendFactor.DST_ALPHA, CompareOp.LESS_THAN);
+    private static final RenderPipeline WEAKEN = mark("weaken", BlendFactor.ONE, BlendFactor.ONE_MINUS_SRC_ALPHA, CompareOp.LESS_THAN);
+    /** The fill in its own color, as strong as the mark allows, only where water or glass is in front of it. */
+    private static final RenderPipeline BEHIND = pass("behind", new ColorTargetState(
+            Optional.of(new BlendFunction(BlendFactor.ONE_MINUS_DST_ALPHA, BlendFactor.DST_ALPHA)), ColorTargetState.WRITE_COLOR), CompareOp.LESS_THAN);
+
+    static final List<RenderPipeline> EVEN_PIPELINES = List.of(CLEAR, IN_SIGHT, SHARPEN, WEAKEN, BEHIND);
+
+    private static final Identifier BLANK = Identifier.fromNamespaceAndPath(AppliedHardlightMod.MOD_ID, "textures/effect/hardlight_white.png");
+    private static final RenderType CLEAR_TYPE = type("clear", CLEAR, BLANK);
+    private static final RenderType IN_SIGHT_TYPE = type("in_sight", IN_SIGHT, BLANK);
+    private static final RenderType SHARPEN_TYPE = type("sharpen", SHARPEN, BLANK);
+    private static final RenderType WEAKEN_TYPE = type("weaken", WEAKEN, BLANK);
+    private static final Function<Identifier, RenderType> BEHIND_TYPE = Util.memoize(texture -> type("behind", BEHIND, texture));
+
+    private static RenderPipeline mark(String name, BlendFactor source, BlendFactor old, CompareOp depth) {
+        return pass(name, new ColorTargetState(Optional.of(new BlendFunction(source, old)), ColorTargetState.WRITE_ALPHA), depth);
+    }
+
+    private static RenderPipeline pass(String name, ColorTargetState target, CompareOp depth) {
+        return HardlightGlow.pipeline(null).toBuilder()
+                .withLocation(Identifier.fromNamespaceAndPath(AppliedHardlightMod.MOD_ID, "pipeline/tile_even_" + name))
+                .withColorTargetState(target)
+                .withDepthStencilState(new DepthStencilState(depth, false))
+                .build();
+    }
+
+    private static RenderType type(String name, RenderPipeline pipeline, Identifier texture) {
+        return RenderType.create("appliedhardlight_tile_even_" + name, RenderSetup.nonOitBuilder(pipeline)
+                .withTexture("Sampler0", texture)
+                .useOverlay()
+                .createRenderSetup());
+    }
+
+    /** Submits the faces once for color and, where the game needs it, once more for the depth of the lines. */
+    public static void submit(SubmitNodeCollector collector, PoseStack pose, Identifier texture, SubmitNodeCollector.CustomGeometryRenderer faces) {
+        collector.submitCustomGeometry(pose, FIELD.apply(texture), faces);
+        submitDepth(collector, pose, texture, faces);
+    }
+
+    /** Submits only the depth of the faces, cut at the texture's lines. Improved Transparency has no use for it. */
+    static void submitDepth(SubmitNodeCollector collector, PoseStack pose, Identifier texture, SubmitNodeCollector.CustomGeometryRenderer faces) {
+        if (!sortsByDistance(collector)) {
+            collector.order(DEPTH_ORDER).submitCustomGeometry(pose, LINE_DEPTH.apply(texture), faces);
+        }
+    }
+
+    /**
+     * Submits an even fill without lines. It is too faint to write depth, so water behind it would wash its color out.
+     * Half of it is drawn before water, ice and stained glass and half after. Where they are in front of the fill, the
+     * marked passes add its color back. Improved Transparency sorts by distance and needs one full draw.
+     */
+    public static void submitEven(SubmitNodeCollector collector, PoseStack pose, Identifier texture, IntFunction<SubmitNodeCollector.CustomGeometryRenderer> faces) {
+        SubmitNodeCollector.CustomGeometryRenderer full = faces.apply(-1);
+        if (sortsByDistance(collector) || !(collector.order(0) instanceof SubmitNodeCollection)) {
+            collector.submitCustomGeometry(pose, FIELD.apply(texture), full);
+            return;
+        }
+        SubmitNodeCollector.CustomGeometryRenderer half = faces.apply(HALF);
+        collector.submitCustomGeometry(pose, FIELD.apply(texture), half);
+        late(collector, 0, pose, FIELD.apply(texture), half);
+        if (HardlightGlow.shaderPackOn()) return; // a shader pack keeps its own data in the alpha
+
+        // after the depth of every line, so lines in front of a fill count as solid
+        collector.order(DEPTH_ORDER + 1).submitCustomGeometry(pose, CLEAR_TYPE, full);
+        collector.order(DEPTH_ORDER + 2).submitCustomGeometry(pose, IN_SIGHT_TYPE, full);
+        late(collector, DEPTH_ORDER + 1, pose, SHARPEN_TYPE, full);
+        late(collector, DEPTH_ORDER + 2, pose, SHARPEN_TYPE, full);
+        late(collector, DEPTH_ORDER + 3, pose, WEAKEN_TYPE, faces.apply(KEEP));
+        late(collector, DEPTH_ORDER + 4, pose, BEHIND_TYPE.apply(texture), full);
+        late(collector, DEPTH_ORDER + 5, pose, CLEAR_TYPE, full);
+    }
+
+    /** Draws after water, ice and stained glass. */
+    private static void late(SubmitNodeCollector collector, int order, PoseStack pose, RenderType type,
+                             SubmitNodeCollector.CustomGeometryRenderer faces) {
+        if (collector.order(order) instanceof SubmitNodeCollection nodes) {
+            nodes.afterTerrain.submit(new CustomFeatureRenderer.Submit(pose.last().copy(), type, faces));
+        }
+    }
+
+    /** With Improved Transparency a collector keeps everything see-through in one phase. */
+    private static boolean sortsByDistance(SubmitNodeCollector collector) {
+        if (collector.order(0) instanceof SubmitNodeCollection level) return level.afterTerrain == level.translucentCustomGeometry;
+        return Minecraft.getInstance().gameRenderer.useImprovedTransparency();
+    }
+
+    private static RenderPipeline translucent(@Nullable OitStage stage) {
+        return RenderPipelines.entity(new RenderPipelines.EntityParameters(EntityRenderPipelineVariant.TRANSLUCENT, stage));
+    }
+
+    private TileLight() {}
+}

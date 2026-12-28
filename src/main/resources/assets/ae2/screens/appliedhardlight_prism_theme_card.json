@@ -1,0 +1,38 @@
+{
+  "includes": [
+    "common/common.json"
+  ],
+  "generatedBackground": {
+    "width": 176,
+    "height": 102
+  },
+  "text": {
+    "dialog_title": {
+      "text": {
+        "translate": "item.appliedhardlight.prism_dye_card"
+      },
+      "position": {
+        "left": 8,
+        "top": 6
+      }
+    },
+    "color_status": {
+      "text": {
+        "translate": "gui.appliedhardlight.theme_card_status",
+        "with": [
+          "Fluix"
+        ]
+      },
+      "position": {
+        "left": 8,
+        "top": 87
+      }
+    }
+  },
+  "widgets": {
+    "scrollbar": {
+      "left": 167,
+      "top": 19
+    }
+  }
+}

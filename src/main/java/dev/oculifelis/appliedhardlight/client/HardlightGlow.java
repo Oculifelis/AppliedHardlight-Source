@@ -7,6 +7,7 @@ import com.mojang.renderpearl.api.pipeline.CompareOp;
 import com.mojang.renderpearl.api.pipeline.DepthStencilState;
 import dev.oculifelis.appliedhardlight.AppliedHardlightMod;
 import java.lang.reflect.Method;
+import java.util.function.BooleanSupplier;
 import net.minecraft.client.renderer.oit.OitStage;
 import net.minecraft.client.renderer.pipeline.RenderPipelines;
 import net.minecraft.client.renderer.pipeline.variant.EntityRenderPipelineVariant;
@@ -57,14 +58,17 @@ public final class HardlightGlow {
 
     /**
      * Tells Iris to draw the mod's own pipelines with a shader pack's glowing entity program, the one it uses for the
-     * game's emissive entities. Without this Iris falls back to the plain game shader. Uses Iris's public API by name, so Iris stays optional.
+     * game's emissive entities, and the tiles with its see-through entity program.
+     * Without this Iris falls back to the plain game shader. Uses Iris's public API by name, so Iris stays optional.
      */
     static void assignShaderPackPrograms() {
         try {
             Class<?> api = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
             Object iris = api.getMethod("getInstance").invoke(null);
-            assign(api, iris, "assignPipeline", "EMISSIVE_ENTITIES");
-            assign(api, iris, "assignPipelineShadow", "SHADOW_ENTITIES");
+            assign(api, iris, "assignPipeline", "EMISSIVE_ENTITIES", PIPELINE, SoftBeam.CORE_PIPELINE);
+            assign(api, iris, "assignPipelineShadow", "SHADOW_ENTITIES", PIPELINE, SoftBeam.CORE_PIPELINE);
+            assign(api, iris, "assignPipeline", "ENTITIES_TRANSLUCENT", TileLight.FIELD_PIPELINE);
+            assign(api, iris, "assignPipelineShadow", "SHADOW_ENTITIES", TileLight.FIELD_PIPELINE);
         } catch (ClassNotFoundException noIris) {
             // Nothing to tell.
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
@@ -72,12 +76,36 @@ public final class HardlightGlow {
         }
     }
 
-    private static void assign(Class<?> api, Object iris, String name, String program) throws ReflectiveOperationException {
+    private static final BooleanSupplier SHADER_PACK = shaderPackCheck();
+
+    /** Whether Iris is drawing with a shader pack right now. */
+    static boolean shaderPackOn() {
+        return SHADER_PACK.getAsBoolean();
+    }
+
+    private static BooleanSupplier shaderPackCheck() {
+        try {
+            Class<?> api = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
+            Object iris = api.getMethod("getInstance").invoke(null);
+            Method inUse = api.getMethod("isShaderPackInUse");
+            return () -> {
+                try {
+                    return (boolean) inUse.invoke(iris);
+                } catch (ReflectiveOperationException e) {
+                    return true;
+                }
+            };
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError noIris) {
+            return () -> false;
+        }
+    }
+
+    private static void assign(Class<?> api, Object iris, String name, String program, RenderPipeline... pipelines)
+            throws ReflectiveOperationException {
         for (Method method : api.getMethods()) {
             if (!method.getName().equals(name)) continue;
             Object value = method.getParameterTypes()[1].getField(program).get(null);
-            method.invoke(iris, PIPELINE, value);
-            method.invoke(iris, SoftBeam.CORE_PIPELINE, value);
+            for (RenderPipeline pipeline : pipelines) method.invoke(iris, pipeline, value);
             return;
         }
     }

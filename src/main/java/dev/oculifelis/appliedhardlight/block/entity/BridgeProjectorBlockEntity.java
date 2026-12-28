@@ -12,11 +12,14 @@ import appeng.api.networking.IGrid;
 import appeng.api.networking.IGridNode;
 import dev.oculifelis.appliedhardlight.block.BridgeProjectorBlock;
 import dev.oculifelis.appliedhardlight.block.HardlightBarrierBlock;
+import dev.oculifelis.appliedhardlight.block.HardlightTileBlock;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.UUIDUtil;
 import dev.oculifelis.appliedhardlight.config.AHConfig;
+import dev.oculifelis.appliedhardlight.config.BridgeTileStyle;
 import dev.oculifelis.appliedhardlight.data.BridgeClaims;
+import dev.oculifelis.appliedhardlight.data.HardlightTheme;
 import dev.oculifelis.appliedhardlight.registry.AHBlockEntities;
 import dev.oculifelis.appliedhardlight.registry.AHBlocks;
 import dev.oculifelis.appliedhardlight.registry.AHTags;
@@ -31,8 +34,10 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 
@@ -83,6 +88,9 @@ public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE implem
     /** The projection mode, an AE2 setting so the window button and the Memory Card handle it like AE2's own. */
     public static final Setting<Mode> PROJECTOR_MODE = new Setting<>("appliedhardlight_projector_mode", Mode.class);
 
+    /** The pattern on the bridge's tiles, an AE2 setting too, so it is saved, synced and copied like the mode. */
+    public static final Setting<BridgeTileStyle> BRIDGE_PATTERN = new Setting<>("bridgePattern", BridgeTileStyle.class);
+
     public static final int CAPACITY_SLOTS = 4;
     /** Four Capacity Cards and one Redstone Card, as AE2 machines take their redstone control from a card. */
     public static final int UPGRADE_SLOTS = 5;
@@ -90,8 +98,11 @@ public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE implem
     private final IConfigManager config = IConfigManager.builder(this::onSettingChanged)
             .registerSetting(Settings.REDSTONE_CONTROLLED, RedstoneMode.LOW_SIGNAL)
             .registerSetting(PROJECTOR_MODE, Mode.BRIDGE)
+            .registerSetting(BRIDGE_PATTERN, BridgeTileStyle.CLASSIC)
             .build();
     private boolean loadingSettings = false;
+    /** False on a projector that was just placed or saved before patterns existed: it takes the server's default. */
+    private boolean patternKnown = false;
     private Status status = Status.UNPOWERED;
     private final List<BlockPos> projectedTiles = new ArrayList<>();
     /**
@@ -185,6 +196,10 @@ public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE implem
         if (loadingSettings) return;
         if (setting == PROJECTOR_MODE) {
             applyMode(manager.getSetting(PROJECTOR_MODE));
+        } else if (setting == BRIDGE_PATTERN) {
+            patternKnown = true;
+            repaintAll();
+            syncToClient();
         } else if (setting == Settings.REDSTONE_CONTROLLED) {
             // A pulse mode copied from another AE2 machine works as "active with signal".
             if (manager.getSetting(Settings.REDSTONE_CONTROLLED) == RedstoneMode.SIGNAL_PULSE) {
@@ -219,6 +234,14 @@ public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE implem
     /** Switches between bridge, barrier and room seal (the window button and the Memory Card come through here). */
     public void setMode(Mode next) {
         config.putSetting(PROJECTOR_MODE, next);
+    }
+
+    public BridgeTileStyle getBridgePattern() { return config.getSetting(BRIDGE_PATTERN); }
+
+    /** Picks the pattern on this projector's bridge tiles, the same for everyone who sees them. */
+    public void setBridgePattern(BridgeTileStyle pattern) {
+        config.putSetting(BRIDGE_PATTERN, pattern);
+        patternKnown = true;
     }
 
     public void setRedstoneMode(RedstoneMode rs) {
@@ -261,6 +284,35 @@ public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE implem
         return owner != null && !owner.isRemoved() && owner.allows(player);
     }
 
+    @org.jetbrains.annotations.Nullable
+    private AABB fieldBox;
+    private int fieldRevision;
+
+    /** The cells of this projector's barrier or room seal, for its renderer. */
+    public Set<BlockPos> fieldCells() {
+        return Collections.unmodifiableSet(fieldCells);
+    }
+
+    /** Goes up whenever {@link #fieldCells()} changes. */
+    public int fieldRevision() {
+        return fieldRevision;
+    }
+
+    /** The box around {@link #fieldCells()}, or null without any. */
+    @org.jetbrains.annotations.Nullable
+    public AABB fieldBox() {
+        return fieldBox;
+    }
+
+    private void fieldCellsChanged() {
+        fieldRevision++;
+        fieldBox = null;
+        for (BlockPos cell : fieldCells) {
+            AABB one = new AABB(cell);
+            fieldBox = fieldBox == null ? one : fieldBox.minmax(one);
+        }
+    }
+
     private void reindex() {
         if (level == null) return;
         Map<BlockPos, BridgeProjectorBlockEntity> map = FIELD_OWNERS.computeIfAbsent(level, l -> new ConcurrentHashMap<>());
@@ -281,6 +333,7 @@ public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE implem
         if (now.equals(fieldCells)) return false;
         fieldCells.clear();
         fieldCells.addAll(now);
+        fieldCellsChanged();
         return true;
     }
 
@@ -318,9 +371,38 @@ public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE implem
     }
 
     private BlockState cellState(Level level, BlockPos tile) {
-        if (mode == Mode.BRIDGE) return AHBlocks.HARDLIGHT_TILE.get().connectedState(level, tile);
-        Direction.Axis axis = mode == Mode.ROOM_SEAL ? roomAxes.getOrDefault(tile, Direction.Axis.Y) : barrierAxis();
-        return AHBlocks.HARDLIGHT_BARRIER.get().defaultBlockState().setValue(HardlightBarrierBlock.AXIS, axis);
+        BlockState cell = mode == Mode.BRIDGE ? AHBlocks.HARDLIGHT_TILE.get().connectedState(level, tile)
+                : AHBlocks.HARDLIGHT_BARRIER.get().defaultBlockState().setValue(HardlightBarrierBlock.AXIS, paneAxis(tile));
+        return cell.setValue(HardlightTileBlock.PAINTED, painted());
+    }
+
+    private Direction.Axis paneAxis(BlockPos tile) {
+        return mode == Mode.ROOM_SEAL ? roomAxes.getOrDefault(tile, Direction.Axis.Y) : barrierAxis();
+    }
+
+    /** True when the projector has a color or bridge pattern of its own, so its renderer draws the cells instead of the block model. */
+    private boolean painted() {
+        return !getThemeId().equals(HardlightTheme.DEFAULT_ID)
+                || mode == Mode.BRIDGE && getBridgePattern() != BridgeTileStyle.CLASSIC;
+    }
+
+    @Override
+    public void setThemeId(Identifier id) {
+        super.setThemeId(id);
+        repaintAll();
+    }
+
+    private void repaintAll() {
+        if (level instanceof ServerLevel server) for (BlockPos tile : projectedTiles) repaint(server, tile);
+    }
+
+    /** Marks a standing cell as painted or not. A cell shared by two projectors follows the one that decides over it. */
+    private void repaint(ServerLevel level, BlockPos tile) {
+        if (!level.isLoaded(tile)) return;
+        BlockState now = level.getBlockState(tile);
+        if (!isOwnCell(now) || now.getValue(HardlightTileBlock.PAINTED) == painted()
+                || !worldPosition.equals(BridgeClaims.get(level).decider(tile))) return;
+        level.setBlock(tile, now.setValue(HardlightTileBlock.PAINTED, painted()), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
     }
 
     private boolean isOwnCell(BlockState st) {
@@ -575,6 +657,7 @@ public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE implem
         Set<BlockPos> lost = new HashSet<>();
         for (BlockPos tile : projectedTiles) {
             if (canOccupy(level, tile)) ensureTile(level, tile);
+            repaint(level, tile);
             if (isRefused(level, tile)) lost.add(tile);
         }
         if (lost.isEmpty()) return;
@@ -645,7 +728,8 @@ public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE implem
         BridgeClaims claims = BridgeClaims.get(level);
         BlockPos decider = claims.decider(tile);
         boolean mine = decider == null || decider.equals(worldPosition);
-        boolean right = mode == Mode.BRIDGE || !mine ? isOwnCell(have) : have.equals(cellState(level, tile));
+        boolean right = isOwnCell(have)
+                && (mode == Mode.BRIDGE || !mine || have.getValue(HardlightBarrierBlock.AXIS) == paneAxis(tile));
         if (!granted.contains(tile)) {
             // The owner is asked once per cell, before anything is placed or a standing cell is taken over.
             IGridNode node = mainNode.getNode();
@@ -659,6 +743,7 @@ public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE implem
             return false;
         }
         claims.claim(worldPosition, tile);
+        repaint(level, tile);
         return true;
     }
 
@@ -684,6 +769,17 @@ public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE implem
         super.onLoad();
         if (level != null && loadedDimension != null && !loadedDimension.equals(level.dimension().identifier().toString())) {
             forgetCells();
+        }
+        if (level instanceof ServerLevel && !patternKnown) {
+            // Standing cells of an older save are repainted by the next check of the tiles.
+            loadingSettings = true;
+            try {
+                config.putSetting(BRIDGE_PATTERN, AHConfig.DEFAULT_BRIDGE_PATTERN.get());
+            } finally {
+                loadingSettings = false;
+            }
+            patternKnown = true;
+            if (getBridgePattern() != BridgeTileStyle.CLASSIC) syncToClient();
         }
         if (level instanceof ServerLevel server && !projectedTiles.isEmpty()) {
             BridgeClaims claims = BridgeClaims.get(server);
@@ -716,6 +812,7 @@ public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE implem
         projectedTiles.clear();
         roomAxes.clear();
         fieldCells.clear();
+        fieldCellsChanged();
         granted.clear();
         currentSpan = 0;
         rescanNow = true;
@@ -798,6 +895,11 @@ public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE implem
             if (input.getString(PROJECTOR_MODE.getName()).isEmpty()) {
                 config.putSetting(PROJECTOR_MODE, Mode.parse(input.getStringOr("Mode", "bridge")));
             }
+            String pattern = input.getString(BRIDGE_PATTERN.getName()).orElse("");
+            patternKnown = !pattern.isEmpty();
+            if (!BridgeTileStyle.isName(pattern)) {
+                config.putSetting(BRIDGE_PATTERN, BridgeTileStyle.CLASSIC);
+            }
         } finally {
             loadingSettings = false;
         }
@@ -826,6 +928,7 @@ public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE implem
         input.read("AllowedByHand", UUIDUtil.LENIENT_CODEC.listOf()).ifPresent(addedByHand::addAll);
         fieldCells.clear();
         input.read("FieldCells", Codec.LONG_STREAM).ifPresent(cells -> cells.forEach(cell -> fieldCells.add(BlockPos.of(cell))));
+        fieldCellsChanged();
         loadedDimension = input.getString("SavedIn").orElse(null);
         if (input.getLongOr("SavedAt", worldPosition.asLong()) != worldPosition.asLong()) forgetCells();
         reindex();

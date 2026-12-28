@@ -15,10 +15,11 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 
 /**
- * The Bridge Projector's window: AE2's upgradeable machine screen with the mode button and, once a Redstone Card is
- * installed, AE2's own redstone mode button on the left toolbar.
+ * The Bridge Projector's window: AE2's upgradeable machine screen with the mode button, the bridge pattern button in
+ * bridge mode and, once a Redstone Card is installed, AE2's own redstone mode button on the left toolbar.
  */
 public class BridgeProjectorScreen extends UpgradeableScreen<BridgeProjectorMenu> {
+    private final ToolbarIconButton patternButton;
     private final SettingToggleButton<RedstoneMode> redstoneButton;
 
     public BridgeProjectorScreen(BridgeProjectorMenu menu, Inventory playerInventory, Component title, ScreenStyle style) {
@@ -27,6 +28,10 @@ public class BridgeProjectorScreen extends UpgradeableScreen<BridgeProjectorMenu
                 () -> AppliedHardlightMod.id("icon/projector_mode_" + menu.getProjectorMode().getSerializedName()),
                 this::modeTooltip,
                 backwards -> MenuButtons.press(menu, backwards ? BridgeProjectorMenu.BUTTON_PREV_MODE : BridgeProjectorMenu.BUTTON_NEXT_MODE)));
+        this.patternButton = addToLeftToolbar(new ToolbarIconButton(
+                () -> AppliedHardlightMod.id("icon/bridge_pattern_" + menu.getBridgePattern().folder()),
+                this::patternTooltip,
+                backwards -> MenuButtons.press(menu, backwards ? BridgeProjectorMenu.BUTTON_PREV_PATTERN : BridgeProjectorMenu.BUTTON_NEXT_PATTERN)));
         this.redstoneButton = addToLeftToolbar(new SettingToggleButton<>(Settings.REDSTONE_CONTROLLED,
                 RedstoneMode.LOW_SIGNAL, rs -> rs != RedstoneMode.SIGNAL_PULSE,
                 (button, backwards) -> MenuButtons.press(menu, backwards ? BridgeProjectorMenu.BUTTON_PREV_REDSTONE : BridgeProjectorMenu.BUTTON_NEXT_REDSTONE)));
@@ -41,9 +46,16 @@ public class BridgeProjectorScreen extends UpgradeableScreen<BridgeProjectorMenu
                 Component.translatable(key + ".hint").withStyle(ChatFormatting.GRAY));
     }
 
+    private List<Component> patternTooltip() {
+        return List.of(
+                Component.translatable("gui.appliedhardlight.bridge_pattern"),
+                Component.translatable("gui.appliedhardlight.bridge_pattern." + menu.getBridgePattern().folder()).withStyle(ChatFormatting.GRAY));
+    }
+
     @Override
     protected void updateBeforeRender() {
         super.updateBeforeRender();
+        patternButton.setVisibility(menu.getProjectorMode() == Mode.BRIDGE);
         redstoneButton.set(menu.getRedStoneMode());
         redstoneButton.setVisibility(menu.hasUpgrade(AEItems.REDSTONE_CARD));
     }

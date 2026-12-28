@@ -7,7 +7,9 @@ import dev.oculifelis.appliedhardlight.block.entity.HoloPedestalBlockEntity;
 import dev.oculifelis.appliedhardlight.block.entity.HoloStock;
 import dev.oculifelis.appliedhardlight.client.DisplayFx;
 import dev.oculifelis.appliedhardlight.client.HardlightVfx;
+import dev.oculifelis.appliedhardlight.client.HoloPanels;
 import dev.oculifelis.appliedhardlight.client.KeyRender;
+import dev.oculifelis.appliedhardlight.client.PaintParts;
 import dev.oculifelis.appliedhardlight.config.AHConfig;
 import dev.oculifelis.appliedhardlight.config.DisplayEffect;
 import dev.oculifelis.appliedhardlight.data.HardlightTheme;
@@ -36,6 +38,7 @@ public class HoloPedestalBER implements BlockEntityRenderer<HoloPedestalBlockEnt
         final ItemStackRenderState displayItem = new ItemStackRenderState();
         // Icon of a shown stack that is not an item (fluid, essentia, any add-on type), drawn inside its column.
         final KeyRender.Slot keyIcon = new KeyRender.Slot();
+        boolean painted, showing;
         boolean hasFluid;
         int fluidColor;
         HardlightTheme theme = HardlightTheme.DEFAULT;
@@ -61,7 +64,12 @@ public class HoloPedestalBER implements BlockEntityRenderer<HoloPedestalBlockEnt
         s.keyIcon.clear();
         s.hasFluid = false;
         s.label = "";
-        if (be.getLevel() == null || !be.isShowing()) return;
+        s.painted = false;
+        if (be.getLevel() == null) return;
+        s.theme = be.getTheme();
+        s.painted = HoloPanels.painted(s.theme);
+        s.showing = be.isShowing();
+        if (!s.showing) return;
 
         ItemStack item = be.getDisplayItem();
         Fluid fluid = be.getDisplayFluid();
@@ -69,7 +77,6 @@ public class HoloPedestalBER implements BlockEntityRenderer<HoloPedestalBlockEnt
         boolean hasFluid = be.getDisplayKey() != null;
         if (item.isEmpty() && !hasFluid) return;
 
-        s.theme = be.getTheme();
         s.time = (be.getLevel().getGameTime() % 24000L) + partialTick;
         s.textScale = AHConfig.PEDESTAL_TEXT_SCALE.get().floatValue();
         s.hasFluid = hasFluid;
@@ -95,26 +102,29 @@ public class HoloPedestalBER implements BlockEntityRenderer<HoloPedestalBlockEnt
 
     @Override
     public void submit(State s, PoseStack pose, SubmitNodeCollector collector, CameraRenderState camera) {
+        HardlightTheme theme = s.theme;
+        boolean painted = s.painted;
+        // The paint stays on a pedestal without power or a shown item.
+        if (painted) PaintParts.pedestal(pose, collector, theme, s.showing, s.lightCoords);
         if (s.displayItem.isEmpty() && !s.hasFluid) return;
 
-        HardlightTheme theme = s.theme;
         double time = s.time;
         double bob = Math.sin(time * 0.08) * HoloBounds.BOB;
         boolean hasFluid = s.hasFluid;
         boolean hasItem = !s.displayItem.isEmpty();
         int fc = s.fluidColor;
-        int glow = theme.glowColor();
+        int glow = painted ? HoloPanels.paint(theme) : theme.glowColor();
         float scanSpeed = theme.scanlineSpeed();
 
         boolean rings = DisplayFx.rings();
         DisplayEffect effect = DisplayFx.effect();
-        collector.submitCustomGeometry(pose, HardlightVfx.GLOW, (p, vc) -> {
+        HardlightVfx.submitGlow(collector, 0, pose, (p, vc) -> {
             if (rings) {
                 // Banded projection cone and segmented emitter halo
                 HardlightVfx.projectionCone(p, vc, 0.5, 0.70, 1.38 + bob, 0.5, 0.22, 0.34, glow, 0.24f, time);
                 DisplayFx.ring(p, vc, 0.5, 0.72, 0.5, 0.28, 12, 0.22f, 1.0f, time * 0.012, glow, 0.9f);
             } else if (effect == DisplayEffect.GLOW) {
-                DisplayFx.glowPool(p, vc, 0.5, 0.755, 0.5, 0.34, glow, 0.42f, time);
+                DisplayFx.glowPool(p, vc, 0.5, 0.755, 0.5, painted ? 0.42 : 0.34, glow, painted ? 1.0f : 0.42f, time);
             }
             if (hasFluid) {
                 HardlightVfx.scanShell(p, vc, 0.5, 0.78, 1.44 + bob, 0.5, 0.16, 12, time, scanSpeed, fc, 0.7f, rings);
@@ -157,7 +167,7 @@ public class HoloPedestalBER implements BlockEntityRenderer<HoloPedestalBlockEnt
             float sc = HoloBounds.PEDESTAL_LABEL_SCALE * s.textScale;
             pose.scale(sc, -sc, sc);
             float xOff = -font.width(s.label) / 2.0f;
-            int color = 0xFF000000 | theme.coreColor();
+            int color = 0xFF000000 | HoloPanels.text(theme);
             collector.submitText(pose, xOff, 0, Component.literal(s.label).getVisualOrderText(),
                     false, Font.DisplayMode.NORMAL, HardlightVfx.fullBright(), color, 0x66000000, 0);
             pose.popPose();

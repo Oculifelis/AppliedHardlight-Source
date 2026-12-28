@@ -57,7 +57,7 @@ public class FluixMirrorBER implements BlockEntityRenderer<FluixMirrorBlockEntit
         } else {
             pose.rotate(Axis.YP.rotationDegrees(s.time * 1.8f % 360.0f));
         }
-        collector.submitCustomGeometry(pose, HardlightVfx.GLOW, (p, vc) -> {
+        HardlightVfx.submitGlow(collector, 0, pose, (p, vc) -> {
             HardlightVfx.octahedron(p, vc, 0, 0, 0, 0.13, HoloBounds.MIRROR_CRYSTAL_HALF,
                     HardlightVfx.rgba(HardlightVfx.whiten(theme.glowColor(), 0.2f), linked ? 0.9f : 0.65f));
             if (DisplayFx.rings()) {

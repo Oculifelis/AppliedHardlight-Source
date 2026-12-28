@@ -1,0 +1,53 @@
+package dev.oculifelis.appliedhardlight.client.gui;
+
+import appeng.client.gui.widgets.IconButton;
+import dev.oculifelis.appliedhardlight.data.HardlightTheme;
+import dev.oculifelis.appliedhardlight.item.PrismDyeCardItem;
+import java.util.List;
+import java.util.function.BooleanSupplier;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import org.jetbrains.annotations.Nullable;
+
+/** An AE2 button that shows the shades of one hardlight color. The picked color has a white frame. */
+final class ColorButton extends IconButton {
+    private final HardlightTheme theme;
+    private final BooleanSupplier picked;
+
+    ColorButton(HardlightTheme theme, BooleanSupplier picked, Runnable press) {
+        super(b -> press.run());
+        this.theme = theme;
+        this.picked = picked;
+        setMessage(PrismDyeCardItem.themeName(theme.id()));
+    }
+
+    @Nullable
+    @Override
+    protected Identifier getIcon() {
+        return null;
+    }
+
+    @Override
+    public void extractContents(GuiGraphicsExtractor graphics) {
+        super.extractContents(graphics);
+        if (!visible) return;
+        int x = getX() + 2;
+        int y = getY() + 3 + (isHovered() ? 1 : 0);
+        if (picked.getAsBoolean()) fill(graphics, x - 1, y - 1, 14, 14, 0xFFFFFF);
+        fill(graphics, x, y, 12, 12, theme.darkColor());
+        fill(graphics, x + 1, y + 1, 10, 10, theme.glowColor());
+        fill(graphics, x + 1, y + 1, 10, 2, theme.packetTrailColor());
+        fill(graphics, x + 1, y + 1, 2, 10, theme.packetTrailColor());
+        fill(graphics, x + 1, y + 1, 2, 2, theme.coreColor());
+    }
+
+    private static void fill(GuiGraphicsExtractor graphics, int x, int y, int width, int height, int rgb) {
+        graphics.fill(x, y, x + width, y + height, 0xFF000000 | rgb);
+    }
+
+    @Override
+    public List<Component> getTooltipMessage() {
+        return List.of(getMessage());
+    }
+}

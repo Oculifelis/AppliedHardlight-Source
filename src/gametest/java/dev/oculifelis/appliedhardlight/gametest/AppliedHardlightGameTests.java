@@ -84,6 +84,9 @@ public final class AppliedHardlightGameTests {
         TESTS.put("holo_core_window_showcase_and_cancel", AppliedHardlightGameTests::holoCoreWindowShowcaseAndCancel);
         TESTS.put("wrench_turns_and_picks_up_every_machine", AppliedHardlightGameTests::wrenchTurnsAndPicksUpEveryMachine);
         TESTS.put("prism_dye_card_cycles_like_color_applicator", AppliedHardlightGameTests::prismDyeCardCyclesLikeColorApplicator);
+        TESTS.put("color_applicator_paints_hardlight_blocks", AppliedHardlightGameTests::colorApplicatorPaintsHardlightBlocks);
+        TESTS.put("color_applicator_keeps_dye_when_themes_are_off", AppliedHardlightGameTests::colorApplicatorKeepsDyeWhenThemesAreOff);
+        TESTS.put("prism_theme_card_window_picks_color", AppliedHardlightGameTests::prismThemeCardWindowPicksColor);
         TESTS.put("datapack_themes_and_craft_overrides_loaded", AppliedHardlightGameTests::datapackThemesAndCraftOverridesLoaded);
         TESTS.put("data_sync_payload_carries_themes_and_overrides", AppliedHardlightGameTests::dataSyncPayloadCarriesThemesAndOverrides);
         TESTS.put("all_recipes_loaded", AppliedHardlightGameTests::allRecipesLoaded);
@@ -603,6 +606,12 @@ public final class AppliedHardlightGameTests {
         HardlightTheme fluix = AHDataReload.getTheme(AppliedHardlightMod.id("fluix"));
         HardlightTheme certus = AHDataReload.getTheme(AppliedHardlightMod.id("certus"));
         helper.assertTrue(fluix.glowColor() != certus.glowColor(), "Expected distinct Fluix and Certus hardlight themes");
+        for (appeng.api.util.AEColor color : appeng.api.util.AEColor.values()) {
+            var id = AppliedHardlightMod.id(color.registryPrefix);
+            helper.assertTrue(AHDataReload.getAllThemeIds().contains(id), "The color table should hold " + id);
+        }
+        HardlightTheme red = AHDataReload.getTheme(AppliedHardlightMod.id("red"));
+        helper.assertTrue(red.darkColor() != red.glowColor(), "The color table should give red a dark shade of its own");
         CraftOverride star = AHDataReload.getCraftOverride(Items.NETHER_STAR);
         helper.assertTrue(star.scale() > 1.0f, "Expected datapack craft override for minecraft:nether_star with scale > 1.0");
         helper.succeed();
@@ -754,16 +763,163 @@ public final class AppliedHardlightGameTests {
         });
     }
 
-    /** The Prism Dye Card follows the Color Applicator: use in the air steps the theme, the wheel steps both ways. */
+    /** AE2's Color Applicator paints every color, a snowball brings Fluix back, and a click goes the way it does on AE2's own blocks. */
+    private static void colorApplicatorPaintsHardlightBlocks(GameTestHelper helper) {
+        BlockPos pCore = new BlockPos(2, 2, 2);
+        BlockPos pMirror = new BlockPos(4, 2, 2);
+        helper.setBlock(pCore, AHBlocks.HOLO_CORE.get().defaultBlockState());
+        helper.setBlock(pMirror, AHBlocks.FLUIX_MIRROR.get().defaultBlockState());
+        net.minecraft.world.entity.player.Player player = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, AEItems.COLOR_APPLICATOR.stack());
+        for (BlockPos p : new BlockPos[] {pCore, pMirror}) {
+            var painted = (appeng.api.implementations.blockentities.IColorableBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(p));
+            for (appeng.api.util.AEColor color : appeng.api.util.AEColor.values()) {
+                helper.assertTrue(painted.recolourBlock(Direction.UP, color, player), "The block at " + p + " should take " + color);
+                helper.assertTrue(painted.getColor() == color, "The block at " + p + " should be " + color + ", got " + painted.getColor());
+            }
+            // Fluix comes last in AE2's colors and is what a snowball asks for.
+            painted.recolourBlock(Direction.UP, appeng.api.util.AEColor.TRANSPARENT, player);
+            var theme = painted instanceof dev.oculifelis.appliedhardlight.block.entity.FluixMirrorBlockEntity mirror
+                    ? mirror.getThemeId() : ((HoloCoreBlockEntity) painted).getThemeId();
+            helper.assertTrue(HardlightTheme.DEFAULT_ID.equals(theme), "A cleaned block should be Fluix, got " + theme);
+        }
+        HoloCoreBlockEntity core = helper.getBlockEntity(pCore, HoloCoreBlockEntity.class);
+        for (var extra : AHDataReload.getAllThemeIds()) {
+            core.setThemeId(extra);
+            helper.assertTrue(core.getColor() != null, "Every theme should answer with an AE2 color: " + extra);
+        }
+        core.setThemeId(HardlightTheme.DEFAULT_ID);
+        dev.oculifelis.appliedhardlight.block.entity.FluixMirrorBlockEntity mirror = helper.getBlockEntity(pMirror, dev.oculifelis.appliedhardlight.block.entity.FluixMirrorBlockEntity.class);
+        var clicker = net.neoforged.neoforge.common.util.FakePlayerFactory.get(helper.getLevel(),
+                new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "applicator_test"));
+        clicker.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        var red = appeng.api.util.AEColor.RED;
+        var clean = appeng.api.util.AEColor.TRANSPARENT;
+        applicatorClick(helper, clicker, pCore, red, false);
+        helper.assertTrue(core.getColor() == clean, "A plain click belongs to the window and should not paint");
+        applicatorClick(helper, clicker, pCore, red, true);
+        helper.assertTrue(core.getColor() == red, "A sneaking click should paint a block with a window");
+        applicatorClick(helper, clicker, pCore, clean, true);
+        helper.assertTrue(HardlightTheme.DEFAULT_ID.equals(core.getThemeId()), "A snowball should clean a block with a window");
+        applicatorClick(helper, clicker, pMirror, red, false);
+        helper.assertTrue(mirror.getColor() == red, "A plain click should paint a block without a window");
+        applicatorClick(helper, clicker, pMirror, clean, false);
+        helper.assertTrue(HardlightTheme.DEFAULT_ID.equals(mirror.getThemeId()), "A snowball should clean a block without a window");
+        if (dev.oculifelis.appliedhardlight.config.AHFeatures.HARDLIGHT_BRIDGES.on()) {
+            BlockPos pProjector = new BlockPos(2, 2, 5);
+            BlockPos pTile = new BlockPos(4, 2, 5);
+            helper.setBlock(pProjector, AHBlocks.BRIDGE_PROJECTOR.get().defaultBlockState());
+            helper.setBlock(pTile, AHBlocks.HARDLIGHT_TILE.get().defaultBlockState());
+            BridgeProjectorBlockEntity projector = helper.getBlockEntity(pProjector, BridgeProjectorBlockEntity.class);
+            var claims = dev.oculifelis.appliedhardlight.data.BridgeClaims.get(helper.getLevel());
+            BlockPos owner = helper.absolutePos(pProjector);
+            BlockPos cell = helper.absolutePos(pTile);
+            claims.claim(owner, cell);
+            try {
+                applicatorClick(helper, clicker, pTile, red, false);
+                helper.assertTrue(projector.getColor() == red, "A plain click on a bridge should paint the whole bridge");
+                applicatorClick(helper, clicker, pTile, clean, false);
+                helper.assertTrue(HardlightTheme.DEFAULT_ID.equals(projector.getThemeId()), "A snowball should clean the whole bridge");
+            } finally {
+                claims.release(helper.getLevel(), owner, cell);
+            }
+        }
+        helper.succeed();
+    }
+
+    /** With the Prism Theme Card group off, nothing takes paint and the applicator keeps its dye and power. */
+    private static void colorApplicatorKeepsDyeWhenThemesAreOff(GameTestHelper helper) {
+        BlockPos pCore = new BlockPos(2, 2, 2);
+        BlockPos pMirror = new BlockPos(4, 2, 2);
+        helper.setBlock(pCore, AHBlocks.HOLO_CORE.get().defaultBlockState());
+        helper.setBlock(pMirror, AHBlocks.FLUIX_MIRROR.get().defaultBlockState());
+        var clicker = net.neoforged.neoforge.common.util.FakePlayerFactory.get(helper.getLevel(),
+                new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "applicator_off"));
+        clicker.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        var red = appeng.api.util.AEColor.RED;
+        ItemStack full = appeng.items.tools.powered.ColorApplicatorItem.createFullColorApplicator();
+        ((appeng.items.tools.powered.ColorApplicatorItem) full.getItem()).setActiveColor(full, red);
+        var group = dev.oculifelis.appliedhardlight.config.AHConfig.PRISM_DYE_CARD;
+        boolean was = group.get();
+        try {
+            group.set(false);
+            for (BlockPos p : new BlockPos[] {pCore, pMirror}) {
+                var block = (appeng.api.implementations.blockentities.IColorableBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(p));
+                applicatorClick(helper, clicker, p, red, true);
+                helper.assertTrue(block.getColor() == appeng.api.util.AEColor.TRANSPARENT, "The block at " + p + " should not take paint");
+                helper.assertTrue(sameDyeAndPower(full, clicker.getMainHandItem(), red), "A click that paints nothing should cost no dye or power, at " + p);
+            }
+            group.set(true);
+            for (BlockPos p : new BlockPos[] {pCore, pMirror}) {
+                applicatorClick(helper, clicker, p, red, true);
+                helper.assertTrue(!sameDyeAndPower(full, clicker.getMainHandItem(), red), "A click that paints should cost dye and power, at " + p);
+                applicatorClick(helper, clicker, p, red, true);
+                helper.assertTrue(sameDyeAndPower(full, clicker.getMainHandItem(), red), "The color a block already has should cost nothing, at " + p);
+            }
+        } finally {
+            group.set(was);
+        }
+        helper.succeed();
+    }
+
+    /** Same dye and power in both applicators. The chosen color may differ: a sneak-click that paints nothing picks AE2's next color. */
+    private static boolean sameDyeAndPower(ItemStack a, ItemStack b, appeng.api.util.AEColor color) {
+        ItemStack held = b.copy();
+        ((appeng.items.tools.powered.ColorApplicatorItem) held.getItem()).setActiveColor(held, color);
+        return ItemStack.matches(a, held);
+    }
+
+    /** A real right-click on the block with a full Color Applicator set to the given color. */
+    private static void applicatorClick(GameTestHelper helper, net.minecraft.server.level.ServerPlayer player, BlockPos at,
+                                        appeng.api.util.AEColor color, boolean sneak) {
+        ItemStack applicator = appeng.items.tools.powered.ColorApplicatorItem.createFullColorApplicator();
+        ((appeng.items.tools.powered.ColorApplicatorItem) applicator.getItem()).setActiveColor(applicator, color);
+        BlockPos abs = helper.absolutePos(at);
+        var hand = net.minecraft.world.InteractionHand.MAIN_HAND;
+        var center = net.minecraft.world.phys.Vec3.atCenterOf(abs);
+        player.setPos(center.x, center.y + 1, center.z);
+        player.setItemInHand(hand, applicator);
+        player.setShiftKeyDown(sneak);
+        player.gameMode.useItemOn(player, helper.getLevel(), applicator, hand,
+                new net.minecraft.world.phys.BlockHitResult(center, Direction.UP, abs, false));
+        player.setShiftKeyDown(false);
+    }
+
+    /** The card's window picks a color by its button. */
+    private static void prismThemeCardWindowPicksColor(GameTestHelper helper) {
+        net.minecraft.server.level.ServerPlayer sp = net.neoforged.neoforge.common.util.FakePlayerFactory.getMinecraft(helper.getLevel());
+        var hand = net.minecraft.world.InteractionHand.MAIN_HAND;
+        ItemStack before = sp.getItemInHand(hand);
+        ItemStack card = new ItemStack(dev.oculifelis.appliedhardlight.registry.AHItems.PRISM_DYE_CARD.get());
+        sp.setItemInHand(hand, card);
+        try {
+            var item = (dev.oculifelis.appliedhardlight.item.PrismDyeCardItem) card.getItem();
+            var menu = new dev.oculifelis.appliedhardlight.menu.PrismThemeCardMenu(
+                    dev.oculifelis.appliedhardlight.menu.HardlightUpgradeMenu.PRISM_THEME_CARD.get(), 1, sp.getInventory(),
+                    item.getMenuHost(sp, appeng.menu.locator.MenuLocators.forHand(sp, hand), null));
+            var red = AppliedHardlightMod.id("red");
+            int button = AHDataReload.getAllThemeIds().indexOf(red);
+            helper.assertTrue(menu.clickMenuButton(sp, button), "The red button should be taken");
+            helper.assertTrue(red.equals(dev.oculifelis.appliedhardlight.item.PrismDyeCardItem.getThemeId(sp.getItemInHand(hand))), "The card should be red");
+            menu.broadcastChanges();
+            helper.assertTrue(red.toString().equals(menu.theme), "The window should show red as picked");
+            helper.assertTrue(!menu.clickMenuButton(sp, -1) && !menu.clickMenuButton(sp, AHDataReload.getAllThemeIds().size()),
+                    "A button past the colors should do nothing");
+        } finally {
+            sp.setItemInHand(hand, before);
+        }
+        helper.succeed();
+    }
+
+    /** The Prism Theme Card's wheel steps both ways and a sneak use on a plain block steps, as with the Color Applicator. */
     private static void prismDyeCardCyclesLikeColorApplicator(GameTestHelper helper) {
         net.minecraft.world.entity.player.Player player = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
         ItemStack card = new ItemStack(dev.oculifelis.appliedhardlight.registry.AHItems.PRISM_DYE_CARD.get());
         player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, card);
         var item = (dev.oculifelis.appliedhardlight.item.PrismDyeCardItem) card.getItem();
         var start = dev.oculifelis.appliedhardlight.item.PrismDyeCardItem.getThemeId(card);
-        item.use(helper.getLevel(), player, net.minecraft.world.InteractionHand.MAIN_HAND);
-        helper.assertTrue(!dev.oculifelis.appliedhardlight.item.PrismDyeCardItem.getThemeId(card).equals(start),
-                "A plain use in the air should step the theme without sneaking");
+        item.onWheel(card, true);
+        helper.assertTrue(!dev.oculifelis.appliedhardlight.item.PrismDyeCardItem.getThemeId(card).equals(start), "Wheel up should step the theme");
         item.onWheel(card, false);
         helper.assertTrue(dev.oculifelis.appliedhardlight.item.PrismDyeCardItem.getThemeId(card).equals(start), "Wheel down should step back");
         helper.assertTrue(card.getHoverName().getString().contains(" - "), "The item name should show the theme");

@@ -1,5 +1,6 @@
 package dev.oculifelis.appliedhardlight.block.entity;
 
+import appeng.api.implementations.blockentities.IColorableBlockEntity;
 import appeng.api.networking.GridFlags;
 import appeng.api.networking.GridHelper;
 import appeng.api.networking.IGridNode;
@@ -8,12 +9,15 @@ import appeng.api.networking.IInWorldGridNodeHost;
 import appeng.api.networking.IManagedGridNode;
 import appeng.api.networking.security.IActionHost;
 import appeng.api.util.AECableType;
+import appeng.api.util.AEColor;
 import appeng.items.tools.MemoryCardItem;
+import dev.oculifelis.appliedhardlight.config.AHFeatures;
 import dev.oculifelis.appliedhardlight.registry.AHDataComponents;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.world.entity.player.Player;
 import dev.oculifelis.appliedhardlight.data.AHDataReload;
 import dev.oculifelis.appliedhardlight.data.HardlightTheme;
+import dev.oculifelis.appliedhardlight.data.ThemeColors;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderGetter;
@@ -30,7 +34,7 @@ import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import org.jetbrains.annotations.Nullable;
 
-public abstract class AbstractHardlightGridBE extends BlockEntity implements IInWorldGridNodeHost, IActionHost {
+public abstract class AbstractHardlightGridBE extends BlockEntity implements IInWorldGridNodeHost, IActionHost, IColorableBlockEntity {
     private static final IGridNodeListener<AbstractHardlightGridBE> LISTENER = new IGridNodeListener<>() {
         @Override
         public void onSaveChanges(AbstractHardlightGridBE host, IGridNode node) { host.setChanged(); }
@@ -106,6 +110,20 @@ public abstract class AbstractHardlightGridBE extends BlockEntity implements IIn
         this.themeId = id != null ? id : HardlightTheme.DEFAULT_ID;
         setChanged();
         syncToClient();
+    }
+
+    /** The color AE2's Color Applicator sees. */
+    @Override
+    public AEColor getColor() {
+        return ThemeColors.colorOf(themeId);
+    }
+
+    /** Called by AE2's Color Applicator, which takes the dye and power itself. */
+    @Override
+    public boolean recolourBlock(Direction side, AEColor newColor, @Nullable Player who) {
+        if (level == null || !AHFeatures.PRISM_DYE_CARD.on()) return false;
+        if (!level.isClientSide()) setThemeId(ThemeColors.themeOf(newColor));
+        return true;
     }
 
     /**

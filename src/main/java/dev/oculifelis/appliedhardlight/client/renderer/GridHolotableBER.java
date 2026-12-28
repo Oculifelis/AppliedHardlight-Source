@@ -67,7 +67,7 @@ public class GridHolotableBER implements BlockEntityRenderer<GridHolotableBlockE
         int[] packed = s.packed;
         int[] edges = s.edges;
         if (packed.length < 4) {
-            collector.submitCustomGeometry(pose, HardlightVfx.GLOW, (p, vc) -> {
+            HardlightVfx.submitGlow(collector, 0, pose, (p, vc) -> {
                 HardlightVfx.projectionCone(p, vc, 0.5, 0.62, 1.05, 0.5, 0.36, 0.46, glow, 0.2f, time);
                 if (DisplayFx.rings()) {
                     DisplayFx.ring(p, vc, 0.5, 0.66, 0.5, 0.44, 24, 0.2f, 1.0f, time * 0.01, glow, 0.85f);
@@ -80,7 +80,7 @@ public class GridHolotableBER implements BlockEntityRenderer<GridHolotableBlockE
         double scale = HoloBounds.MAP_SCALE * s.zoom;
         int nodeCount = packed.length / 4;
 
-        collector.submitCustomGeometry(pose, HardlightVfx.GLOW, (p, vc) -> {
+        HardlightVfx.submitGlow(collector, 0, pose, (p, vc) -> {
             // Floor radar rings
             if (DisplayFx.rings()) {
                 DisplayFx.ring(p, vc, 0.5, 0.66, 0.5, 0.44, 24, 0.2f, 1.0f, time * 0.01, glow, 0.8f);

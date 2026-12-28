@@ -1,0 +1,26 @@
+{
+  "colors": {
+    "white": { "dark_color": "#B4B4B4", "glow_color": "#E0E0E0", "packet_trail_color": "#F9F9F9" },
+    "light_gray": { "dark_color": "#7E7E7E", "glow_color": "#A09FA0", "packet_trail_color": "#C4C4C4" },
+    "gray": { "dark_color": "#4F4F4F", "glow_color": "#6C6B6C", "packet_trail_color": "#949294" },
+    "black": { "dark_color": "#262628", "glow_color": "#3A3A3E", "packet_trail_color": "#9A9AA0", "core_color": "#FFFFFF" },
+    "lime": { "dark_color": "#4EC04E", "glow_color": "#70E259", "packet_trail_color": "#B3F86D" },
+    "yellow": { "dark_color": "#FFCF40", "glow_color": "#FFE359", "packet_trail_color": "#F4FF80" },
+    "orange": { "dark_color": "#D9782F", "glow_color": "#ECA23C", "packet_trail_color": "#F2BA49" },
+    "brown": { "dark_color": "#6E4A12", "glow_color": "#7E5C16", "packet_trail_color": "#8E6E1A" },
+    "red": { "dark_color": "#AA212B", "glow_color": "#D73E42", "packet_trail_color": "#F07665" },
+    "pink": { "dark_color": "#D86EAA", "glow_color": "#FF99BB", "packet_trail_color": "#FBCAD5" },
+    "magenta": { "dark_color": "#C15189", "glow_color": "#D5719C", "packet_trail_color": "#E69EBF" },
+    "purple": { "dark_color": "#5E3C85", "glow_color": "#915DCD", "packet_trail_color": "#C89ADF", "core_color": "#E7D4F5" },
+    "blue": { "dark_color": "#337FF0", "glow_color": "#3894FF", "packet_trail_color": "#40C1FF" },
+    "light_blue": { "dark_color": "#69B9FF", "glow_color": "#70D2FF", "packet_trail_color": "#80F7FF" },
+    "cyan": { "dark_color": "#22B0AE", "glow_color": "#2FCCB7", "packet_trail_color": "#65E8C9" },
+    "green": { "dark_color": "#079B6B", "glow_color": "#17B86D", "packet_trail_color": "#32D850" },
+    "fluix": { "dark_color": "#5A479E", "glow_color": "#7A5CFF", "packet_trail_color": "#B388FF", "core_color": "#E6FFFF", "scanline_speed": 1.0 },
+    "certus": { "dark_color": "#2481A6", "glow_color": "#38C6FF", "packet_trail_color": "#82E4FF", "core_color": "#F0FFFF", "scanline_speed": 1.1 },
+    "emerald": { "dark_color": "#1D9253", "glow_color": "#2CE07F", "packet_trail_color": "#7AFFB2", "core_color": "#E8FFF0", "scanline_speed": 0.95 },
+    "amber": { "dark_color": "#A6721E", "glow_color": "#FFB02E", "packet_trail_color": "#FFD478", "core_color": "#FFF7E0", "scanline_speed": 1.05 },
+    "crimson": { "dark_color": "#9C2139", "glow_color": "#F03258", "packet_trail_color": "#FF7A94", "core_color": "#FFE8EC", "scanline_speed": 1.25 },
+    "pearl": { "dark_color": "#828FA6", "glow_color": "#C8DCFF", "packet_trail_color": "#E8F2FF", "core_color": "#FFFFFF", "scanline_speed": 0.85 }
+  }
+}
