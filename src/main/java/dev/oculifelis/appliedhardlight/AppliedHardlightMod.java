@@ -72,6 +72,9 @@ public class AppliedHardlightMod {
         // Clicks are handled late, so land claims and other protection have had their say first.
         MinecraftForge.EVENT_BUS.addListener(net.minecraftforge.eventbus.api.EventPriority.LOW, HardlightUpgradeMenu::onCapacityCardUse);
         MinecraftForge.EVENT_BUS.addListener(net.minecraftforge.eventbus.api.EventPriority.LOW, dev.oculifelis.appliedhardlight.block.MemoryCards::onUse);
+        if (AHFeatures.PRISM_DYE_CARD.on() && AHFeatures.HARDLIGHT_BRIDGES.on()) {
+            MinecraftForge.EVENT_BUS.addListener(net.minecraftforge.eventbus.api.EventPriority.LOW, dev.oculifelis.appliedhardlight.block.ColorApplicatorClicks::onUse);
+        }
         if (AHFeatures.HOLO_CRAFTING.on()) {
             MinecraftForge.EVENT_BUS.addListener(net.minecraftforge.eventbus.api.EventPriority.LOW, dev.oculifelis.appliedhardlight.block.HoloPedestalClicks::onLeftClick);
         }

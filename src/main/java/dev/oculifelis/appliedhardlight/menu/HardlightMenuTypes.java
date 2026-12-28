@@ -5,7 +5,9 @@ import appeng.menu.MenuOpener;
 import appeng.menu.locator.MenuLocator;
 import appeng.menu.locator.MenuLocators;
 import dev.oculifelis.appliedhardlight.client.ClientPackets;
+import java.util.function.Function;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Inventory;
@@ -30,17 +32,24 @@ final class HardlightMenuTypes {
     private HardlightMenuTypes() {}
 
     static <M extends AEBaseMenu, H extends BlockEntity> MenuType<M> create(Factory<M, H> factory, Class<H> hostType) {
-        return new Builder<>(factory, hostType).type;
+        return create(factory, hostType, host -> host.getBlockState().getBlock().getName());
     }
 
-    private static final class Builder<M extends AEBaseMenu, H extends BlockEntity> {
+    /** For a window that is not a block's, such as a held item's, with the title it gives itself. */
+    static <M extends AEBaseMenu, H> MenuType<M> create(Factory<M, H> factory, Class<H> hostType, Function<H, Component> title) {
+        return new Builder<>(factory, hostType, title).type;
+    }
+
+    private static final class Builder<M extends AEBaseMenu, H> {
         private final Factory<M, H> factory;
         private final Class<H> hostType;
+        private final Function<H, Component> title;
         private final MenuType<M> type;
 
-        Builder(Factory<M, H> factory, Class<H> hostType) {
+        Builder(Factory<M, H> factory, Class<H> hostType, Function<H, Component> title) {
             this.factory = factory;
             this.hostType = hostType;
+            this.title = title;
             this.type = IForgeMenuType.create(this::fromNetwork);
             MenuOpener.addOpener(type, this::open);
         }
@@ -66,7 +75,7 @@ final class HardlightMenuTypes {
                 M menu = factory.create(type, id, inventory, host);
                 menu.setLocator(locator);
                 return menu;
-            }, host.getBlockState().getBlock().getName()), buf -> {
+            }, title.apply(host)), buf -> {
                 MenuLocators.writeToPacket(buf, locator);
                 buf.writeBoolean(fromSubMenu);
             });

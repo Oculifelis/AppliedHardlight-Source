@@ -24,13 +24,18 @@ public final class HardlightSparks {
 
     public static final class Slot {
         public long lastTick = Long.MIN_VALUE;
-        public long lastBurst = -100L;
         public int span = -1;
         public int lastSpan = -1;
         /** Game tick when the bridge span last changed (bridge moving). */
         public long spanChangedAt = Long.MIN_VALUE;
         /** The bridge tiles drawn by this projector, kept between frames. */
         public final BridgeTiles.Cache tiles = new BridgeTiles.Cache();
+        /** The painted barrier panes drawn by this projector. */
+        public final BarrierPanes.Cache panes = new BarrierPanes.Cache();
+        /** The ground lit by the beam of this emitter, kept between frames. */
+        public final BeamFloor floor = new BeamFloor();
+        /** The item a Holo-Core builds. */
+        public final CraftPixels.Build build = new CraftPixels.Build();
     }
 
     private HardlightSparks() {}

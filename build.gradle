@@ -68,6 +68,7 @@ legacyForge {
         }
         configureEach {
             logLevel = org.slf4j.event.Level.INFO
+            programArguments.addAll('--mixin.config', 'appliedhardlight.mixins.json')
             jvmArgument '-Xmx3G'
             // AE2, GuideME, Curios and Fundamentum ship mixins with SRG refmaps
             systemProperty 'mixin.env.remapRefMap', 'true'
@@ -129,9 +130,10 @@ tasks.withType(JavaCompile).configureEach {
 }
 
 tasks.named('jar', Jar).configure {
-    from([file('LICENSE')]) { into 'META-INF' }
+    from([file('LICENSE'), file('COPYING'), file('CREDITS')]) { into 'META-INF' }
     manifest {
-        attributes(['Implementation-Vendor': 'Oculifelis', 'Implementation-Version': project.version.toString()])
+        attributes(['Implementation-Vendor': 'Oculifelis', 'Implementation-Version': project.version.toString(),
+                    'MixinConfigs': 'appliedhardlight.mixins.json'])
     }
 }
 

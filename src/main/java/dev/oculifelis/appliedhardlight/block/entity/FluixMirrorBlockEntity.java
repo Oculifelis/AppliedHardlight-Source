@@ -1,22 +1,28 @@
 package dev.oculifelis.appliedhardlight.block.entity;
 
+import appeng.api.implementations.blockentities.IColorableBlockEntity;
+import appeng.api.util.AEColor;
+import dev.oculifelis.appliedhardlight.config.AHFeatures;
 import dev.oculifelis.appliedhardlight.data.AHDataReload;
 import dev.oculifelis.appliedhardlight.data.HardlightTheme;
+import dev.oculifelis.appliedhardlight.data.ThemeColors;
 import dev.oculifelis.appliedhardlight.registry.AHBlockEntities;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import dev.oculifelis.appliedhardlight.data.PosTag;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 
-public class FluixMirrorBlockEntity extends BlockEntity {
+public class FluixMirrorBlockEntity extends BlockEntity implements IColorableBlockEntity {
     @Nullable
     private BlockPos nextTargetPos;
     private ResourceLocation themeId = HardlightTheme.DEFAULT_ID;
@@ -72,6 +78,19 @@ public class FluixMirrorBlockEntity extends BlockEntity {
 
     public ResourceLocation getThemeId() {
         return themeId;
+    }
+
+    /** The mirror's own color for AE2's Color Applicator, not the color of the beam passing through. */
+    @Override
+    public AEColor getColor() {
+        return ThemeColors.colorOf(themeId);
+    }
+
+    @Override
+    public boolean recolourBlock(Direction side, AEColor newColor, @Nullable Player who) {
+        if (level == null || !AHFeatures.PRISM_DYE_CARD.on()) return false;
+        if (!level.isClientSide()) setThemeId(ThemeColors.themeOf(newColor));
+        return true;
     }
 
     public HardlightTheme getTheme() {

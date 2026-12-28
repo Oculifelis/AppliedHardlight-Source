@@ -26,7 +26,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 
 /** Server to client only: beam and lens pulses, and the datapack themes. */
 public final class AHNetwork {
-    private static final String VERSION = "1";
+    private static final String VERSION = "2";
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(AppliedHardlightMod.id("main"),
             () -> VERSION, VERSION::equals, VERSION::equals);
 
@@ -65,6 +65,7 @@ public final class AHNetwork {
                 b.writeInt(t.glowColor());
                 b.writeFloat(t.scanlineSpeed());
                 b.writeInt(t.packetTrailColor());
+                b.writeInt(t.darkColor());
             });
             buf.writeCollection(overrides, (b, o) -> {
                 b.writeResourceLocation(o.itemId());
@@ -77,7 +78,7 @@ public final class AHNetwork {
 
         public static DataSync read(FriendlyByteBuf buf) {
             List<HardlightTheme> themes = buf.readList(b -> new HardlightTheme(
-                    b.readResourceLocation(), b.readInt(), b.readInt(), b.readFloat(), b.readInt()));
+                    b.readResourceLocation(), b.readInt(), b.readInt(), b.readFloat(), b.readInt(), b.readInt()));
             List<CraftOverride> overrides = buf.readList(b -> {
                 ResourceLocation item = b.readResourceLocation();
                 float scale = b.readFloat();

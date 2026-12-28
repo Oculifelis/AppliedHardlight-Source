@@ -46,6 +46,11 @@ public final class HardlightUpgradeMenu extends UpgradeableMenu<UpgradableHardli
     public static final RegistryObject<MenuType<HoloGridProjectorMenu>> HOLO_GRID_PROJECTOR =
             menu(AHFeatures.HOLO_SIGNS, "holo_grid_projector", () -> HardlightMenuTypes.create(HoloGridProjectorMenu::new, dev.oculifelis.appliedhardlight.block.entity.HoloGridProjectorBlockEntity.class));
 
+    public static final RegistryObject<MenuType<PrismThemeCardMenu>> PRISM_THEME_CARD =
+            menu(AHFeatures.PRISM_DYE_CARD, "prism_theme_card", () -> HardlightMenuTypes.create(PrismThemeCardMenu::new,
+                    appeng.api.implementations.menuobjects.ItemMenuHost.class,
+                    host -> net.minecraft.network.chat.Component.translatable("item.appliedhardlight.prism_dye_card")));
+
     public HardlightUpgradeMenu(MenuType<HardlightUpgradeMenu> type, int id, Inventory inventory,
                                 UpgradableHardlightGridBE host) {
         super(type, id, inventory, host);

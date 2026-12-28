@@ -109,6 +109,8 @@ public class BuildTests {
         helper.setBlock(pProj.above(4), Blocks.STONE.defaultBlockState());
         Player owner = HardlightTestCompat.mockPlayer(helper);
         Player stranger = HardlightTestCompat.mockPlayer(helper);
+        // Only this shot counts: the test world keeps arrows of earlier runs.
+        Arrow[] shot = new Arrow[1];
         helper.runAfterDelay(5, () -> {
             BridgeProjectorBlockEntity be = projector(helper, pProj);
             helper.assertTrue(be.getMode() == BridgeProjectorBlockEntity.Mode.BRIDGE, "A new projector starts in bridge mode");
@@ -129,12 +131,12 @@ public class BuildTests {
             helper.assertBlockNotPresent(AHBlocks.HARDLIGHT_TILE.get(), new BlockPos(5, 3, 5));
             assertGate(helper, new BlockPos(5, 3, 5), owner, stranger, new Vec3(5.5, 3.0, 7.0), new Vec3(0, 0, -3),
                     Direction.Axis.Z, "Standing barrier");
-            fireAt(helper, new Vec3(5.5, 4.5, 8.5), new Vec3(0, 0.05, -1.6));
+            shot[0] = fireAt(helper, new Vec3(5.5, 4.5, 8.5), new Vec3(0, 0.05, -1.6));
         });
         helper.runAfterDelay(70, () -> {
-            List<Arrow> arrows = helper.getLevel().getEntitiesOfClass(Arrow.class, new net.minecraft.world.phys.AABB(helper.absolutePos(BlockPos.ZERO)).inflate(16));
-            helper.assertTrue(!arrows.isEmpty(), "The test arrow should still exist");
-            for (Arrow a : arrows) assertArrowStopped(helper, a, new BlockPos(5, 4, 5), Direction.Axis.Z, 1, "Standing barrier");
+            helper.assertTrue(shot[0].isAlive(), "The test arrow should still exist");
+            assertArrowStopped(helper, shot[0], new BlockPos(5, 4, 5), Direction.Axis.Z, 1, "Standing barrier");
+            shot[0].discard();
             helper.setBlock(pProj.east(), Blocks.REDSTONE_BLOCK.defaultBlockState());
         });
         helper.runAfterDelay(90, () -> {
@@ -165,6 +167,8 @@ public class BuildTests {
         helper.setBlock(new BlockPos(5, 3, 6), Blocks.STONE.defaultBlockState());
         Player owner = HardlightTestCompat.mockPlayer(helper);
         Player stranger = HardlightTestCompat.mockPlayer(helper);
+        // Only this shot counts: the test world keeps arrows of earlier runs.
+        Arrow[] shot = new Arrow[1];
         helper.runAfterDelay(5, () -> {
             BridgeProjectorBlockEntity be = projector(helper, pProj);
             be.setMode(BridgeProjectorBlockEntity.Mode.BARRIER);
@@ -180,12 +184,12 @@ public class BuildTests {
             }
             assertGate(helper, new BlockPos(5, 3, 4), owner, stranger, new Vec3(5.5, 4.5, 4.5), new Vec3(0, -3, 0),
                     Direction.Axis.Y, "Flat barrier");
-            fireAt(helper, new Vec3(5.5, 6.5, 4.5), new Vec3(0, -1.6, 0));
+            shot[0] = fireAt(helper, new Vec3(5.5, 6.5, 4.5), new Vec3(0, -1.6, 0));
         });
         helper.runAfterDelay(60, () -> {
-            List<Arrow> arrows = helper.getLevel().getEntitiesOfClass(Arrow.class, new net.minecraft.world.phys.AABB(helper.absolutePos(BlockPos.ZERO)).inflate(16));
-            helper.assertTrue(!arrows.isEmpty(), "The test arrow should still exist");
-            for (Arrow a : arrows) assertArrowStopped(helper, a, new BlockPos(5, 3, 4), Direction.Axis.Y, 1, "Flat barrier");
+            helper.assertTrue(shot[0].isAlive(), "The test arrow should still exist");
+            assertArrowStopped(helper, shot[0], new BlockPos(5, 3, 4), Direction.Axis.Y, 1, "Flat barrier");
+            shot[0].discard();
             helper.succeed();
         });
     }
@@ -329,6 +333,8 @@ public class BuildTests {
         helper.setBlock(pProj, AHBlocks.BRIDGE_PROJECTOR.get().defaultBlockState().setValue(BridgeProjectorBlock.FACING, Direction.UP));
         Player owner = HardlightTestCompat.mockPlayer(helper);
         Player stranger = HardlightTestCompat.mockPlayer(helper);
+        // Only this shot counts: the test world keeps arrows of earlier runs.
+        Arrow[] shot = new Arrow[1];
         helper.runAfterDelay(5, () -> {
             BridgeProjectorBlockEntity be = projector(helper, pProj);
             be.setMode(BridgeProjectorBlockEntity.Mode.ROOM_SEAL);
@@ -351,12 +357,12 @@ public class BuildTests {
             // Walking out through the doorway: mobs and strangers stay in, the owner leaves.
             assertGate(helper, new BlockPos(4, 2, 1), owner, stranger, new Vec3(4.5, 2.0, 2.5), new Vec3(0, 0, -2.5),
                     Direction.Axis.Z, "Room seal doorway");
-            fireAt(helper, new Vec3(4.5, 3.5, 3.5), new Vec3(0, 0.05, -1.5));
+            shot[0] = fireAt(helper, new Vec3(4.5, 3.5, 3.5), new Vec3(0, 0.05, -1.5));
         });
         helper.runAfterDelay(80, () -> {
-            List<Arrow> arrows = helper.getLevel().getEntitiesOfClass(Arrow.class, new net.minecraft.world.phys.AABB(helper.absolutePos(BlockPos.ZERO)).inflate(16));
-            helper.assertTrue(!arrows.isEmpty(), "The test arrow should still exist");
-            for (Arrow a : arrows) assertArrowStopped(helper, a, new BlockPos(4, 3, 1), Direction.Axis.Z, 1, "Room seal doorway");
+            helper.assertTrue(shot[0].isAlive(), "The test arrow should still exist");
+            assertArrowStopped(helper, shot[0], new BlockPos(4, 3, 1), Direction.Axis.Z, 1, "Room seal doorway");
+            shot[0].discard();
             helper.succeed();
         });
     }

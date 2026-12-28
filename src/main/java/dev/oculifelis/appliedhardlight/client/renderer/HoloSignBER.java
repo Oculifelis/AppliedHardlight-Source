@@ -8,6 +8,7 @@ import dev.oculifelis.appliedhardlight.block.entity.HoloSignBlockEntity;
 import dev.oculifelis.appliedhardlight.block.entity.HoloStock;
 import dev.oculifelis.appliedhardlight.client.HardlightVfx;
 import dev.oculifelis.appliedhardlight.client.HoloPanels;
+import dev.oculifelis.appliedhardlight.client.PaintParts;
 import dev.oculifelis.appliedhardlight.data.HardlightTheme;
 import java.util.List;
 import net.minecraft.client.gui.Font;
@@ -38,19 +39,21 @@ public class HoloSignBER implements BlockEntityRenderer<HoloSignBlockEntity> {
         pose.pushPose();
         pose.translate(0.5, 0.5, 0.5);
         pose.mulPose(Axis.YP.rotationDegrees(-facing.toYRot()));
+        if (HoloPanels.painted(theme)) PaintParts.sign(pose.last(), buf, theme, FACE - 0.001, light);
         if (be.getKey() != null) {
             // As on an AE2 monitor, nothing shows without power and a channel, and an empty stock that can be crafted reads Craft.
             boolean online = be.isOnline();
             if (online) {
                 HoloPanels.icon(be.getKey(), 0, 0.1, FACE + 0.02, 0.48f, pose, buf, level);
                 String label = be.getAmount() == 0 && be.canCraft() ? Component.translatable("gui.appliedhardlight.hologram.craft").getString() : HoloStock.format(be.getKey(), be.getAmount());
-                HoloPanels.text(font, label, 0, -0.25, FACE + 0.01, 0.15f, theme.coreColor(), pose, buf);
+                HoloPanels.text(font, label, 0, -0.25, FACE + 0.01, 0.15f, HoloPanels.signText(theme), pose, buf);
             }
             VertexConsumer vc = buf.getBuffer(HardlightVfx.GLOW);
             if (online) HoloPanels.trend(pose.last(), vc, be.getTrend(), 0.3, 0.32, FACE + 0.01, 0.06);
             // A thin frame keeps a one item sign apart from a screen or other signs beside it.
-            HoloPanels.frame(pose.last(), vc, -0.47, -0.47, 0.47, 0.47, FACE + 0.003, 0.02,
-                    HardlightVfx.rgba(theme.glowColor(), 0.55f));
+            boolean painted = HoloPanels.painted(theme);
+            HoloPanels.frame(pose.last(), vc, -0.47, -0.47, 0.47, 0.47, FACE + 0.003, painted ? 0.035 : 0.02,
+                    painted ? HardlightVfx.rgba(HoloPanels.paint(theme), 1.0f) : HardlightVfx.rgba(theme.glowColor(), 0.55f));
         } else if (be.isScreenOrigin()) {
             drawScreen(be, level, theme, pose, buf);
         }
@@ -76,7 +79,7 @@ public class HoloSignBER implements BlockEntityRenderer<HoloSignBlockEntity> {
             double x = i % w;
             double y = h - 1 - i / w;
             HoloPanels.icon(line.key(), x, y + 0.1, FACE + 0.02, 0.46f, pose, buf, level);
-            HoloPanels.count(font, line, x, y - 0.25, FACE + 0.01, 0.15f, theme.coreColor(), pose, buf);
+            HoloPanels.count(font, line, x, y - 0.25, FACE + 0.01, 0.15f, HoloPanels.signText(theme), pose, buf);
         }
         if (pages > 1 && be.hasPageBar()) {
             // Scroll bar down the right edge of the screen, with the shown page lit.

@@ -1,13 +1,17 @@
 {
   "multipart": [
     {
+      "when": {
+        "painted": "false"
+      },
       "apply": {
         "model": "appliedhardlight:block/hardlight_tile"
       }
     },
     {
       "when": {
-        "north": "false"
+        "north": "false",
+        "painted": "false"
       },
       "apply": {
         "model": "appliedhardlight:block/hardlight_tile_rim"
@@ -15,7 +19,8 @@
     },
     {
       "when": {
-        "east": "false"
+        "east": "false",
+        "painted": "false"
       },
       "apply": {
         "model": "appliedhardlight:block/hardlight_tile_rim",
@@ -24,7 +29,8 @@
     },
     {
       "when": {
-        "south": "false"
+        "south": "false",
+        "painted": "false"
       },
       "apply": {
         "model": "appliedhardlight:block/hardlight_tile_rim",
@@ -33,7 +39,8 @@
     },
     {
       "when": {
-        "west": "false"
+        "west": "false",
+        "painted": "false"
       },
       "apply": {
         "model": "appliedhardlight:block/hardlight_tile_rim",
@@ -43,7 +50,8 @@
     {
       "when": {
         "north": "false",
-        "west": "false"
+        "west": "false",
+        "painted": "false"
       },
       "apply": {
         "model": "appliedhardlight:block/hardlight_tile_rim_corner"
@@ -52,7 +60,8 @@
     {
       "when": {
         "north": "false",
-        "east": "false"
+        "east": "false",
+        "painted": "false"
       },
       "apply": {
         "model": "appliedhardlight:block/hardlight_tile_rim_corner",
@@ -62,7 +71,8 @@
     {
       "when": {
         "south": "false",
-        "east": "false"
+        "east": "false",
+        "painted": "false"
       },
       "apply": {
         "model": "appliedhardlight:block/hardlight_tile_rim_corner",
@@ -72,11 +82,20 @@
     {
       "when": {
         "south": "false",
-        "west": "false"
+        "west": "false",
+        "painted": "false"
       },
       "apply": {
         "model": "appliedhardlight:block/hardlight_tile_rim_corner",
         "y": 270
+      }
+    },
+    {
+      "when": {
+        "painted": "true"
+      },
+      "apply": {
+        "model": "appliedhardlight:block/hardlight_tile_painted"
       }
     }
   ]
