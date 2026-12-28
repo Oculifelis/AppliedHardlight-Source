@@ -3,7 +3,6 @@ package dev.oculifelis.appliedhardlight.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.oculifelis.appliedhardlight.AppliedHardlightMod;
-import dev.oculifelis.appliedhardlight.data.HardlightTheme;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -14,8 +13,7 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
  * shader packs. All methods write into a caller supplied consumer for {@link #GLOW}.
  */
 public final class HardlightVfx {
-    public static final RenderType GLOW = RenderType.entityTranslucentEmissive(
-            AppliedHardlightMod.id("textures/effect/hardlight_white.png"), false);
+    public static final RenderType GLOW = GlowType.of(AppliedHardlightMod.id("textures/effect/hardlight_white.png"));
     /** AE2's own marker for a locked Conversion Monitor: four short bars around the screen. */
     public static final RenderType MONITOR_LOCK = RenderType.entityTranslucentEmissive(
             net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("ae2", "textures/part/conversion_monitor_dark_locked.png"), false);
@@ -30,8 +28,6 @@ public final class HardlightVfx {
     private static final double[] FRAME = new double[6];
     /** Scratch corner offsets for oriented prisms (4 corners x xyz). */
     private static final double[] CORNERS = new double[12];
-    /** Scratch point for path lookups. */
-    private static final double[] POINT = new double[3];
 
     private HardlightVfx() {}
 
@@ -215,19 +211,6 @@ public final class HardlightVfx {
         prismCap(p, vc, bx, by, bz, argb);
     }
 
-    /** Short wide block centred on a point and aligned to a direction (beam collars, pips). */
-    public static void collar(PoseStack.Pose p, VertexConsumer vc, double cx, double cy, double cz,
-                              double dx, double dy, double dz, double halfLen, double halfW, int argb) {
-        if (!visible(argb)) return;
-        frame(dx, dy, dz);
-        corners(halfW);
-        double ax = cx - dx * halfLen, ay = cy - dy * halfLen, az = cz - dz * halfLen;
-        double bx = cx + dx * halfLen, by = cy + dy * halfLen, bz = cz + dz * halfLen;
-        prismSides(p, vc, ax, ay, az, bx, by, bz, argb, argb);
-        prismCap(p, vc, ax, ay, az, argb);
-        prismCap(p, vc, bx, by, bz, argb);
-    }
-
     /** Wire cube made of solid bars. */
     public static void wireCube(PoseStack.Pose p, VertexConsumer vc, double x, double y, double z,
                                 double half, double thick, int argb) {
@@ -251,124 +234,6 @@ public final class HardlightVfx {
         box(p, vc, x1 - t, y1 - t, z0 + t, x1 + t, y1 + t, z1 - t, argb);
     }
 
-    // ------------------------------------------------------------------ beams
-
-    /** Brightness band along a beam: 1 at the band centre, 0 between bands (period one block). */
-    private static float band(double s) {
-        return (float) (0.5 + 0.5 * Math.cos(TAU * s));
-    }
-
-    /**
-     * Hardlight beam from a to b: a near-white core, a thin theme sheath with crisp bright edges,
-     * scrolling energy bands and square pips every block. {@code startDist} is the distance of
-     * {@code a} along the whole path so the pattern runs on smoothly across segments.
-     */
-    public static void beam(PoseStack.Pose p, VertexConsumer vc, double ax, double ay, double az,
-                            double bx, double by, double bz, HardlightTheme theme,
-                            float coreHalf, float sheathHalf, float alpha, double scroll, double startDist, boolean pips) {
-        double dx = bx - ax, dy = by - ay, dz = bz - az;
-        double len = Math.sqrt(dx * dx + dy * dy + dz * dz);
-        if (len < 0.01 || alpha <= 0.02f) return;
-        dx /= len; dy /= len; dz /= len;
-        frame(dx, dy, dz);
-
-        int glow = theme.glowColor();
-        int rim = whiten(glow, 0.45f);
-        int core = whiten(theme.coreColor(), 0.55f);
-
-        int n = Math.max(1, (int) Math.ceil(len / 0.2));
-        double step = len / n;
-        double rx = FRAME[0], ry = FRAME[1], rz = FRAME[2];
-        double ux = FRAME[3], uy = FRAME[4], uz = FRAME[5];
-
-        for (int i = 0; i < n; i++) {
-            double t0 = i * step, t1 = (i + 1) * step;
-            double px0 = ax + dx * t0, py0 = ay + dy * t0, pz0 = az + dz * t0;
-            double px1 = ax + dx * t1, py1 = ay + dy * t1, pz1 = az + dz * t1;
-            float b0 = band(startDist + t0 - scroll);
-            float b1 = band(startDist + t1 - scroll);
-
-            // core
-            corners(coreHalf);
-            prismSides(p, vc, px0, py0, pz0, px1, py1, pz1,
-                    rgba(core, alpha * (0.82f + 0.18f * b0)), rgba(core, alpha * (0.82f + 0.18f * b1)));
-
-            // sheath: each face is rim strip / clear interior / rim strip
-            int in0 = rgba(glow, alpha * (0.20f + 0.22f * b0));
-            int in1 = rgba(glow, alpha * (0.20f + 0.22f * b1));
-            int rim0 = rgba(rim, alpha * (0.80f + 0.20f * b0));
-            int rim1 = rgba(rim, alpha * (0.80f + 0.20f * b1));
-            double h = sheathHalf;
-            double e = sheathHalf * 0.62; // inner edge of the rim strip
-            for (int k = 0; k < 4; k++) {
-                // face k spans from corner k to corner k+1; express as (normal offset n, tangent t)
-                double nx, ny, nz, tx, ty, tz;
-                switch (k) {
-                    case 0 -> { nx = -ux; ny = -uy; nz = -uz; tx = rx; ty = ry; tz = rz; }
-                    case 1 -> { nx = rx; ny = ry; nz = rz; tx = ux; ty = uy; tz = uz; }
-                    case 2 -> { nx = ux; ny = uy; nz = uz; tx = -rx; ty = -ry; tz = -rz; }
-                    default -> { nx = -rx; ny = -ry; nz = -rz; tx = -ux; ty = -uy; tz = -uz; }
-                }
-                double cx0 = px0 + nx * h, cy0 = py0 + ny * h, cz0 = pz0 + nz * h;
-                double cx1 = px1 + nx * h, cy1 = py1 + ny * h, cz1 = pz1 + nz * h;
-                strip(p, vc, cx0, cy0, cz0, cx1, cy1, cz1, tx, ty, tz, -h, -e, rim0, rim1);
-                strip(p, vc, cx0, cy0, cz0, cx1, cy1, cz1, tx, ty, tz, -e, e, in0, in1);
-                strip(p, vc, cx0, cy0, cz0, cx1, cy1, cz1, tx, ty, tz, e, h, rim0, rim1);
-            }
-        }
-
-        if (pips) {
-            int pip = rgba(whiten(rim, 0.5f), alpha);
-            double first = Math.ceil(startDist - scroll) + scroll;
-            double end = startDist + len;
-            for (double s = first; s < end; s += 1.0) {
-                double t = s - startDist;
-                if (t < 0.12 || t > len - 0.12) continue;
-                collar(p, vc, ax + dx * t, ay + dy * t, az + dz * t, dx, dy, dz, PX * 0.5, sheathHalf + PX * 0.25, pip);
-            }
-        }
-    }
-
-    private static void strip(PoseStack.Pose p, VertexConsumer vc,
-                              double cx0, double cy0, double cz0, double cx1, double cy1, double cz1,
-                              double tx, double ty, double tz, double w0, double w1, int c0, int c1) {
-        if (!visible(c0) && !visible(c1)) return;
-        quad2(p, vc,
-                cx0 + tx * w0, cy0 + ty * w0, cz0 + tz * w0,
-                cx0 + tx * w1, cy0 + ty * w1, cz0 + tz * w1,
-                cx1 + tx * w1, cy1 + ty * w1, cz1 + tz * w1,
-                cx1 + tx * w0, cy1 + ty * w0, cz1 + tz * w0, c0, c1);
-    }
-
-    /** Bright collar where a beam leaves an emitter or a mirror. */
-    public static void beamCollar(PoseStack.Pose p, VertexConsumer vc, double x, double y, double z,
-                                  double dx, double dy, double dz, float sheathHalf, HardlightTheme theme, float alpha) {
-        double l = Math.sqrt(dx * dx + dy * dy + dz * dz);
-        if (l < 1.0e-4) return;
-        dx /= l; dy /= l; dz /= l;
-        collar(p, vc, x, y, z, dx, dy, dz, PX, sheathHalf + PX * 0.6, rgba(whiten(theme.glowColor(), 0.35f), alpha * 0.95f));
-        collar(p, vc, x + dx * PX * 1.5, y + dy * PX * 1.5, z + dz * PX * 1.5, dx, dy, dz, PX * 0.5,
-                sheathHalf + PX * 0.3, rgba(whiten(theme.coreColor(), 0.6f), alpha));
-    }
-
-    /** Arc of hardlight following a quadratic curve, used for assembler links. */
-    public static void bezierArc(PoseStack.Pose p, VertexConsumer vc, double ax, double ay, double az,
-                                 double bx, double by, double bz, double arcHeight,
-                                 HardlightTheme theme, float alpha, double scroll) {
-        double mx = (ax + bx) * 0.5, my = (ay + by) * 0.5 + arcHeight, mz = (az + bz) * 0.5;
-        int segs = 12;
-        double px = ax, py = ay, pz = az, dist = 0.0;
-        for (int i = 1; i <= segs; i++) {
-            double t = (double) i / segs, u = 1.0 - t;
-            double x = ax * u * u + mx * 2 * u * t + bx * t * t;
-            double y = ay * u * u + my * 2 * u * t + by * t * t;
-            double z = az * u * u + mz * 2 * u * t + bz * t * t;
-            beam(p, vc, px, py, pz, x, y, z, theme, 0.012f, 0.03f, alpha, scroll, dist, false);
-            dist += Math.sqrt((x - px) * (x - px) + (y - py) * (y - py) + (z - pz) * (z - pz));
-            px = x; py = y; pz = z;
-        }
-    }
-
     // ------------------------------------------------------------------ paths
 
     /** Cumulative lengths for a flat xyz point array; returns total length. */
@@ -385,7 +250,6 @@ public final class HardlightVfx {
 
     /** Point at a distance along a path; the result is written to {@code out} (xyz). */
     public static double[] pointAt(double[] pts, double[] cum, int count, double dist, double[] out) {
-        if (out == null) out = POINT;
         if (count < 2 || dist <= 0.0) {
             out[0] = pts[0]; out[1] = pts[1]; out[2] = pts[2];
             return out;
@@ -401,22 +265,6 @@ public final class HardlightVfx {
             }
         }
         return out;
-    }
-
-    /** Glowing packet: bar cage around the ghost item plus a short pixel trail behind it. */
-    public static void packet(PoseStack.Pose p, VertexConsumer vc, double[] pts, double[] cum, int count,
-                              double dist, HardlightTheme theme) {
-        double[] at = pointAt(pts, cum, count, dist, null);
-        double x = at[0], y = at[1], z = at[2];
-        wireCube(p, vc, x, y, z, 0.17, PX * 0.35, rgba(whiten(theme.coreColor(), 0.4f), 0.9f));
-        int trail = theme.packetTrailColor();
-        for (int j = 0; j < 4; j++) {
-            double d = dist - 0.15 * (j + 1) - 0.08;
-            if (d <= 0.0) break;
-            double[] q = pointAt(pts, cum, count, d, null);
-            double half = PX * (1.0 - j * 0.18);
-            cube(p, vc, q[0], q[1], q[2], half, rgba(whiten(trail, 0.25f - j * 0.05f), 0.9f - j * 0.2f));
-        }
     }
 
     // ------------------------------------------------------------------ rings
@@ -552,20 +400,6 @@ public final class HardlightVfx {
             quad(p, vc, tx, ty, tz, tx, ty, tz, x1, cy, z1, x0, cy, z0, argb);
             quad(p, vc, bx, by, bz, bx, by, bz, x0, cy, z0, x1, cy, z1, lower);
         }
-    }
-
-    /** Flat square scan plane with a bright bar rim, used for the print layer. */
-    public static void scanPlane(PoseStack.Pose p, VertexConsumer vc, double cx, double y, double cz,
-                                 double half, int rgb, float alpha) {
-        if (alpha <= 0.02f) return;
-        quad(p, vc, cx - half, y, cz - half, cx - half, y, cz + half, cx + half, y, cz + half, cx + half, y, cz - half,
-                rgba(rgb, alpha * 0.28f));
-        int rim = rgba(whiten(rgb, 0.6f), alpha);
-        double t = PX * 0.4;
-        box(p, vc, cx - half - t, y - t, cz - half - t, cx + half + t, y + t, cz - half + t, rim);
-        box(p, vc, cx - half - t, y - t, cz + half - t, cx + half + t, y + t, cz + half + t, rim);
-        box(p, vc, cx - half - t, y - t, cz - half + t, cx - half + t, y + t, cz + half - t, rim);
-        box(p, vc, cx + half - t, y - t, cz - half + t, cx + half + t, y + t, cz + half - t, rim);
     }
 
     public static int fullBright() { return LIGHT; }

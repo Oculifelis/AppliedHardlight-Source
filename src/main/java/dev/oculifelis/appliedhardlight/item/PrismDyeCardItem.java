@@ -1,11 +1,15 @@
 package dev.oculifelis.appliedhardlight.item;
 
+import appeng.api.implementations.menuobjects.IMenuItem;
+import appeng.api.implementations.menuobjects.ItemMenuHost;
 import appeng.helpers.IMouseWheelItem;
+import appeng.menu.locator.ItemMenuHostLocator;
 
 import dev.oculifelis.appliedhardlight.block.entity.AbstractHardlightGridBE;
 import dev.oculifelis.appliedhardlight.block.entity.FluixMirrorBlockEntity;
 import dev.oculifelis.appliedhardlight.data.AHDataReload;
 import dev.oculifelis.appliedhardlight.data.HardlightTheme;
+import dev.oculifelis.appliedhardlight.menu.PrismThemeCardMenu;
 import dev.oculifelis.appliedhardlight.registry.AHDataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -21,15 +25,17 @@ import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.phys.BlockHitResult;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
 /**
- * Prism Dye Card. Handled like AE2's Color Applicator: a click in the air steps to the next theme (the item name shows
- * the theme), a sneak click on a block that takes no theme also steps, and the mouse-wheel modifier key with the wheel
- * steps both ways. A click on any Applied Hardlight block or Fluix Mirror applies the theme.
+ * Prism Theme Card. A click in the air opens its color window, as AE2's handheld items open theirs. As with AE2's Color
+ * Applicator, a sneak click on a block that takes no theme steps to the next one, and the mouse-wheel modifier key with
+ * the wheel steps both ways. A click on any Applied Hardlight block or Fluix Mirror applies the theme.
  */
-public class PrismDyeCardItem extends Item implements IMouseWheelItem {
+public class PrismDyeCardItem extends Item implements IMouseWheelItem, IMenuItem {
     public PrismDyeCardItem(Properties props) {
         super(props);
     }
@@ -45,8 +51,12 @@ public class PrismDyeCardItem extends Item implements IMouseWheelItem {
         return Component.translatableWithFallback("theme." + id.getNamespace() + "." + path, fallback);
     }
 
+    public static void setThemeId(ItemStack stack, ResourceLocation id) {
+        stack.set(AHDataComponents.THEME_ID, id);
+    }
+
     private static void step(ItemStack stack, int step) {
-        stack.set(AHDataComponents.THEME_ID, AHDataReload.stepTheme(getThemeId(stack), step));
+        setThemeId(stack, AHDataReload.stepTheme(getThemeId(stack), step));
     }
 
     @Override
@@ -56,14 +66,13 @@ public class PrismDyeCardItem extends Item implements IMouseWheelItem {
 
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
-        ItemStack stack = player.getItemInHand(hand);
-        step(stack, 1);
-        if (level.isClientSide) {
-            player.displayClientMessage(stack.getHoverName(), true);
-        } else {
-            level.playSound(null, player.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.4f, 1.5f);
-        }
-        return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
+        PrismThemeCardMenu.open(player, hand);
+        return InteractionResultHolder.sidedSuccess(player.getItemInHand(hand), level.isClientSide);
+    }
+
+    @Override
+    public ItemMenuHost<?> getMenuHost(Player player, ItemMenuHostLocator locator, @Nullable BlockHitResult hitResult) {
+        return new ItemMenuHost<>(this, player, locator);
     }
 
     @Override

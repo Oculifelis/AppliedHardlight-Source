@@ -62,6 +62,7 @@ public final class AHNetwork {
                 ByteBufCodecs.INT, HardlightTheme::glowColor,
                 ByteBufCodecs.FLOAT, HardlightTheme::scanlineSpeed,
                 ByteBufCodecs.INT, HardlightTheme::packetTrailColor,
+                ByteBufCodecs.INT, HardlightTheme::darkColor,
                 HardlightTheme::new
         );
 
@@ -99,7 +100,7 @@ public final class AHNetwork {
     }
 
     public static void registerPayloads(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("1");
+        PayloadRegistrar registrar = event.registrar("2");
         registrar.playToClient(BeamPacketPulse.TYPE, BeamPacketPulse.STREAM_CODEC, AHNetwork::handleBeamPulse);
         registrar.playToClient(FluxPulse.TYPE, FluxPulse.STREAM_CODEC, AHNetwork::handleFluxPulse);
         registrar.playToClient(DataSync.TYPE, DataSync.STREAM_CODEC, AHNetwork::handleDataSync);

@@ -6,6 +6,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.oculifelis.appliedhardlight.block.entity.HoloStock;
 import dev.oculifelis.appliedhardlight.compat.KeyDisplay;
+import dev.oculifelis.appliedhardlight.data.HardlightTheme;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -20,6 +21,8 @@ import net.minecraft.world.level.Level;
 public final class HoloPanels {
     /** Rising, falling and steady arrow colors. */
     public static final int RISING = 0x6BE38A, FALLING = 0xF0646A, STEADY = 0x9AA6B4;
+    /** Brightness of the darkest paint still readable on the dark screen. */
+    private static final float MIN_LIGHT = 95;
 
     private HoloPanels() {}
 
@@ -60,6 +63,28 @@ public final class HoloPanels {
         font.drawInBatch(label, -font.width(label) / 2.0f, -4.0f, 0xFF000000 | rgb, false, pose.last().pose(), buf,
                 Font.DisplayMode.POLYGON_OFFSET, 0, HardlightVfx.fullBright());
         pose.popPose();
+    }
+
+    /** Whether a block has any color but the plain Fluix one. */
+    public static boolean painted(HardlightTheme theme) {
+        return !theme.id().equals(HardlightTheme.DEFAULT_ID);
+    }
+
+    /** Color of a pedestal's text: the paint itself, lifted where it is too dark to read. Fluix keeps its pale text. */
+    public static int text(HardlightTheme theme) {
+        return painted(theme) ? paint(theme) : theme.coreColor();
+    }
+
+    /** Color of a sign's text: a pale tint of the paint, which reads well on the painted background. */
+    public static int signText(HardlightTheme theme) {
+        return painted(theme) ? HardlightVfx.whiten(paint(theme), 0.5f) : theme.coreColor();
+    }
+
+    /** The paint of a block, never darker than text on a dark screen can be. */
+    public static int paint(HardlightTheme theme) {
+        int c = theme.glowColor();
+        float light = 0.299f * ((c >> 16) & 0xFF) + 0.587f * ((c >> 8) & 0xFF) + 0.114f * (c & 0xFF);
+        return light >= MIN_LIGHT ? c : HardlightVfx.whiten(c, (MIN_LIGHT - light) / (255 - light));
     }
 
     /** Small rising/falling triangle or a steady dash, centred on (x, y). */

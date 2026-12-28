@@ -64,6 +64,12 @@ public final class HardlightUpgradeMenu extends UpgradeableMenu<UpgradableHardli
                     .withMenuTitle(host -> host.getBlockState().getBlock().getName())
                     .buildUnregistered(AppliedHardlightMod.id("holo_grid_projector")));
 
+    public static final DeferredHolder<MenuType<?>, MenuType<PrismThemeCardMenu>> PRISM_THEME_CARD =
+            menu(AHFeatures.PRISM_DYE_CARD, "prism_theme_card", () -> MenuTypeBuilder
+                    .create(PrismThemeCardMenu::new, appeng.api.implementations.menuobjects.ItemMenuHost.class)
+                    .withMenuTitle(host -> net.minecraft.network.chat.Component.translatable("item.appliedhardlight.prism_dye_card"))
+                    .buildUnregistered(AppliedHardlightMod.id("prism_theme_card")));
+
     public HardlightUpgradeMenu(MenuType<HardlightUpgradeMenu> type, int id, Inventory inventory,
                                 UpgradableHardlightGridBE host) {
         super(type, id, inventory, host);

@@ -106,7 +106,7 @@ public class FixTests {
      * A claim around the third row says no to the projector's owner. The walkway stops in front of it, whether the claim
      * was there first or a saved walkway already runs through it, and a side cell in a claim is left out alone.
      */
-    @GameTest(template = "empty", timeoutTicks = 260)
+    @GameTest(template = "empty", timeoutTicks = 500)
     public static void bridgeStopsAtAClaim(GameTestHelper helper) {
         BlockPos pProj = new BlockPos(5, 3, 1);
         helper.setBlock(pProj.north(), AEBlocks.CREATIVE_ENERGY_CELL.block().defaultBlockState());
@@ -126,43 +126,38 @@ public class FixTests {
         helper.setBlock(pProj, AHBlocks.BRIDGE_PROJECTOR.get().defaultBlockState().setValue(BridgeProjectorBlock.FACING, Direction.SOUTH));
         be(helper, pProj, BridgeProjectorBlockEntity.class).setPlacedBy(placer);
         be(helper, pProj, BridgeProjectorBlockEntity.class).getUpgrades().addItems(AEItems.CAPACITY_CARD.stack());
-        helper.runAfterDelay(50, () -> {
-            try {
-                BridgeProjectorBlockEntity be = be(helper, pProj, BridgeProjectorBlockEntity.class);
-                helper.assertTrue(asked.get() == 2, "Each claimed cell should be asked for once, in the owner's name, got " + asked.get());
-                helper.assertTrue(helper.getLevel().getBlockState(middle).isAir() && helper.getLevel().getBlockState(side).isAir(),
-                        "No cell should stand in the claim");
-                helper.assertTrue(be.getProjectedCount() == 5, "Two rows of three less the claimed side cell, got " + be.getProjectedCells());
-                helper.assertTrue(be.getStatus() == BridgeProjectorBlockEntity.Status.OBSTRUCTED, "A claim ahead should read as blocked, got " + be.getStatus());
-                // Without the claim a fresh projector runs on to the stone.
-                closed[0] = false;
-                reload(helper, pProj);
-            } catch (RuntimeException e) {
-                NeoForge.EVENT_BUS.unregister(claim);
-                throw e;
-            }
-        });
-        helper.runAfterDelay(130, () -> {
-            try {
-                BridgeProjectorBlockEntity be = be(helper, pProj, BridgeProjectorBlockEntity.class);
-                helper.assertTrue(be.getProjectedCount() == 15, "Five rows of three without a claim, got " + be.getProjectedCount());
-                // The claim comes back, and the walkway is loaded from a save that runs through it.
-                closed[0] = true;
-                reload(helper, pProj);
-            } catch (RuntimeException e) {
-                NeoForge.EVENT_BUS.unregister(claim);
-                throw e;
-            }
-        });
-        helper.runAfterDelay(200, () -> {
-            NeoForge.EVENT_BUS.unregister(claim);
-            BridgeProjectorBlockEntity be = be(helper, pProj, BridgeProjectorBlockEntity.class);
-            helper.assertTrue(helper.getLevel().getBlockState(middle).isAir() && helper.getLevel().getBlockState(side).isAir(),
-                    "A walkway loaded into a claim should give the claimed cells back");
-            helper.assertBlockPresent(Blocks.AIR, new BlockPos(5, 3, 5));
-            helper.assertTrue(be.getProjectedCount() == 5, "Only the rows before the claim should stay, got " + be.getProjectedCells());
-            helper.succeed();
-        });
+        // Each step waits for its result: a loaded machine starts the network later. The limit stays below the 600 ticks
+        // after which a refused cell is asked for again, so a wrong refusal still fails.
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(asked.get() == 2 && be(helper, pProj, BridgeProjectorBlockEntity.class).getProjectedCount() == 5,
+                        "Two rows of three less the claimed side cell, got " + be(helper, pProj, BridgeProjectorBlockEntity.class).getProjectedCells() + ", asked " + asked.get()))
+                .thenExecuteAfter(25, () -> {
+                    BridgeProjectorBlockEntity be = be(helper, pProj, BridgeProjectorBlockEntity.class);
+                    helper.assertTrue(asked.get() == 2, "Each claimed cell should be asked for once, in the owner's name, got " + asked.get());
+                    helper.assertTrue(helper.getLevel().getBlockState(middle).isAir() && helper.getLevel().getBlockState(side).isAir(),
+                            "No cell should stand in the claim");
+                    helper.assertTrue(be.getProjectedCount() == 5, "Two rows of three less the claimed side cell, got " + be.getProjectedCells());
+                    helper.assertTrue(be.getStatus() == BridgeProjectorBlockEntity.Status.OBSTRUCTED, "A claim ahead should read as blocked, got " + be.getStatus());
+                    // Without the claim a fresh projector runs on to the stone.
+                    closed[0] = false;
+                    reload(helper, pProj);
+                })
+                .thenWaitUntil(() -> helper.assertTrue(be(helper, pProj, BridgeProjectorBlockEntity.class).getProjectedCount() == 15,
+                        "Five rows of three without a claim, got " + be(helper, pProj, BridgeProjectorBlockEntity.class).getProjectedCount()))
+                .thenExecute(() -> {
+                    // The claim comes back, and the walkway is loaded from a save that runs through it.
+                    closed[0] = true;
+                    reload(helper, pProj);
+                })
+                .thenWaitUntil(() -> {
+                    helper.assertTrue(helper.getLevel().getBlockState(middle).isAir() && helper.getLevel().getBlockState(side).isAir(),
+                            "A walkway loaded into a claim should give the claimed cells back");
+                    helper.assertBlockPresent(Blocks.AIR, new BlockPos(5, 3, 5));
+                    helper.assertTrue(be(helper, pProj, BridgeProjectorBlockEntity.class).getProjectedCount() == 5,
+                            "Only the rows before the claim should stay, got " + be(helper, pProj, BridgeProjectorBlockEntity.class).getProjectedCells());
+                })
+                .thenExecute(() -> NeoForge.EVENT_BUS.unregister(claim))
+                .thenSucceed();
     }
 
     /** Swaps a block entity for a fresh one read from its own save, as a chunk reload does. */

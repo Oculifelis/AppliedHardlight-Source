@@ -3,16 +3,23 @@ package dev.oculifelis.appliedhardlight.client.renderer;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import dev.oculifelis.appliedhardlight.block.HardlightEmitterBlock;
 import dev.oculifelis.appliedhardlight.block.entity.HardlightEmitterBlockEntity;
+import dev.oculifelis.appliedhardlight.client.BeamFloor;
 import dev.oculifelis.appliedhardlight.client.HardlightSparks;
 import dev.oculifelis.appliedhardlight.client.HardlightVfx;
 import dev.oculifelis.appliedhardlight.client.KeyRender;
+import dev.oculifelis.appliedhardlight.client.LightBeam;
+import dev.oculifelis.appliedhardlight.client.SoftBeam;
 import dev.oculifelis.appliedhardlight.config.AHConfig;
 import dev.oculifelis.appliedhardlight.data.HardlightTheme;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.AABB;
 
@@ -33,15 +40,9 @@ public class HardlightEmitterBER implements BlockEntityRenderer<HardlightEmitter
         if (n < 2) return;
 
         HardlightTheme theme = be.getTheme();
-        float bloom = AHConfig.BEAM_BLOOM_INTENSITY.get().floatValue();
         BlockPos origin = be.getBlockPos();
         long gameTime = be.getLevel().getGameTime();
         double time = (gameTime % 24000L) + partialTick;
-        double scroll = time * 0.03 * theme.scanlineSpeed();
-        float breath = 0.93f + 0.07f * (float) Math.sin(time * 0.2 * theme.scanlineSpeed());
-        float sheath = (0.05f + 0.02f * bloom) * breath;
-        float core = 0.026f * breath;
-
         if (pts.length < n * 3) {
             pts = new double[n * 3];
             cum = new double[n];
@@ -56,17 +57,15 @@ public class HardlightEmitterBER implements BlockEntityRenderer<HardlightEmitter
 
         PoseStack.Pose p = pose.last();
         VertexConsumer vc = buf.getBuffer(HardlightVfx.GLOW);
+        LightBeam.camera(be, p);
+        LightBeam.colors(theme);
+        double beat = time * theme.scanlineSpeed();
         for (int i = 0; i < n - 1; i++) {
-            double ax = pts[i * 3], ay = pts[i * 3 + 1], az = pts[i * 3 + 2];
-            double bx = pts[i * 3 + 3], by = pts[i * 3 + 4], bz = pts[i * 3 + 5];
-            HardlightVfx.beam(p, vc, ax, ay, az, bx, by, bz, theme, core, sheath, 1.0f, scroll, cum[i], true);
-            double len = cum[i + 1] - cum[i];
-            if (len > 1.05) {
-                double dx = (bx - ax) / len, dy = (by - ay) / len, dz = (bz - az) / len;
-                HardlightVfx.beamCollar(p, vc, ax + dx * 0.5, ay + dy * 0.5, az + dz * 0.5, dx, dy, dz, sheath, theme, 1.0f);
-                HardlightVfx.beamCollar(p, vc, bx - dx * 0.5, by - dy * 0.5, bz - dz * 0.5, -dx, -dy, -dz, sheath, theme, 1.0f);
-            }
+            segment(i);
+            LightBeam.body(p, vc, 1.0, 1.0f, beat);
         }
+        lightFace(p, vc, be.getLevel(), path.get(0), origin);
+        lightFace(p, vc, be.getLevel(), path.get(n - 1), origin);
 
         HardlightSparks.Slot slot = HardlightSparks.slot(be);
         if (HardlightSparks.newTick(slot, gameTime)) {
@@ -75,13 +74,29 @@ public class HardlightEmitterBER implements BlockEntityRenderer<HardlightEmitter
             spawnEndSpark(ox, oy, oz, n - 1, theme);
         }
 
-        if (total < 0.1) return;
-        long now = gameTime;
-        for (HardlightEmitterBlockEntity.FlyingPacket pkt : be.getClientPackets()) {
-            float t = ((now - pkt.spawnGameTime()) + partialTick) / (float) pkt.durationTicks();
-            if (t < 0f || t > 1f) continue;
-            HardlightVfx.packet(p, vc, pts, cum, n, t * total, theme);
+        // Soft light goes in after every GLOW write, because switching buffers ends that batch.
+        VertexConsumer add = buf.getBuffer(SoftBeam.ADD);
+        slot.floor.update(be.getLevel(), origin, path, gameTime);
+        double[] strips = slot.floor.strips();
+        float bloom = AHConfig.BEAM_BLOOM_INTENSITY.get().floatValue();
+        for (int i = 0; i < slot.floor.count(); i++) {
+            int o = i * BeamFloor.STRIDE;
+            LightBeam.floor(p, add, strips[o], strips[o + 1], strips[o + 2], strips[o + 3], strips[o + 4],
+                    (float) strips[o + 5] * bloom);
         }
+        long now = gameTime;
+        for (int i = 0; i < n - 1; i++) {
+            segment(i);
+            LightBeam.halo(p, add, 1.0, 1.0f);
+            for (HardlightEmitterBlockEntity.FlyingPacket pkt : be.getClientPackets()) {
+                float t = ((now - pkt.spawnGameTime()) + partialTick) / (float) pkt.durationTicks();
+                if (t >= 0f && t <= 1f) LightBeam.tail(p, add, t * total, 1.0f);
+            }
+        }
+        for (int i = 1; i < n - 1; i++) {
+            LightBeam.glint(p, add, pts[i * 3], pts[i * 3 + 1], pts[i * 3 + 2], 1.0f);
+        }
+        if (total < 0.1) return;
 
         // Ghost items go last: item rendering switches buffers.
         double[] at = this.at;
@@ -97,6 +112,20 @@ public class HardlightEmitterBER implements BlockEntityRenderer<HardlightEmitter
             KeyRender.render(pkt.stack(), pose, buf, be.getLevel());
             pose.popPose();
         }
+    }
+
+    private void segment(int i) {
+        int k = i * 3;
+        LightBeam.line(pts[k], pts[k + 1], pts[k + 2], pts[k + 3], pts[k + 4], pts[k + 5], cum[i]);
+    }
+
+    /** Lights the lens and recess of an emitter at either end of the beam. */
+    private static void lightFace(PoseStack.Pose p, VertexConsumer vc, Level level, BlockPos pos, BlockPos origin) {
+        BlockState state = level.getBlockState(pos);
+        if (!(state.getBlock() instanceof HardlightEmitterBlock)) return;
+        Direction f = state.getValue(HardlightEmitterBlock.FACING);
+        LightBeam.emitterFace(p, vc, pos.getX() - origin.getX(), pos.getY() - origin.getY(), pos.getZ() - origin.getZ(),
+                f.getStepX(), f.getStepY(), f.getStepZ(), 1.0f);
     }
 
     /** Sparks shed where the beam leaves the emitter and where it lands. */

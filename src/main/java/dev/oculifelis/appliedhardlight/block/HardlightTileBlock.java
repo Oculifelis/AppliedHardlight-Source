@@ -7,7 +7,6 @@ import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.TransparentBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
@@ -23,18 +22,21 @@ public class HardlightTileBlock extends TransparentBlock {
     public static final BooleanProperty SOUTH = BlockStateProperties.SOUTH;
     public static final BooleanProperty EAST = BlockStateProperties.EAST;
     public static final BooleanProperty WEST = BlockStateProperties.WEST;
+    /** Set on cells of a projector with a color other than Fluix. Its renderer draws them, so their block model is empty. */
+    public static final BooleanProperty PAINTED = BooleanProperty.create("painted");
     private static final Map<Direction, BooleanProperty> SIDES =
             Map.of(Direction.NORTH, NORTH, Direction.SOUTH, SOUTH, Direction.EAST, EAST, Direction.WEST, WEST);
 
     public HardlightTileBlock(Properties props) {
         super(props);
         registerDefaultState(stateDefinition.any()
-                .setValue(NORTH, false).setValue(SOUTH, false).setValue(EAST, false).setValue(WEST, false));
+                .setValue(NORTH, false).setValue(SOUTH, false).setValue(EAST, false).setValue(WEST, false)
+                .setValue(PAINTED, false));
     }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(NORTH, SOUTH, EAST, WEST);
+        builder.add(NORTH, SOUTH, EAST, WEST, PAINTED);
     }
 
     /** The state for a cell at {@code pos}, joined to every walkway cell beside it. */
@@ -57,17 +59,6 @@ public class HardlightTileBlock extends TransparentBlock {
         BooleanProperty side = SIDES.get(dir);
         if (side != null) return state.setValue(side, neighborState.is(this));
         return super.updateShape(state, dir, neighborState, level, pos, neighborPos);
-    }
-
-    /**
-     * Set on the client when a bridge tile style other than CLASSIC is picked. The Bridge Projector renderer then
-     * draws the tiles in the theme color and the block model stays hidden. Always false on a dedicated server.
-     */
-    public static volatile boolean modelHidden = false;
-
-    @Override
-    protected RenderShape getRenderShape(BlockState state) {
-        return modelHidden ? RenderShape.INVISIBLE : RenderShape.MODEL;
     }
 
     @Override

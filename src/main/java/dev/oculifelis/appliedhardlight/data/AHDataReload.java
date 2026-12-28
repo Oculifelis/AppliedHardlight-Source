@@ -27,30 +27,68 @@ public final class AHDataReload {
 
     private static Map<ResourceLocation, HardlightTheme> builtInThemes() {
         Map<ResourceLocation, HardlightTheme> map = new LinkedHashMap<>();
-        for (HardlightTheme t : List.of(HardlightTheme.FLUIX, HardlightTheme.CERTUS, HardlightTheme.EMERALD,
-                HardlightTheme.AMBER, HardlightTheme.CRIMSON, HardlightTheme.PEARL)) {
-            map.put(t.id(), t);
-        }
+        map.put(HardlightTheme.DEFAULT_ID, HardlightTheme.FLUIX);
         return map;
+    }
+
+    /**
+     * Reads the color tables first, in the order of their entries, then the single theme files. A single file with the
+     * same id replaces the shades from a table and keeps its place in the order.
+     */
+    static Map<ResourceLocation, HardlightTheme> readThemes(Map<ResourceLocation, JsonElement> objects) {
+        Map<ResourceLocation, HardlightTheme> themes = new LinkedHashMap<>();
+        List<ResourceLocation> files = new ArrayList<>(objects.keySet());
+        Collections.sort(files);
+        List<ResourceLocation> singles = new ArrayList<>();
+        for (ResourceLocation file : files) {
+            if (!(objects.get(file) instanceof JsonObject obj) || !obj.has("colors")) {
+                singles.add(file);
+                continue;
+            }
+            try {
+                for (var color : GsonHelper.getAsJsonObject(obj, "colors").entrySet()) {
+                    readTheme(themes, file.withPath(color.getKey()), color.getValue());
+                }
+            } catch (Exception e) {
+                AppliedHardlightMod.LOGGER.warn("Skipping the rest of the Applied Hardlight color table {}: {}", file, e.getMessage());
+            }
+        }
+        for (ResourceLocation file : singles) readTheme(themes, file, objects.get(file));
+        themes.putIfAbsent(HardlightTheme.DEFAULT_ID, HardlightTheme.FLUIX);
+        return themes;
+    }
+
+    private static void readTheme(Map<ResourceLocation, HardlightTheme> themes, ResourceLocation id, JsonElement json) {
+        try {
+            JsonObject obj = GsonHelper.convertToJsonObject(json, "theme");
+            int glow = parseHex(GsonHelper.getAsString(obj, "glow_color", "#7A5CFF"), 0x7A5CFF);
+            int trail = parseHex(GsonHelper.getAsString(obj, "packet_trail_color", "#B388FF"), glow);
+            float speed = GsonHelper.getAsFloat(obj, "scanline_speed", 1.0f);
+            boolean shades = obj.has("dark_color");
+            int dark = shades ? parseHex(GsonHelper.getAsString(obj, "dark_color"), mix(glow, 0x000000, 0.35f)) : mix(glow, 0x000000, 0.35f);
+            int coreFallback = shades ? mix(trail, 0xFFFFFF, 0.75f) : 0xE6FFFF;
+            int core = obj.has("core_color") ? parseHex(GsonHelper.getAsString(obj, "core_color"), coreFallback) : coreFallback;
+            themes.put(id, new HardlightTheme(id, core, glow, speed, trail, dark));
+        } catch (Exception e) {
+            AppliedHardlightMod.LOGGER.warn("Skipping invalid Applied Hardlight theme {}: {}", id, e.getMessage());
+        }
+    }
+
+    /** Moves each channel of {@code from} the given part of the way to {@code to}. */
+    public static int mix(int from, int to, float part) {
+        int out = 0;
+        for (int shift = 16; shift >= 0; shift -= 8) {
+            int a = (from >> shift) & 0xFF;
+            int b = (to >> shift) & 0xFF;
+            out |= Math.round(a + (b - a) * part) << shift;
+        }
+        return out;
     }
 
     public static final SimpleJsonResourceReloadListener THEMES = new SimpleJsonResourceReloadListener(GSON, "appliedhardlight/themes") {
         @Override
         protected void apply(Map<ResourceLocation, JsonElement> objects, ResourceManager manager, ProfilerFiller profiler) {
-            Map<ResourceLocation, HardlightTheme> themes = builtInThemes();
-            for (var entry : objects.entrySet()) {
-                try {
-                    JsonObject obj = GsonHelper.convertToJsonObject(entry.getValue(), "theme");
-                    int core = parseHex(GsonHelper.getAsString(obj, "core_color", "#E6FFFF"), 0xE6FFFF);
-                    int glow = parseHex(GsonHelper.getAsString(obj, "glow_color", "#7A5CFF"), 0x7A5CFF);
-                    float speed = GsonHelper.getAsFloat(obj, "scanline_speed", 1.0f);
-                    int trail = parseHex(GsonHelper.getAsString(obj, "packet_trail_color", "#B388FF"), glow);
-                    themes.put(entry.getKey(), new HardlightTheme(entry.getKey(), core, glow, speed, trail));
-                } catch (Exception e) {
-                    AppliedHardlightMod.LOGGER.warn("Skipping invalid Applied Hardlight theme {}: {}", entry.getKey(), e.getMessage());
-                }
-            }
-            THEME_MAP = themes;
+            THEME_MAP = readThemes(objects);
         }
     };
 
@@ -120,7 +158,7 @@ public final class AHDataReload {
         return OVERRIDE_MAP.getOrDefault(key, CraftOverride.DEFAULT);
     }
 
-    /** Every loaded theme, built-in ones included, in cycle order. Sent to clients on join and reload. */
+    /** Every loaded theme in cycle order, which is also the order in the Prism Theme Card's window. Sent to clients on join and reload. */
     public static List<HardlightTheme> allThemes() {
         return List.copyOf(THEME_MAP.values());
     }

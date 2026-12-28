@@ -79,6 +79,9 @@ public class AppliedHardlightMod {
         // Clicks are handled late, so land claims and other protection have had their say first.
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOW, HardlightUpgradeMenu::onCapacityCardUse);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOW, dev.oculifelis.appliedhardlight.block.MemoryCards::onUse);
+        if (AHFeatures.PRISM_DYE_CARD.on() && AHFeatures.HARDLIGHT_BRIDGES.on()) {
+            NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOW, dev.oculifelis.appliedhardlight.block.ColorApplicatorClicks::onUse);
+        }
         if (AHFeatures.HOLO_CRAFTING.on()) {
             NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOW, dev.oculifelis.appliedhardlight.block.HoloPedestalClicks::onLeftClick);
         }
