@@ -40,6 +40,7 @@ import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
 import net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent;
 import net.neoforged.neoforge.client.event.ExtractLevelRenderStateEvent;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.event.SubmitCustomGeometryEvent;
 import org.jetbrains.annotations.Nullable;
 
@@ -54,6 +55,11 @@ public final class AHClientEvents {
         event.registerPipeline(TileLight.LINE_DEPTH_PIPELINE);
         TileLight.EVEN_PIPELINES.forEach(event::registerPipeline);
         HardlightGlow.assignShaderPackPrograms();
+    }
+
+    @SubscribeEvent
+    public static void onAfterWater(RenderLevelStageEvent.AfterTranslucentBlocks event) {
+        FrameTextures.takeWaterDepth();
     }
 
     /** Painted sign and pedestal parts are made from the block textures of the packs in use. */
@@ -92,6 +98,11 @@ public final class AHClientEvents {
                 HardlightUpgradeMenu.PRISM_THEME_CARD.get(), (menu, inventory, title) ->
                 new dev.oculifelis.appliedhardlight.client.gui.PrismThemeCardScreen(menu, inventory, title,
                         StyleManager.loadStyleDoc("/screens/appliedhardlight_prism_theme_card.json")));
+    }
+
+    @SubscribeEvent
+    public static void onModels(net.neoforged.neoforge.client.event.ModelEvent.ModifyBakingResult event) {
+        if (AHFeatures.OPTICAL_NETWORK.on()) LensCables.onModels(event);
     }
 
     @SubscribeEvent
@@ -138,7 +149,8 @@ public final class AHClientEvents {
     @SubscribeEvent
     public static void onExtractLevel(ExtractLevelRenderStateEvent event) {
         event.getRenderState().setRenderData(OrphanTiles.STATE, AHFeatures.HARDLIGHT_BRIDGES.on()
-                ? OrphanTiles.extract(event.getLevel(), event.getCamera().position()) : null);
+                ? OrphanTiles.extract(event.getLevel(), event.getCamera().position(),
+                        event.getDeltaTracker().getGameTimeDeltaPartialTick(false)) : null);
         event.getRenderState().setRenderData(LinkerPreview.STATE, extractPreview(event.getLevel(), event.getCamera()));
     }
 

@@ -246,9 +246,13 @@ public final class CraftPixels {
     }
 
     private static void pixels(Frame b, ItemPieces item, double cy, double now) {
+        float share = HardlightSparks.share();
+        if (share <= 0) return;
         for (int c = 0; c < b.start.length; c++) {
             double age = now - b.start[c];
             if (!(age > 0 && age < FLIGHT + LOCK)) continue;
+            // With fewer particles the other texels are simply there when they land
+            if (share < 1 && chance(c, 11, 4) >= share) continue;
             double x = 0.5 + item.cellX(c), y = cy + item.cellY(c), z = 0.5 + item.cellZ(c);
             if (age >= FLIGHT) { // locked: a white texel that fades into the item
                 HardlightVfx.cube(p, vc, x, y, z, PX * 0.53, c('w', (float) (1 - (age - FLIGHT) / LOCK) * 0.9f));

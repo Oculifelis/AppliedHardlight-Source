@@ -64,7 +64,12 @@ public final class HardlightGlow {
 
     /** Sends glowing shapes twice: their color, then the depth of their bright parts. */
     public static void submit(SubmitNodeCollector collector, PoseStack pose, SubmitNodeCollector.CustomGeometryRenderer shapes) {
-        collector.submitCustomGeometry(pose, HardlightVfx.GLOW, shapes);
+        submit(collector, 0, pose, shapes);
+    }
+
+    /** Select the color order without moving the depth passes. */
+    public static void submit(SubmitNodeCollector collector, int order, PoseStack pose, SubmitNodeCollector.CustomGeometryRenderer shapes) {
+        collector.order(order).submitCustomGeometry(pose, HardlightVfx.GLOW, shapes);
         collector.order(TileLight.DEPTH_ORDER).submitCustomGeometry(pose, DEPTH, shapes);
         if (TileLight.waterApart()) collector.order(TileLight.DEPTH_ORDER).submitCustomGeometry(pose, WATER_DEPTH, shapes); // see TileLight.submit
     }

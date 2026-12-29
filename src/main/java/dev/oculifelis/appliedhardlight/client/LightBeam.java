@@ -213,7 +213,7 @@ public final class LightBeam {
 
     // ------------------------------------------------------------------ state of the beam being drawn
 
-    private static double camX, camY, camZ;
+    static double camX, camY, camZ;
     private static int dark, deep, glow, line, light, pale, spark;
 
     private static final double[] POS = new double[MAX_NODES * 3];
@@ -639,7 +639,7 @@ public final class LightBeam {
     }
 
     /** The additive pass takes its strength from the color, not from the opacity. */
-    private static int additive(int rgb, float strength) {
+    static int additive(int rgb, float strength) {
         return 0xFF000000 | HardlightVfx.mix(0, rgb, Math.min(1.0f, Math.max(0.0f, strength)));
     }
 }

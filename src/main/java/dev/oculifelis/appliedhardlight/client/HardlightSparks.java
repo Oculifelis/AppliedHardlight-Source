@@ -3,7 +3,6 @@ package dev.oculifelis.appliedhardlight.client;
 import dev.oculifelis.appliedhardlight.config.AHConfig;
 import dev.oculifelis.appliedhardlight.registry.AHParticles;
 import net.minecraft.client.Minecraft;
-import net.minecraft.server.level.ParticleStatus;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.SingleQuadParticle;
 import net.minecraft.util.RandomSource;
@@ -52,12 +51,18 @@ public final class HardlightSparks {
         return true;
     }
 
-    /** 0 when sparks are off, 0.5 on decreased particles, scaled by the bloom setting. */
+    /** The part of the particles to show under the game's Particles setting: all, half or none. Read anew on every call. */
+    public static float share() {
+        return switch (Minecraft.getInstance().options.particles().get()) {
+            case ALL -> 1.0f;
+            case DECREASED -> 0.5f;
+            case MINIMAL -> 0.0f;
+        };
+    }
+
+    /** The share of sparks to spawn, scaled by the bloom setting. */
     public static float density() {
-        ParticleStatus status = Minecraft.getInstance().options.particles().get();
-        if (status == ParticleStatus.MINIMAL) return 0.0f;
-        float base = status == ParticleStatus.DECREASED ? 0.5f : 1.0f;
-        return base * AHConfig.BEAM_BLOOM_INTENSITY.get().floatValue();
+        return share() * AHConfig.BEAM_BLOOM_INTENSITY.get().floatValue();
     }
 
     public static boolean roll(float chance) {
