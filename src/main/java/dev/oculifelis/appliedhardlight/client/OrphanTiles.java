@@ -43,7 +43,7 @@ public final class OrphanTiles {
     static final ContextKey<State> STATE = new ContextKey<>(AppliedHardlightMod.id("orphan_tiles"));
 
     /** What one frame draws. The section map is replaced on each scan, never changed. */
-    record State(Map<Long, Cells> sections, BridgeTiles.Skin skin, BridgeTiles.Skin paneSkin, long now, Vec3 cam) {}
+    record State(Map<Long, Cells> sections, BridgeTiles.Skin skin, BridgeTiles.Skin paneSkin, double loopTime, Vec3 cam) {}
 
     private static Map<Long, Cells> bySection = Map.of();
     private static final BridgeTiles SKINS = new BridgeTiles();
@@ -55,7 +55,7 @@ public final class OrphanTiles {
     private OrphanTiles() {}
 
     @Nullable
-    static State extract(ClientLevel level, Vec3 cam) {
+    static State extract(ClientLevel level, Vec3 cam, float partialTick) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) {
             bySection = Map.of();
@@ -71,7 +71,8 @@ public final class OrphanTiles {
         if (bySection.isEmpty()) return null;
         BridgeTiles.Skin skin = SKINS.skin(BridgeTileStyle.CLASSIC, HardlightTheme.DEFAULT_ID);
         BridgeTiles.Skin paneSkin = SKINS.paneSkin(HardlightTheme.DEFAULT_ID);
-        return skin == null || paneSkin == null ? null : new State(bySection, skin, paneSkin, now, cam);
+        return skin == null || paneSkin == null ? null : new State(bySection, skin, paneSkin,
+                BridgeTiles.loopTime(now, partialTick), cam);
     }
 
     static void submit(PoseStack pose, SubmitNodeCollector collector, State s) {
@@ -91,12 +92,12 @@ public final class OrphanTiles {
         pose.translate(ox - cam.x, oy - cam.y, oz - cam.z);
         double cx = cam.x - ox, cy = cam.y - oy, cz = cam.z - oz;
         switch (part) {
-            case FLOOR -> TileLight.submitEven(collector, pose, s.skin().floor(),
-                    color -> (p, vc) -> BridgeTiles.drawFloors(p, vc, cells.tiles(), s.skin(), s.now(), cx, cy, cz, color));
+            case FLOOR -> TileLight.submitEven(collector, pose, s.skin().floor(), null,
+                    color -> (p, vc) -> BridgeTiles.drawFloors(p, vc, cells.tiles(), s.skin(), s.loopTime(), cx, cy, cz, color));
             case RIM -> collector.submitCustomGeometry(pose, RenderTypes.entityTranslucent(s.skin().rim()),
                     (p, vc) -> BridgeTiles.drawRims(p, vc, cells.tiles(), cx, cy, cz));
-            case PANE -> TileLight.submit(collector, pose, s.paneSkin().floor(),
-                    (p, vc) -> BarrierPanes.draw(p, vc, cells.panes(), s.paneSkin(), s.now(), cx, cy, cz));
+            case PANE -> TileLight.submitPane(collector, pose, s.paneSkin().floor(),
+                    (p, vc) -> BarrierPanes.draw(p, vc, cells.panes(), s.paneSkin(), s.loopTime(), cx, cy, cz));
         }
         pose.popPose();
     }

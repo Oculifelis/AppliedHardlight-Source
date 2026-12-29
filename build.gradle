@@ -190,7 +190,9 @@ repositories {
     }
 }
 dependencies {
-    runtimeOnly "com.fundamentum:fundamentum-neoforge:${providers.gradleProperty('fundamentumRun').getOrElse('26.4.1-2.8.0.3')}"
-    // Fundamentum requires Curios, and its 26.4.1 pom doesn't bring it
-    runtimeOnly "top.theillusivec4.curios:curios-neoforge:18.0.0-beta.2+26.4"
+    if (providers.gradleProperty('withFundamentum').getOrElse('false').toBoolean()) {
+        runtimeOnly "com.fundamentum:fundamentum-neoforge:${providers.gradleProperty('fundamentumRun').getOrElse('26.4.1-2.8.0.3')}"
+        // Fundamentum requires Curios, and its 26.4.1 pom doesn't bring it
+        runtimeOnly "top.theillusivec4.curios:curios-neoforge:18.0.0-beta.2+26.4"
+    }
 }

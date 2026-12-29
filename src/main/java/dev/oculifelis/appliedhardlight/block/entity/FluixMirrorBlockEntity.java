@@ -128,10 +128,10 @@ public class FluixMirrorBlockEntity extends BlockEntity implements IColorableBlo
         super.loadAdditional(input);
         nextTargetPos = input.read("NextTarget", BlockPos.CODEC).orElse(null);
         input.getString("ThemeId").ifPresent(s -> {
-            Identifier parsed = Identifier.tryParse(s);
+            Identifier parsed = AHDataReload.savedThemeId(Identifier.tryParse(s));
             if (parsed != null) themeId = parsed;
         });
-        litThemeId = input.getString("LitThemeId").map(Identifier::tryParse).orElse(null);
+        litThemeId = input.getString("LitThemeId").map(Identifier::tryParse).map(AHDataReload::savedThemeId).orElse(null);
         litUntil = input.getLongOr("LitUntil", 0L);
         recomputeAngles();
     }

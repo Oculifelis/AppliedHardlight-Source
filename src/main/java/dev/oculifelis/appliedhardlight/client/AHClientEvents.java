@@ -64,6 +64,7 @@ public final class AHClientEvents {
     public static void onRegisterPipelines(RegisterRenderPipelinesEvent event) {
         event.registerStaticPipeline(SoftBeam.CORE_PIPELINE, RenderPassLayouts.COLOR_DEPTH);
         event.registerStaticPipeline(TileLight.FIELD_PIPELINE, RenderPassLayouts.COLOR_DEPTH);
+        event.registerStaticPipeline(TileLight.EVEN_WEIGHT_PIPELINE, RenderPassLayouts.OIT_ACCUMULATE_SUBPASS);
         event.registerStaticPipeline(TileLight.LINE_DEPTH_PIPELINE, RenderPassLayouts.COLOR_DEPTH);
         for (RenderPipeline even : TileLight.EVEN_PIPELINES) event.registerStaticPipeline(even, RenderPassLayouts.COLOR_DEPTH);
         event.registerDynamicPipelines((registrar, context) -> registrar.registerVariant(HardlightGlow.VARIANT, HardlightGlow::pipeline));
@@ -99,6 +100,11 @@ public final class AHClientEvents {
         MenuScreens.ScreenConstructor<M, S> constructor = (menu, inventory, title) -> factory.create(menu, inventory, title,
                 StyleManager.loadStyleDoc("/screens/appliedhardlight_" + style + ".json"));
         helper.register(type.getId(), constructor);
+    }
+
+    @SubscribeEvent
+    public static void onModels(net.neoforged.neoforge.client.event.ModelEvent.ModifyBakingResult event) {
+        if (AHFeatures.OPTICAL_NETWORK.on()) LensCables.onModels(event);
     }
 
     private static void registerRenderers(RegisterEvent.RegisterHelper<BlockEntityRendererProvider<?, ?>> helper) {
@@ -140,7 +146,8 @@ public final class AHClientEvents {
     @SubscribeEvent
     public static void onExtractLevel(ExtractLevelRenderStateEvent event) {
         event.getRenderState().setRenderData(OrphanTiles.STATE, AHFeatures.HARDLIGHT_BRIDGES.on()
-                ? OrphanTiles.extract(event.getLevel(), event.getCamera().position()) : null);
+                ? OrphanTiles.extract(event.getLevel(), event.getCamera().position(),
+                        event.getDeltaTracker().getGameTimeDeltaPartialTick(false)) : null);
         event.getRenderState().setRenderData(LinkerPreview.STATE, extractPreview(event.getLevel(), event.getCamera()));
     }
 

@@ -3,12 +3,12 @@
   "textures": {
     "particle": "appliedhardlight:block/bridge_projector_side",
     "side": "appliedhardlight:block/bridge_projector_side",
-    "top": "appliedhardlight:block/sky_chassis_top",
+    "top": "appliedhardlight:block/bridge_projector_top",
     "front": "appliedhardlight:block/bridge_projector_front",
     "wall": "appliedhardlight:block/dark_trim",
     "trim": "appliedhardlight:block/quartz_trim",
     "slit": "appliedhardlight:block/bridge_projector_slit",
-    "indicator": "appliedhardlight:block/sky_chassis_top"
+    "indicator": "appliedhardlight:block/bridge_projector_top"
   },
   "elements": [
     {

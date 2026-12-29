@@ -21,8 +21,11 @@ final class TileTint {
             brightness(HardlightTheme.FLUIX.darkColor()), brightness(HardlightTheme.FLUIX.glowColor()),
             brightness(HardlightTheme.FLUIX.packetTrailColor()), brightness(HardlightTheme.FLUIX.coreColor())};
 
-    /** The same four steps for the classic field, whose two tones stand for the glow and the trail of its color. */
-    static final float[] CLASSIC_STEPS = {96.0f, 160.4f, 201.0f, 247.5f};
+    /**
+     * Classic floor brightnesses are 110.173 and 183.832, and the rim is 218.973. Keep each at its
+     * original fraction between shades so painted tiles retain the same RGB, including the lighter rim.
+     */
+    static final float[] CLASSIC_STEPS = {96.0f, 110.01933f, 183.4213f, 232.89767f};
 
     /**
      * Registers a recolored copy of one texture. The same name replaces the texture made before.

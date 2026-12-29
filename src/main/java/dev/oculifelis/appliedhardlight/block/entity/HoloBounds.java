@@ -22,11 +22,10 @@ public final class HoloBounds {
     public static final double PEDESTAL_LABEL_Y = 1.72;
     public static final float PEDESTAL_LABEL_SCALE = 0.018f;
 
-    public static final double LENS_RING_START = 0.44;
-    public static final double LENS_RING_GROWTH = 0.56;
+    /** How far the edge of a flying pixel gets from the middle of the lens: 16.1 pixels, and 0.6 for half its size. */
+    public static final double LENS_PIXEL_REACH = 16.7 / 16.0;
 
-    public static final double MIRROR_CRYSTAL_Y = 1.0425;
-    public static final double MIRROR_CRYSTAL_HALF = 0.20;
+    public static final double MIRROR_RING_Y = 1.0425;
     public static final double MIRROR_RING = 0.30;
 
     private HoloBounds() {}
@@ -46,12 +45,12 @@ public final class HoloBounds {
         return new AABB(pos).inflate(1.5, 1.0, 1.5);
     }
 
-    /** The pulse ring spreads past the block. */
+    /** The pixels of the pulse fly past the block. */
     public static AABB lens(BlockPos pos) {
-        return new AABB(pos).inflate(0.5);
+        return new AABB(pos).inflate(0.6);
     }
 
-    /** The crystal floats above the mirror. */
+    /** The optional ring floats above the mirror. */
     public static AABB mirror(BlockPos pos) {
         return new AABB(pos).inflate(0.5);
     }
