@@ -1,6 +1,7 @@
 package dev.oculifelis.appliedhardlight.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -9,6 +10,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -18,7 +20,7 @@ import net.minecraft.world.phys.Vec3;
  * picture of the water. The rims are drawn with the projector only.
  */
 public final class LateFloors {
-    private record Floor(List<BridgeTiles.Tile> tiles, BridgeTiles.Skin skin, long now) {}
+    private record Floor(List<BridgeTiles.Tile> tiles, BridgeTiles.Skin skin, double loopTime, Direction lens) {}
 
     private static final Map<BlockPos, Floor> FLOORS = new HashMap<>();
 
@@ -38,8 +40,8 @@ public final class LateFloors {
     }
 
     /** Keeps a floor for this frame. A shader pack's shadow pass asks a second time, which changes nothing. */
-    public static void add(BlockPos projector, List<BridgeTiles.Tile> tiles, BridgeTiles.Skin skin, long now) {
-        FLOORS.put(projector.immutable(), new Floor(tiles, skin, now));
+    public static void add(BlockPos projector, List<BridgeTiles.Tile> tiles, BridgeTiles.Skin skin, double loopTime, Direction lens) {
+        FLOORS.put(projector.immutable(), new Floor(tiles, skin, loopTime, lens));
     }
 
     /** Before water, after the depth of every line, so lines in front of a floor count as solid. */
@@ -49,6 +51,14 @@ public final class LateFloors {
         buf.endLastBatch();
         all(pose, buf, cam, s -> TileLight.CLEAR, BridgeTiles.WHITE);
         all(pose, buf, cam, s -> TileLight.IN_SIGHT, BridgeTiles.WHITE);
+        VertexConsumer lens = buf.getBuffer(TileLight.LENS);
+        FLOORS.forEach((pos, f) -> {
+            pose.pushPose();
+            pose.translate(pos.getX() - cam.x, pos.getY() - cam.y, pos.getZ() - cam.z);
+            BridgeTiles.lens(pose.last(), lens, f.lens());
+            pose.popPose();
+        });
+        buf.endBatch(TileLight.LENS);
     }
 
     /** After water, ice and stained glass. */
@@ -58,8 +68,7 @@ public final class LateFloors {
         } else {
             all(pose, buf, cam, s -> TileLight.field(s.floor()), HALF);
             if (marked) {
-                all(pose, buf, cam, s -> TileLight.SHARPEN, BridgeTiles.WHITE);
-                all(pose, buf, cam, s -> TileLight.SHARPEN, BridgeTiles.WHITE);
+                for (int i = 0; i < 8; i++) all(pose, buf, cam, s -> TileLight.SHARPEN, BridgeTiles.WHITE);
                 all(pose, buf, cam, s -> TileLight.WEAKEN, KEEP);
                 all(pose, buf, cam, s -> TileLight.behind(s.floor()), BridgeTiles.WHITE);
                 all(pose, buf, cam, s -> TileLight.CLEAR, BridgeTiles.WHITE);
@@ -78,7 +87,7 @@ public final class LateFloors {
             RenderType type = pass.apply(f.skin());
             pose.pushPose();
             pose.translate(pos.getX() - cam.x, pos.getY() - cam.y, pos.getZ() - cam.z);
-            BridgeTiles.drawFloors(pose.last(), buf.getBuffer(type), f.tiles(), f.skin(), f.now(),
+            BridgeTiles.drawFloors(pose.last(), buf.getBuffer(type), f.tiles(), f.skin(), f.loopTime(),
                     cam.x - pos.getX(), cam.y - pos.getY(), cam.z - pos.getZ(), color);
             pose.popPose();
             buf.endBatch(type);

@@ -31,14 +31,15 @@ import org.jetbrains.annotations.Nullable;
  * Draws hardlight bridge tiles in a picked pattern and the projector's theme color. Mirrors the tile block model
  * (floor cube, rim strips on open sides, corner posts) so the look only changes in its textures.
  * Textures: {@code assets/<theme ns>/textures/bridge_tile/<style>/<theme path>.png} (a vertical strip of square
- * frames, 3 ticks each) and {@code <theme path>_rim.png} (row 0 is the edge strip, column 0 the corner post).
+ * frames that together last 24 ticks) and {@code <theme path>_rim.png} (row 0 is the edge strip, column 0 the corner post).
  * A theme without its own files gets the default theme's, recolored to its shades. The classic field uses the block
  * model's own textures that way. One instance per renderer, so a resource reload (which rebuilds renderers) clears
  * the cache.
  */
 public final class BridgeTiles {
     public static final int WHITE = 0xFFFFFFFF;
-    private static final int FRAME_TICKS = 3;
+    /** Every strip plays once in this many ticks, however many frames it has. */
+    private static final int LOOP_TICKS = 24;
     private static final float PX = 1.0f / 16.0f;
     private static final float E = 0.01f * PX;
     private static final int LIGHT = LightTexture.FULL_BRIGHT;
@@ -278,16 +279,21 @@ public final class BridgeTiles {
         }
     }
 
-    /** The animation frame at this time. */
-    static int frame(Skin skin, long gameTime) {
-        return (int) ((gameTime / FRAME_TICKS) % Math.max(1, skin.frames()));
+    /** Animation time in ticks, 0 up to {@link #LOOP_TICKS}. The partial tick lets strips of more than 24 frames show them all. */
+    public static double loopTime(long gameTime, float partialTick) {
+        return Math.floorMod(gameTime, LOOP_TICKS) + Math.max(0.0, Math.min(0.999, partialTick));
+    }
+
+    /** The animation frame at a {@link #loopTime}. */
+    static int frame(Skin skin, double loopTime) {
+        return (int) (loopTime * Math.max(1, skin.frames()) / LOOP_TICKS);
     }
 
     /** Animated floor cubes. Camera is relative to the projector block origin. */
-    public static void drawFloors(PoseStack.Pose p, VertexConsumer vc, List<Tile> tiles, Skin skin, long gameTime,
+    public static void drawFloors(PoseStack.Pose p, VertexConsumer vc, List<Tile> tiles, Skin skin, double loopTime,
                                   double camX, double camY, double camZ, int color) {
         float vs = 1.0f / Math.max(1, skin.frames());
-        float v0 = frame(skin, gameTime) * vs;
+        float v0 = frame(skin, loopTime) * vs;
         for (Tile t : tiles) {
             for (Direction d : Direction.values()) {
                 face(p, vc, t, 0, d, 0, 0, 0, 1, 1, 1, 0, v0, 1, v0 + vs, camX, camY, camZ, color);
@@ -349,6 +355,12 @@ public final class BridgeTiles {
     }
 
     /** Corners of one box side, TL, BL, BR, TR as seen from outside. */
+    /** The front face of the projector whose tiles these are, a hair in front of the block's own. */
+    static void lens(PoseStack.Pose p, VertexConsumer vc, Direction facing) {
+        float[] c = corners(facing, -0.002f, -0.002f, -0.002f, 1.002f, 1.002f, 1.002f);
+        HardlightVfx.quad(p, vc, c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7], c[8], c[9], c[10], c[11], WHITE);
+    }
+
     static float[] corners(Direction dir, float x0, float y0, float z0, float x1, float y1, float z1) {
         return switch (dir) {
             case UP -> new float[]{x0, y1, z0, x0, y1, z1, x1, y1, z1, x1, y1, z0};

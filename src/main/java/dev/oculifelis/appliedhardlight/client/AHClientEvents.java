@@ -83,6 +83,11 @@ public final class AHClientEvents {
     }
 
     @SubscribeEvent
+    public static void onModels(net.neoforged.neoforge.client.event.ModelEvent.ModifyBakingResult event) {
+        if (AHFeatures.OPTICAL_NETWORK.on()) LensCables.onModels(event);
+    }
+
+    @SubscribeEvent
     public static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
         if (AHFeatures.OPTICAL_NETWORK.on()) {
             event.registerBlockEntityRenderer(AHBlockEntities.HARDLIGHT_EMITTER.get(), HardlightEmitterBER::new);
@@ -124,7 +129,8 @@ public final class AHClientEvents {
     private static void onRenderWorldLast(RenderLevelStageEvent event) {
         Minecraft mc = Minecraft.getInstance();
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES && AHFeatures.HARDLIGHT_BRIDGES.on()) {
-            OrphanTiles.render(event.getPoseStack(), mc.renderBuffers().bufferSource(), event.getCamera().getPosition());
+            OrphanTiles.render(event.getPoseStack(), mc.renderBuffers().bufferSource(), event.getCamera().getPosition(),
+                    event.getPartialTick().getGameTimeDeltaPartialTick(false));
             LateFloors.mark(event.getPoseStack(), mc.renderBuffers().bufferSource(), event.getCamera().getPosition());
         }
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) return;

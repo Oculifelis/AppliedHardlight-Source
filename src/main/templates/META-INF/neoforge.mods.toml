@@ -37,8 +37,15 @@ ordering="AFTER"
 side="BOTH"
 
 [[dependencies.${mod_id}]]
-modId="fundamentum"
+modId="guideme"
 type="required"
+versionRange="[21.1.1,)"
+ordering="AFTER"
+side="BOTH"
+
+[[dependencies.${mod_id}]]
+modId="fundamentum"
+type="optional"
 versionRange="[2.4.0,)"
 ordering="AFTER"
 side="BOTH"

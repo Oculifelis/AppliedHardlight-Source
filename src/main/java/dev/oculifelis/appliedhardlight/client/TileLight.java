@@ -80,7 +80,9 @@ public final class TileLight {
     private static final ResourceLocation BLANK = ResourceLocation.fromNamespaceAndPath(AppliedHardlightMod.MOD_ID, "textures/effect/hardlight_white.png");
     static final RenderType CLEAR = even("clear", BLANK, SourceFactor.ONE, DestFactor.ZERO, GL11.GL_ALWAYS, true);
     static final RenderType IN_SIGHT = even("in_sight", BLANK, SourceFactor.ZERO, DestFactor.ZERO, GL11.GL_LEQUAL, true);
-    /** Squares the mark, which brings it back toward 0 behind water and glass and leaves 1 alone. */
+    /** Takes the projector's own face out again. The fill of its bridge starts right behind the lens. */
+    static final RenderType LENS = even("lens", BLANK, SourceFactor.ONE, DestFactor.ZERO, GL11.GL_LEQUAL, true);
+    /** Squares the mark, which brings it back toward 0 behind water and glass and leaves 1 alone. Each water surface on the way pushes it toward 1; eight times over, 0.99 falls to 0.08. */
     static final RenderType SHARPEN = even("sharpen", BLANK, SourceFactor.ZERO, DestFactor.DST_ALPHA, GL11.GL_GREATER, true);
     /** Raises the mark to the alpha of the vertex color. */
     static final RenderType WEAKEN = even("weaken", BLANK, SourceFactor.ONE, DestFactor.ONE_MINUS_SRC_ALPHA, GL11.GL_GREATER, true);

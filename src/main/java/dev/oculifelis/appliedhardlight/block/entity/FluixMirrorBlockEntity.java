@@ -141,10 +141,10 @@ public class FluixMirrorBlockEntity extends BlockEntity implements IColorableBlo
         super.loadAdditional(tag, registries);
         nextTargetPos = tag.contains("NextTarget") ? NbtUtils.readBlockPos(tag, "NextTarget").orElse(null) : null;
         if (tag.contains("ThemeId")) {
-            ResourceLocation parsed = ResourceLocation.tryParse(tag.getString("ThemeId"));
+            ResourceLocation parsed = AHDataReload.savedThemeId(ResourceLocation.tryParse(tag.getString("ThemeId")));
             if (parsed != null) themeId = parsed;
         }
-        litThemeId = tag.contains("LitThemeId") ? ResourceLocation.tryParse(tag.getString("LitThemeId")) : null;
+        litThemeId = tag.contains("LitThemeId") ? AHDataReload.savedThemeId(ResourceLocation.tryParse(tag.getString("LitThemeId"))) : null;
         litUntil = tag.getLong("LitUntil");
         recomputeAngles();
     }
