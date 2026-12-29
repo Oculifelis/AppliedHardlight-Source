@@ -7,8 +7,11 @@ import dev.oculifelis.appliedhardlight.block.entity.BridgeProjectorBlockEntity;
 import dev.oculifelis.appliedhardlight.client.BarrierPanes;
 import dev.oculifelis.appliedhardlight.client.BridgeTiles;
 import dev.oculifelis.appliedhardlight.client.HardlightSparks;
+import dev.oculifelis.appliedhardlight.client.HardlightGlow;
 import dev.oculifelis.appliedhardlight.client.HardlightVfx;
+import dev.oculifelis.appliedhardlight.client.NearRails;
 import dev.oculifelis.appliedhardlight.client.LightBeam;
+import dev.oculifelis.appliedhardlight.client.LightFan;
 import dev.oculifelis.appliedhardlight.client.SoftBeam;
 import dev.oculifelis.appliedhardlight.client.TileLight;
 import dev.oculifelis.appliedhardlight.config.BridgeTileStyle;
@@ -121,21 +124,33 @@ public class BridgeProjectorBER implements BlockEntityRenderer<BridgeProjectorBl
         BridgeProjectorBlockEntity.Status st = s.status;
 
         if (st == BridgeProjectorBlockEntity.Status.ACTIVE && span == 0) {
+            // Barriers and room seals have no bridge tiles, so light fans out of the slit instead.
             double cx = s.camX, cy = s.camY, cz = s.camZ;
+            double fanTime = time * theme.scanlineSpeed();
             HardlightVfx.submitGlow(collector, 0, pose, (p, vc) -> {
-                stub(p, facing, theme, cx, cy, cz);
-                LightBeam.body(p, vc, 0.5, 0.9f, time * theme.scanlineSpeed());
+                LightBeam.camera(cx, cy, cz, p);
+                LightBeam.colors(theme);
+                LightFan.glow(p, vc, facing, fanTime);
             });
-            collector.order(1).submitCustomGeometry(pose, SoftBeam.ADD, (p, vc) -> {
-                stub(p, facing, theme, cx, cy, cz);
-                LightBeam.halo(p, vc, 0.5, 0.9f);
+            collector.order(1).submitCustomGeometry(pose, SoftBeam.ADD, (p, add) -> {
+                LightBeam.camera(cx, cy, cz, p);
+                LightBeam.colors(theme);
+                LightFan.light(p, add, facing, fanTime);
             });
         }
         if (span > 0) {
             // Pattern color draws at 0 and rims at 0 or 1. Finish the rails and sweep before line depth.
-            boolean white = !s.preview && !s.evenFloor && !TileLight.sortsByDistance(collector);
-            HardlightVfx.submitGlow(collector, white ? 2 : 0, pose,
-                    (p, vc) -> drawWalkway(p, vc, facing, s.side, halfWidth, span, theme, time, s.sinceMove, white));
+            boolean white = !s.preview && !s.evenFloor;
+            // Improved Transparency ignores the order. Solid rails are drawn first there and keep their white.
+            boolean solid = white && TileLight.sortsByDistance(collector);
+            // The tiles tell whether the bridge has gaps.
+            NearRails near = solid && s.tiles.size() == span * (2 * halfWidth + 1)
+                    ? new NearRails(facing, s.side, halfWidth, span, s.camX, s.camY, s.camZ) : null;
+            Bars bars = near == null ? HardlightVfx::bar : near::bar;
+            if (solid) collector.submitCustomGeometry(pose, HardlightGlow.SOLID,
+                    (p, vc) -> drawWalkway(p, vc, facing, s.side, halfWidth, span, theme, time, s.sinceMove, true, true, bars));
+            else HardlightVfx.submitGlow(collector, white ? 2 : 0, pose,
+                    (p, vc) -> drawWalkway(p, vc, facing, s.side, halfWidth, span, theme, time, s.sinceMove, white, false, bars));
         }
 
         // Tiles in the projector's own pattern and theme color. Unpainted ones show the block model.
@@ -163,18 +178,16 @@ public class BridgeProjectorBER implements BlockEntityRenderer<BridgeProjectorBl
         }
     }
 
-    /** The short beam of a projector that has power but no bridge. */
-    private static void stub(PoseStack.Pose p, Direction facing, HardlightTheme theme, double camX, double camY, double camZ) {
-        double fx = facing.getStepX(), fy = facing.getStepY(), fz = facing.getStepZ();
-        double frontX = 0.5 + fx * 0.54, frontY = 0.5 + fy * 0.54, frontZ = 0.5 + fz * 0.54;
-        LightBeam.camera(camX, camY, camZ, p);
-        LightBeam.colors(theme);
-        LightBeam.line(frontX, frontY, frontZ, frontX + fx * 0.45, frontY + fy * 0.45, frontZ + fz * 0.45, 0.0);
+    /** Draws one bar. */
+    private interface Bars {
+        void bar(PoseStack.Pose p, VertexConsumer vc, double ax, double ay, double az,
+                 double bx, double by, double bz, double half, int argb);
     }
 
     /** Edge rails along the projected walkway, a sweeping frame and an end frame. */
     private static void drawWalkway(PoseStack.Pose p, VertexConsumer vc, Direction facing, Direction sideDir, int halfWidth,
-                                    int span, HardlightTheme theme, double time, double sinceMove, boolean white) {
+                                    int span, HardlightTheme theme, double time, double sinceMove, boolean white,
+                                    boolean solid, Bars bars) {
         double fx = facing.getStepX(), fy = facing.getStepY(), fz = facing.getStepZ();
         double sx = sideDir.getStepX(), sy = sideDir.getStepY(), sz = sideDir.getStepZ();
         // third axis completes the frame
@@ -190,30 +203,30 @@ public class BridgeProjectorBER implements BlockEntityRenderer<BridgeProjectorBl
         for (int c = 0; c < 4; c++) {
             double ow = corner[c * 2], ou = corner[c * 2 + 1];
             double ox = 0.5 + sx * ow + ux * ou, oy = 0.5 + sy * ow + uy * ou, oz = 0.5 + sz * ow + uz * ou;
-            HardlightVfx.bar(p, vc, ox + fx * startD, oy + fy * startD, oz + fz * startD,
+            bars.bar(p, vc, ox + fx * startD, oy + fy * startD, oz + fz * startD,
                     ox + fx * endD, oy + fy * endD, oz + fz * endD, t, rail);
         }
 
         // While the bridge extends or retracts the frame waits on the tip; once it stops, the sweep starts again.
         double sweep = sinceMove < 0 ? endD : startD + ((sinceMove * 0.12 * theme.scanlineSpeed()) % (endD - startD));
         frame(p, vc, fx, fy, fz, sx, sy, sz, ux, uy, uz, sweep, hw, hu, t,
-                white ? 0xFFFFFFFF : HardlightVfx.rgba(HardlightVfx.whiten(theme.coreColor(), 0.5f), 0.75f));
+                white ? 0xFFFFFFFF : HardlightVfx.rgba(HardlightVfx.whiten(theme.coreColor(), 0.5f), 0.75f), bars);
         frame(p, vc, fx, fy, fz, sx, sy, sz, ux, uy, uz, endD, hw, hu, t * 1.4,
-                HardlightVfx.rgba(HardlightVfx.whiten(theme.glowColor(), 0.3f), 0.95f));
+                HardlightVfx.rgba(HardlightVfx.whiten(theme.glowColor(), 0.3f), solid ? 1.0f : 0.95f), bars);
     }
 
     private static void frame(PoseStack.Pose p, VertexConsumer vc, double fx, double fy, double fz,
                               double sx, double sy, double sz, double ux, double uy, double uz,
-                              double d, double hw, double hu, double t, int col) {
+                              double d, double hw, double hu, double t, int col, Bars bars) {
         double cx = 0.5 + fx * d, cy = 0.5 + fy * d, cz = 0.5 + fz * d;
         double ax = cx - sx * hw - ux * hu, ay = cy - sy * hw - uy * hu, az = cz - sz * hw - uz * hu;
         double bx = cx + sx * hw - ux * hu, by = cy + sy * hw - uy * hu, bz = cz + sz * hw - uz * hu;
         double ex = cx + sx * hw + ux * hu, ey = cy + sy * hw + uy * hu, ez = cz + sz * hw + uz * hu;
         double gx = cx - sx * hw + ux * hu, gy = cy - sy * hw + uy * hu, gz = cz - sz * hw + uz * hu;
-        HardlightVfx.bar(p, vc, ax, ay, az, bx, by, bz, t, col);
-        HardlightVfx.bar(p, vc, bx, by, bz, ex, ey, ez, t, col);
-        HardlightVfx.bar(p, vc, ex, ey, ez, gx, gy, gz, t, col);
-        HardlightVfx.bar(p, vc, gx, gy, gz, ax, ay, az, t, col);
+        bars.bar(p, vc, ax, ay, az, bx, by, bz, t, col);
+        bars.bar(p, vc, bx, by, bz, ex, ey, ez, t, col);
+        bars.bar(p, vc, ex, ey, ez, gx, gy, gz, t, col);
+        bars.bar(p, vc, gx, gy, gz, ax, ay, az, t, col);
     }
 
     /** Ticks since the bridge stopped moving, or -1 while it still extends or retracts. */

@@ -93,6 +93,72 @@ final class BuildTests {
                 what + ": the arrow should be stopped, it is at " + at);
     }
 
+    static void placedBlockCutsBarrierAndBridge(GameTestHelper helper) {
+        // A block put into standing light must leave the same cells as light that grew with the block already there.
+        // Each wall is 3 wide along X and 3 high under a stone cap: barriers at z 2, bridges at z 8.
+        BlockPos[] late = {new BlockPos(3, 2, 2), new BlockPos(3, 2, 8)};
+        BlockPos[] fresh = {new BlockPos(8, 2, 2), new BlockPos(8, 2, 8)};
+        BlockState stone = Blocks.STONE.defaultBlockState();
+        for (int i = 0; i < 2; i++) {
+            for (BlockPos p : List.of(late[i], fresh[i])) {
+                helper.setBlock(p.below(), AEBlocks.CREATIVE_ENERGY_CELL.block().defaultBlockState());
+                helper.setBlock(p, AHBlocks.BRIDGE_PROJECTOR.get().defaultBlockState().setValue(BridgeProjectorBlock.FACING, Direction.UP));
+                helper.setBlock(p.above(4), stone);
+            }
+            helper.setBlock(fresh[i].offset(1, 1, 0), stone);
+            helper.setBlock(fresh[i].above(2), stone);
+        }
+        helper.runAfterDelay(5, () -> {
+            for (int i = 0; i < 2; i++) {
+                for (BlockPos p : List.of(late[i], fresh[i])) {
+                    BridgeProjectorBlockEntity be = projector(helper, p);
+                    helper.assertTrue(be.getUpgrades().insertItem(0, AEItems.CAPACITY_CARD.stack(), false).isEmpty(), "A Capacity Card should fit");
+                    if (i == 0) be.setMode(BridgeProjectorBlockEntity.Mode.BARRIER);
+                }
+            }
+        });
+        helper.runAfterDelay(50, () -> {
+            for (BlockPos p : late) {
+                BridgeProjectorBlockEntity be = projector(helper, p);
+                helper.assertTrue(be.getProjectedCount() == 9, be.getMode() + ": expected 9 cells, got " + be.getProjectedCells());
+                helper.setBlock(p.offset(1, 1, 0), stone);
+            }
+        });
+        helper.runAfterDelay(80, () -> {
+            for (BlockPos p : late) {
+                BridgeProjectorBlockEntity be = projector(helper, p);
+                helper.assertTrue(be.getProjectedCount() == 8, be.getMode() + ": a block at the side should take only its own cell, left "
+                        + be.getProjectedCells());
+                helper.setBlock(p.above(2), stone);
+            }
+        });
+        helper.runAfterDelay(110, () -> {
+            for (int i = 0; i < 2; i++) {
+                BridgeProjectorBlockEntity cut = projector(helper, late[i]), grown = projector(helper, fresh[i]);
+                String what = cut.getMode() + " cut by a block";
+                helper.assertTrue(cut.getProjectedCount() == 2 && grown.getProjectedCount() == 2, what + ": expected 2 cells, got "
+                        + cut.getProjectedCells() + ", and " + grown.getProjectedCells() + " with the block there first");
+                helper.assertTrue(cut.getStatus() == grown.getStatus(), what + ": status " + cut.getStatus() + ", not " + grown.getStatus());
+                for (int x = -1; x <= 1; x++) {
+                    for (int y = 1; y <= 4; y++) {
+                        BlockState have = helper.getBlockState(late[i].offset(x, y, 0)), want = helper.getBlockState(fresh[i].offset(x, y, 0));
+                        helper.assertTrue(have == want, what + ": found " + have + " at " + x + "," + y + ", not " + want);
+                    }
+                }
+                helper.setBlock(late[i].offset(1, 1, 0), Blocks.AIR.defaultBlockState());
+                helper.setBlock(late[i].above(2), Blocks.AIR.defaultBlockState());
+            }
+        });
+        helper.runAfterDelay(150, () -> {
+            for (BlockPos p : late) {
+                BridgeProjectorBlockEntity be = projector(helper, p);
+                helper.assertTrue(be.getProjectedCount() == 9, be.getMode() + ": the light should grow back once the blocks are gone, got "
+                        + be.getProjectedCells());
+            }
+            helper.succeed();
+        });
+    }
+
     static void projectorBarrierStandingWall(GameTestHelper helper) {
         Entity[] shot = new Entity[1];
         // Facing up, one Capacity Card: a wall 3 wide along X and 3 high (a stone cap stops it), panes facing Z.

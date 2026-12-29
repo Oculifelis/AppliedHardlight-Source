@@ -63,6 +63,7 @@ public final class AHClientEvents {
     @SubscribeEvent
     public static void onRegisterPipelines(RegisterRenderPipelinesEvent event) {
         event.registerStaticPipeline(SoftBeam.CORE_PIPELINE, RenderPassLayouts.COLOR_DEPTH);
+        event.registerStaticPipeline(HardlightGlow.SOLID_PIPELINE, RenderPassLayouts.COLOR_DEPTH);
         event.registerStaticPipeline(TileLight.FIELD_PIPELINE, RenderPassLayouts.COLOR_DEPTH);
         event.registerStaticPipeline(TileLight.EVEN_WEIGHT_PIPELINE, RenderPassLayouts.OIT_ACCUMULATE_SUBPASS);
         event.registerStaticPipeline(TileLight.LINE_DEPTH_PIPELINE, RenderPassLayouts.COLOR_DEPTH);

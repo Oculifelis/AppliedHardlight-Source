@@ -652,16 +652,18 @@ public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE implem
         return false;
     }
 
-    /** Puts standing cells right again, and takes back those the owner may not have. */
+    /** Puts standing cells right again, and takes back those the owner may not have or a block now fills. */
     private void checkTiles(ServerLevel level) {
         Set<BlockPos> lost = new HashSet<>();
         for (BlockPos tile : projectedTiles) {
             if (canOccupy(level, tile)) ensureTile(level, tile);
             repaint(level, tile);
-            if (isRefused(level, tile)) lost.add(tile);
+            // The room scan already lets go of openings that were filled in.
+            boolean filled = mode != Mode.ROOM_SEAL && level.isLoaded(tile) && !canOccupy(level, tile);
+            if (filled || isRefused(level, tile)) lost.add(tile);
         }
         if (lost.isEmpty()) return;
-        // A walkway ends before the first row whose middle is refused, as it does at a wall.
+        // A walkway ends before the first row whose middle is lost, as it does when it grows up to a wall.
         int end = Integer.MAX_VALUE;
         if (mode != Mode.ROOM_SEAL) {
             Direction facing = getBlockState().getValue(BridgeProjectorBlock.FACING);
@@ -677,6 +679,7 @@ public class BridgeProjectorBlockEntity extends UpgradableHardlightGridBE implem
             if (!lost.contains(tile) && (end == Integer.MAX_VALUE || rowOf(tile) < end)) continue;
             it.remove();
             roomAxes.remove(tile);
+            granted.remove(tile);
             claims.release(level, worldPosition, tile);
         }
         if (end != Integer.MAX_VALUE) currentSpan = end - 1;

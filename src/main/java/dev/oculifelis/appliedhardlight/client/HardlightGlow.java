@@ -40,6 +40,22 @@ public final class HardlightGlow {
 
     public static final RenderPipeline PIPELINE = pipeline(null);
 
+    /**
+     * The same light without see-through parts, for the white rails and sweep of a patterned bridge with Improved Transparency.
+     * That setting mixes see-through things by distance, so the pattern would color the rails. Solid ones are drawn before it.
+     */
+    public static final RenderPipeline SOLID_PIPELINE = PIPELINE.toBuilder()
+            .withLocation(Identifier.fromNamespaceAndPath(AppliedHardlightMod.MOD_ID, "pipeline/hardlight_solid"))
+            .withVertexShader(Identifier.fromNamespaceAndPath(AppliedHardlightMod.MOD_ID, "core/solid_rail"))
+            .withColorTargetState(ColorTargetState.DEFAULT)
+            .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, true))
+            .build();
+
+    public static final RenderType SOLID = RenderType.create("appliedhardlight_solid", RenderSetup.builder(stage -> SOLID_PIPELINE)
+            .withTexture("Sampler0", Identifier.fromNamespaceAndPath(AppliedHardlightMod.MOD_ID, "textures/effect/hardlight_white.png"))
+            .useOverlay()
+            .createRenderSetup());
+
     private HardlightGlow() {}
 
     /** The plain pipeline for null, else the one for that improved transparency stage. */
@@ -65,8 +81,8 @@ public final class HardlightGlow {
         try {
             Class<?> api = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
             Object iris = api.getMethod("getInstance").invoke(null);
-            assign(api, iris, "assignPipeline", "EMISSIVE_ENTITIES", PIPELINE, SoftBeam.CORE_PIPELINE);
-            assign(api, iris, "assignPipelineShadow", "SHADOW_ENTITIES", PIPELINE, SoftBeam.CORE_PIPELINE);
+            assign(api, iris, "assignPipeline", "EMISSIVE_ENTITIES", PIPELINE, SOLID_PIPELINE, SoftBeam.CORE_PIPELINE);
+            assign(api, iris, "assignPipelineShadow", "SHADOW_ENTITIES", PIPELINE, SOLID_PIPELINE, SoftBeam.CORE_PIPELINE);
             assign(api, iris, "assignPipeline", "ENTITIES_TRANSLUCENT", TileLight.FIELD_PIPELINE);
             assign(api, iris, "assignPipelineShadow", "SHADOW_ENTITIES", TileLight.FIELD_PIPELINE);
         } catch (ClassNotFoundException noIris) {

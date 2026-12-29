@@ -7,6 +7,7 @@ import dev.oculifelis.appliedhardlight.AppliedHardlightMod;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Hardlight geometry kit. Every shape is built from flat, full-bright quads in one translucent
@@ -87,10 +88,13 @@ public final class HardlightVfx {
 
     // ------------------------------------------------------------------ raw emitters
 
+    /** Set while the rails of a bridge are drawn for Improved Transparency. */
+    static @Nullable NearRails rails;
+
     private static void vtx(PoseStack.Pose p, VertexConsumer vc, double x, double y, double z, int argb) {
         vc.addVertex(p, (float) x, (float) y, (float) z)
                 .setColor(argb)
-                .setUv(0.5f, 0.5f)
+                .setUv(rails == null ? 0.5f : rails.behind(x, y, z), 0.5f)
                 .setOverlay(OVERLAY)
                 .setLight(LIGHT)
                 .setNormal(0.0f, 1.0f, 0.0f);

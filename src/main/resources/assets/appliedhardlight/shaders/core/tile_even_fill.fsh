@@ -18,7 +18,7 @@ layout(location = 6) in vec2 texCoord0;
 
 layout(location = 0) out vec4 fragColor;
 
-// Weight of a fill behind water. A fill with nothing in front has a weight of 1.
+// Weight of a fill behind water or stained glass. A fill with nothing in front has a weight of 1.
 const float COVERED_WEIGHT = 1.5;
 
 void main() {
@@ -30,8 +30,8 @@ void main() {
     color = apply_fog(color, sphericalVertexDistance, cylindricalVertexDistance, FogEnvironmentalStart, FogEnvironmentalEnd, FogRenderDistanceStart, FogRenderDistanceEnd, FogColor);
 
     vec4 weighed = sampleColorForAccumulation(color);
-    // How much of the fill the layers in front let through. Other faces of the same bridge leave more than half.
+    // How much of the fill the layers in front let through. Stained glass leaves about 0.6, one other face of the same bridge 0.7.
     float seen = weighed.a / max(color.a, 0.0001);
-    float weight = mix(COVERED_WEIGHT, seen, smoothstep(0.3, 0.5, seen));
+    float weight = mix(COVERED_WEIGHT, seen, smoothstep(0.61, 0.69, seen));
     fragColor = weighed * (weight / max(seen, 0.0001));
 }
