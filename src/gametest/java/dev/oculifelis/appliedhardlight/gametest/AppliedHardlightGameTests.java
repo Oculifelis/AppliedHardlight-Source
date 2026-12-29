@@ -114,6 +114,7 @@ public final class AppliedHardlightGameTests {
         TESTS.put("holo_pedestal_shows_any_stack_type", StackTypeTests::holoPedestalShowsAnyStackType);
         TESTS.put("key_colors_follow_compat_group", StackTypeTests::keyColorsFollowCompatGroup);
         build("projector_barrier_standing_wall", BuildTests::projectorBarrierStandingWall, 240);
+        build("placed_block_cuts_barrier_and_bridge", BuildTests::placedBlockCutsBarrierAndBridge, 240);
         build("projector_barrier_flat_field", BuildTests::projectorBarrierFlatField, 160);
         build("projector_mode_defaults_and_saves", BuildTests::projectorModeDefaultsAndSaves, 80);
         build("projector_old_save_keeps_settings", BuildTests::projectorOldSaveKeepsSettings, 40);

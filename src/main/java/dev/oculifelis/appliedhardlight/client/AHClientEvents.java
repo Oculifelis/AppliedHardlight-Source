@@ -49,6 +49,7 @@ public final class AHClientEvents {
     public static void onRegisterPipelines(RegisterRenderPipelinesEvent event) {
         event.registerPipeline(SoftBeam.CORE_PIPELINE);
         event.registerPipeline(HardlightGlow.PIPELINE);
+        event.registerPipeline(HardlightGlow.SOLID_PIPELINE);
         event.registerOitPipelineSet(HardlightGlow.OIT_PIPELINES);
         event.registerPipeline(HardlightGlow.DEPTH_PIPELINE);
         event.registerPipeline(TileLight.FIELD_PIPELINE);
