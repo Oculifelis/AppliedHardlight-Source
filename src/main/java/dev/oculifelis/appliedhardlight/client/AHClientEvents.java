@@ -131,6 +131,7 @@ public final class AHClientEvents {
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES && AHFeatures.HARDLIGHT_BRIDGES.on()) {
             OrphanTiles.render(event.getPoseStack(), mc.renderBuffers().bufferSource(), event.getCamera().getPosition(),
                     event.getPartialTick().getGameTimeDeltaPartialTick(false));
+            LateRails.render(event.getPoseStack(), mc.renderBuffers().bufferSource(), event.getCamera().getPosition());
             LateFloors.mark(event.getPoseStack(), mc.renderBuffers().bufferSource(), event.getCamera().getPosition());
         }
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) return;

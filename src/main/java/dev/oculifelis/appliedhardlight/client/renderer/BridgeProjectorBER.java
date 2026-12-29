@@ -9,7 +9,9 @@ import dev.oculifelis.appliedhardlight.client.BridgeTiles;
 import dev.oculifelis.appliedhardlight.client.HardlightSparks;
 import dev.oculifelis.appliedhardlight.client.HardlightVfx;
 import dev.oculifelis.appliedhardlight.client.LateFloors;
+import dev.oculifelis.appliedhardlight.client.LateRails;
 import dev.oculifelis.appliedhardlight.client.LightBeam;
+import dev.oculifelis.appliedhardlight.client.LightFan;
 import dev.oculifelis.appliedhardlight.client.SoftBeam;
 import dev.oculifelis.appliedhardlight.client.TileLight;
 import dev.oculifelis.appliedhardlight.config.BridgeTileStyle;
@@ -27,6 +29,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 
 public class BridgeProjectorBER implements BlockEntityRenderer<BridgeProjectorBlockEntity> {
     private static final int MAX_SCAN = 64;
@@ -53,41 +56,47 @@ public class BridgeProjectorBER implements BlockEntityRenderer<BridgeProjectorBl
         }
         int span = Math.max(0, slot.span);
 
-        double fx = facing.getStepX(), fy = facing.getStepY(), fz = facing.getStepZ();
-        double frontX = 0.5 + fx * 0.54, frontY = 0.5 + fy * 0.54, frontZ = 0.5 + fz * 0.54;
         PoseStack.Pose p = pose.last();
 
         BridgeProjectorBlockEntity.Status st = be.getStatus();
         if (st == BridgeProjectorBlockEntity.Status.ACTIVE && span == 0) {
             LightBeam.camera(be, p);
             LightBeam.colors(theme);
-            LightBeam.line(frontX, frontY, frontZ, frontX + fx * 0.45, frontY + fy * 0.45, frontZ + fz * 0.45, 0.0);
-            LightBeam.body(p, buf.getBuffer(HardlightVfx.GLOW), 0.5, 0.9f, time * theme.scanlineSpeed());
-            LightBeam.halo(p, buf.getBuffer(SoftBeam.ADD), 0.5, 0.9f);
-            return;
+            LightFan.glow(p, buf.getBuffer(HardlightVfx.GLOW), facing, time * theme.scanlineSpeed());
+            LightFan.light(p, buf.getBuffer(SoftBeam.ADD), facing, time * theme.scanlineSpeed());
         }
 
         Direction side = be.getSideDir();
-        if (span > 0) drawTiles(be, level, facing, side, halfWidth, span, theme, gameTime, partialTick, pose, buf);
+        LateRails.Lines lines = span > 0 ? drawTiles(be, level, facing, side, halfWidth, span, theme, gameTime, partialTick, pose, buf) : null;
+        // A working barrier or room seal has no bridge tiles, so its span is 0 as well.
         drawPanes(be, level, slot, theme, gameTime, partialTick, pose, buf);
-        // The glow pass offsets depth. Draw it after the pattern and rims so they cannot cut gaps in the rails.
-        if (span > 0) drawWalkway(p, buf.getBuffer(HardlightVfx.GLOW), facing, side, halfWidth, span, theme,
-                be.getBridgePattern() != BridgeTileStyle.CLASSIC, sinceMove(slot, gameTime, partialTick));
+        if (span <= 0) return;
+        boolean patterned = be.getBridgePattern() != BridgeTileStyle.CLASSIC;
+        double sinceMove = sinceMove(slot, gameTime, partialTick);
+        LateRails.Shape rails = (at, vc) -> drawWalkway(at, vc, facing, side, halfWidth, span, theme, patterned, sinceMove);
+        // The rails come after the color of the pattern and before the depth of its lines, so it cannot cut gaps in them.
+        if (lines != null && LateRails.usable()) {
+            LateRails.add(be.getBlockPos(), rails, lines);
+            return;
+        }
+        rails.draw(p, buf.getBuffer(HardlightVfx.GLOW));
+        if (lines != null) lines.shape().draw(p, buf.getBuffer(TileLight.lineDepth(lines.texture())));
     }
 
     /** Tiles in the projector's own pattern and theme color. Unpainted ones, all of them in the plain look, show the block model. */
-    private void drawTiles(BridgeProjectorBlockEntity be, Level level, Direction facing, Direction side, int halfWidth, int span,
+    @Nullable
+    private LateRails.Lines drawTiles(BridgeProjectorBlockEntity be, Level level, Direction facing, Direction side, int halfWidth, int span,
                            HardlightTheme theme, long gameTime, float partialTick, PoseStack pose, MultiBufferSource buf) {
         BridgeTileStyle style = be.getBridgePattern();
         if (style == BridgeTileStyle.CLASSIC && theme.id().equals(HardlightTheme.DEFAULT_ID)) {
             BridgeTiles.idle(HardlightSparks.slot(be).tiles);
-            return;
+            return null;
         }
         BridgeTiles.Skin skin = tiles.skin(style, theme.id());
-        if (skin == null) return;
+        if (skin == null) return null;
         List<BridgeTiles.Tile> scratch = BridgeTiles.cached(HardlightSparks.slot(be).tiles, level, be.getBlockPos(),
                 facing, side, halfWidth, span, style, gameTime);
-        if (scratch.isEmpty()) return;
+        if (scratch.isEmpty()) return null;
         BlockPos pos = be.getBlockPos();
         // A guide scene is its own level with its own camera, so the player's camera says nothing about which faces show.
         boolean preview = level != Minecraft.getInstance().level;
@@ -99,9 +108,10 @@ public class BridgeProjectorBER implements BlockEntityRenderer<BridgeProjectorBl
         if (late) LateFloors.add(pos, scratch, skin, loopTime, facing);
         if (!late || LateFloors.drawnEarly()) BridgeTiles.drawFloors(p, buf.getBuffer(preview ? BridgeTiles.culled(skin.floor()) : TileLight.field(skin.floor())),
                 scratch, skin, loopTime, cx, cy, cz, late ? LateFloors.HALF : BridgeTiles.WHITE);
-        if (!preview && !late) BridgeTiles.drawFloors(p, buf.getBuffer(TileLight.lineDepth(skin.floor())), scratch, skin, loopTime, cx, cy, cz, TileLight.LINE_CUTOFF);
         BridgeTiles.drawRims(p, buf.getBuffer(preview ? BridgeTiles.culled(skin.rim()) : RenderType.entityTranslucent(skin.rim())),
                 scratch, cx, cy, cz);
+        return preview || late ? null : new LateRails.Lines(skin.floor(),
+                (at, vc) -> BridgeTiles.drawFloors(at, vc, scratch, skin, loopTime, cx, cy, cz, TileLight.LINE_CUTOFF));
     }
 
     private void drawPanes(BridgeProjectorBlockEntity be, Level level, HardlightSparks.Slot slot, HardlightTheme theme,
