@@ -1,16 +1,155 @@
 {
-  "variants": {
-    "axis=y": {
-      "model": "appliedhardlight:block/flux_conduit_lens"
+  "multipart": [
+    {
+      "when": {
+        "axis": "y"
+      },
+      "apply": {
+        "model": "appliedhardlight:block/flux_conduit_lens"
+      }
     },
-    "axis=z": {
-      "model": "appliedhardlight:block/flux_conduit_lens",
-      "x": 90
+    {
+      "when": {
+        "axis": "z"
+      },
+      "apply": {
+        "model": "appliedhardlight:block/flux_conduit_lens",
+        "x": 90
+      }
     },
-    "axis=x": {
-      "model": "appliedhardlight:block/flux_conduit_lens",
-      "x": 90,
-      "y": 90
+    {
+      "when": {
+        "axis": "x"
+      },
+      "apply": {
+        "model": "appliedhardlight:block/flux_conduit_lens",
+        "x": 90,
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "y",
+        "up": "true"
+      },
+      "apply": {
+        "model": "appliedhardlight:block/flux_conduit_lens_cable"
+      }
+    },
+    {
+      "when": {
+        "axis": "x|z",
+        "up": "true"
+      },
+      "apply": {
+        "model": "appliedhardlight:block/flux_conduit_lens_cable_side"
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "north": "true"
+      },
+      "apply": {
+        "model": "appliedhardlight:block/flux_conduit_lens_cable",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "x|y",
+        "north": "true"
+      },
+      "apply": {
+        "model": "appliedhardlight:block/flux_conduit_lens_cable_side",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "east": "true"
+      },
+      "apply": {
+        "model": "appliedhardlight:block/flux_conduit_lens_cable",
+        "x": 90,
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "y|z",
+        "east": "true"
+      },
+      "apply": {
+        "model": "appliedhardlight:block/flux_conduit_lens_cable_side",
+        "x": 90,
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "axis": "z",
+        "south": "true"
+      },
+      "apply": {
+        "model": "appliedhardlight:block/flux_conduit_lens_cable",
+        "x": 90,
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "axis": "x|y",
+        "south": "true"
+      },
+      "apply": {
+        "model": "appliedhardlight:block/flux_conduit_lens_cable_side",
+        "x": 90,
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "axis": "x",
+        "west": "true"
+      },
+      "apply": {
+        "model": "appliedhardlight:block/flux_conduit_lens_cable",
+        "x": 90,
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "axis": "y|z",
+        "west": "true"
+      },
+      "apply": {
+        "model": "appliedhardlight:block/flux_conduit_lens_cable_side",
+        "x": 90,
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "axis": "y",
+        "down": "true"
+      },
+      "apply": {
+        "model": "appliedhardlight:block/flux_conduit_lens_cable",
+        "x": 180
+      }
+    },
+    {
+      "when": {
+        "axis": "x|z",
+        "down": "true"
+      },
+      "apply": {
+        "model": "appliedhardlight:block/flux_conduit_lens_cable_side",
+        "x": 180
+      }
     }
-  }
+  ]
 }

@@ -122,7 +122,7 @@ public class FluixMirrorBlockEntity extends BlockEntity implements IColorableBlo
         }
     }
 
-    /** The crystal floats above the mirror. */
+    /** The optional ring floats above the mirror. */
     @Override
     public net.minecraft.world.phys.AABB getRenderBoundingBox() {
         return HoloBounds.mirror(worldPosition);
@@ -146,10 +146,10 @@ public class FluixMirrorBlockEntity extends BlockEntity implements IColorableBlo
         super.load(tag);
         nextTargetPos = PosTag.read(tag, "NextTarget");
         if (tag.contains("ThemeId")) {
-            ResourceLocation parsed = ResourceLocation.tryParse(tag.getString("ThemeId"));
+            ResourceLocation parsed = AHDataReload.savedThemeId(ResourceLocation.tryParse(tag.getString("ThemeId")));
             if (parsed != null) themeId = parsed;
         }
-        litThemeId = tag.contains("LitThemeId") ? ResourceLocation.tryParse(tag.getString("LitThemeId")) : null;
+        litThemeId = tag.contains("LitThemeId") ? AHDataReload.savedThemeId(ResourceLocation.tryParse(tag.getString("LitThemeId"))) : null;
         litUntil = tag.getLong("LitUntil");
         recomputeAngles();
     }

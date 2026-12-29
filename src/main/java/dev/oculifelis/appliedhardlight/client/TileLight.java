@@ -1,13 +1,18 @@
 package dev.oculifelis.appliedhardlight.client;
 
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import java.util.function.Function;
 import net.minecraft.Util;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderStateShard;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
+import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL30;
 
 /**
  * The two passes of a hardlight tile or pane. Water, ice and stained glass are drawn after them, so the faint field
@@ -50,6 +55,42 @@ public final class TileLight extends RenderStateShard {
                             .setLayeringState(PUSHED_BACK)
                             .setWriteMaskState(DEPTH_WRITE)
                             .createCompositeState(false)));
+
+    /**
+     * The even fill in Fabulous graphics. Water and glass have their own picture there, which is laid over everything
+     * else at the end. The fill is drawn into that picture after them, tested against the depth of the solid world only.
+     */
+    private static final OutputStateShard OVER_WATER = new OutputStateShard("appliedhardlight_over_water", () -> {
+        RenderTarget water = Minecraft.getInstance().levelRenderer.getTranslucentTarget();
+        water.bindWrite(false);
+        attachDepth(water, Minecraft.getInstance().getMainRenderTarget().getDepthTextureId());
+    }, () -> {
+        RenderTarget water = Minecraft.getInstance().levelRenderer.getTranslucentTarget();
+        attachDepth(water, water.getDepthTextureId());
+        Minecraft.getInstance().getMainRenderTarget().bindWrite(false);
+    });
+
+    private static void attachDepth(RenderTarget bound, int depthTexture) {
+        GlStateManager._glFramebufferTexture2D(GL30.GL_FRAMEBUFFER,
+                bound.isStencilEnabled() ? GL30.GL_DEPTH_STENCIL_ATTACHMENT : GL30.GL_DEPTH_ATTACHMENT, GL11.GL_TEXTURE_2D, depthTexture, 0);
+    }
+
+    private static final Function<ResourceLocation, RenderType> FIELD_OVER_WATER = Util.memoize(texture ->
+            RenderType.create("appliedhardlight_tile_field_over_water", DefaultVertexFormat.NEW_ENTITY, VertexFormat.Mode.QUADS, 1536, false, true,
+                    RenderType.CompositeState.builder()
+                            .setShaderState(RENDERTYPE_ENTITY_TRANSLUCENT_SHADER)
+                            .setTextureState(new TextureStateShard(texture, false, false))
+                            .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
+                            .setCullState(NO_CULL)
+                            .setLightmapState(LIGHTMAP)
+                            .setOverlayState(OVERLAY)
+                            .setOutputState(OVER_WATER)
+                            .setWriteMaskState(COLOR_WRITE)
+                            .createCompositeState(false)));
+
+    static RenderType fieldOverWater(ResourceLocation texture) {
+        return FIELD_OVER_WATER.apply(texture);
+    }
 
     /** The whole tile, color only. */
     public static RenderType field(ResourceLocation texture) {

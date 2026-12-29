@@ -426,9 +426,19 @@ public class FixTests {
             helper.succeed();
         });
         // The steps wait while AE2 works out a plan. It needs server ticks for that, so blocking on it can hang the server.
+        // A test server runs hundreds of ticks before a busy PC starts AE2's thread, so each waiting tick gives it up to 50 ms.
         int[] tick = {0};
         helper.onEachTick(() -> {
-            if (!plans.isEmpty() && !plans.get(plans.size() - 1).isDone()) return;
+            if (!plans.isEmpty() && !plans.get(plans.size() - 1).isDone()) {
+                try {
+                    plans.get(plans.size() - 1).get(50, java.util.concurrent.TimeUnit.MILLISECONDS);
+                } catch (java.util.concurrent.TimeoutException | java.util.concurrent.ExecutionException e) {
+                    // Still planning, or failed. A failure is reported by the submit step.
+                } catch (InterruptedException e) {
+                    throw new IllegalStateException(e);
+                }
+                return;
+            }
             Runnable step = steps.get(++tick[0]);
             if (step != null) step.run();
         });
@@ -698,9 +708,9 @@ public class FixTests {
         assertInsideShape(helper, HoloBounds.holotable(o), HoloBounds.MAP_HEADER_Y, 150 * HoloBounds.MAP_HEADER_SCALE, 10 * HoloBounds.MAP_HEADER_SCALE, "The map header");
         double text = HoloBounds.PEDESTAL_LABEL_SCALE * HoloBounds.MAX_PEDESTAL_TEXT;
         assertInsideShape(helper, HoloBounds.pedestal(o), HoloBounds.PEDESTAL_LABEL_Y, 50 * text, HoloBounds.BOB, "The pedestal label");
-        assertInsideShape(helper, HoloBounds.lens(o), 0.5, HoloBounds.LENS_RING_START + HoloBounds.LENS_RING_GROWTH, 0, "The lens pulse ring");
-        assertInsideShape(helper, HoloBounds.lens(o), 0.5, 0, HoloBounds.LENS_RING_START + HoloBounds.LENS_RING_GROWTH, "The sideways lens pulse ring");
-        assertInsideShape(helper, HoloBounds.mirror(o), HoloBounds.MIRROR_CRYSTAL_Y, HoloBounds.MIRROR_RING, HoloBounds.MIRROR_RING + HoloBounds.BOB, "The mirror crystal and ring");
+        assertInsideShape(helper, HoloBounds.lens(o), 0.5, HoloBounds.LENS_PIXEL_REACH, 0, "The lens pulse");
+        assertInsideShape(helper, HoloBounds.lens(o), 0.5, 0, HoloBounds.LENS_PIXEL_REACH, "The sideways lens pulse");
+        assertInsideShape(helper, HoloBounds.mirror(o), HoloBounds.MIRROR_RING_Y, HoloBounds.MIRROR_RING, HoloBounds.MIRROR_RING + HoloBounds.BOB, "The mirror ring");
         helper.succeed();
     }
 

@@ -42,13 +42,15 @@ public final class OrphanTiles {
     private static final BridgeTiles SKINS = new BridgeTiles();
     private static long scannedAt = Long.MIN_VALUE;
     private static Level scannedLevel;
+    /** Animation time of the current picture, kept for the passes after water. */
+    private static double loopTime;
 
     private enum Part { FLOOR, RIM, PANE }
 
     private OrphanTiles() {}
 
     /** Drawn before water and glass, like the tiles of a projector, so they stay in sight behind both. */
-    public static void render(PoseStack pose, MultiBufferSource.BufferSource buf, Vec3 cam) {
+    public static void render(PoseStack pose, MultiBufferSource.BufferSource buf, Vec3 cam, float partialTick) {
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
         if (level == null || mc.player == null) {
@@ -57,6 +59,7 @@ public final class OrphanTiles {
             return;
         }
         long now = level.getGameTime();
+        loopTime = BridgeTiles.loopTime(now, partialTick);
         if (level != scannedLevel || now < scannedAt || now - scannedAt >= SCAN_TICKS) {
             scan(level, mc.player.blockPosition(), mc.options.getEffectiveRenderDistance(), now);
             scannedLevel = level;
@@ -67,18 +70,18 @@ public final class OrphanTiles {
         BridgeTiles.Skin paneSkin = SKINS.paneSkin(HardlightTheme.DEFAULT_ID);
         if (skin == null || paneSkin == null) return;
 
-        all(pose, buf, TileLight.field(skin.floor()), skin, now, cam, Part.FLOOR, LateFloors.HALF);
-        all(pose, buf, RenderType.entityTranslucent(skin.rim()), skin, now, cam, Part.RIM, BridgeTiles.WHITE);
-        all(pose, buf, TileLight.field(paneSkin.floor()), paneSkin, now, cam, Part.PANE, BridgeTiles.WHITE);
-        all(pose, buf, TileLight.lineDepth(paneSkin.floor()), paneSkin, now, cam, Part.PANE, TileLight.LINE_CUTOFF);
+        if (LateFloors.drawnEarly()) all(pose, buf, TileLight.field(skin.floor()), skin, loopTime, cam, Part.FLOOR, LateFloors.HALF);
+        all(pose, buf, RenderType.entityTranslucent(skin.rim()), skin, loopTime, cam, Part.RIM, BridgeTiles.WHITE);
+        all(pose, buf, TileLight.field(paneSkin.floor()), paneSkin, loopTime, cam, Part.PANE, BridgeTiles.WHITE);
+        all(pose, buf, TileLight.lineDepth(paneSkin.floor()), paneSkin, loopTime, cam, Part.PANE, TileLight.LINE_CUTOFF);
     }
 
-    /** The second half of the floors, drawn after water. See {@link LateFloors}. */
+    /** The floors drawn after water. See {@link LateFloors}. */
     public static void renderLate(PoseStack pose, MultiBufferSource.BufferSource buf, Vec3 cam) {
         BridgeTiles.Skin skin = floorSkin();
         if (skin == null) return;
-        RenderType type = TileLight.field(skin.floor());
-        drawFloors(pose, buf.getBuffer(type), cam, LateFloors.HALF);
+        RenderType type = LateFloors.lateType(skin);
+        drawFloors(pose, buf.getBuffer(type), cam, LateFloors.lateColor());
         buf.endBatch(type);
     }
 
@@ -96,19 +99,18 @@ public final class OrphanTiles {
     static void drawFloors(PoseStack pose, VertexConsumer vc, Vec3 cam, int color) {
         BridgeTiles.Skin skin = floorSkin();
         if (skin == null) return;
-        long now = scannedLevel.getGameTime();
-        for (var e : BY_SECTION.entrySet()) draw(pose, vc, e.getKey(), e.getValue(), skin, now, cam, Part.FLOOR, color);
+        for (var e : BY_SECTION.entrySet()) draw(pose, vc, e.getKey(), e.getValue(), skin, loopTime, cam, Part.FLOOR, color);
     }
 
-    private static void all(PoseStack pose, MultiBufferSource.BufferSource buf, RenderType type, BridgeTiles.Skin skin, long now,
+    private static void all(PoseStack pose, MultiBufferSource.BufferSource buf, RenderType type, BridgeTiles.Skin skin, double time,
                             Vec3 cam, Part part, int color) {
         VertexConsumer vc = buf.getBuffer(type);
-        for (var e : BY_SECTION.entrySet()) draw(pose, vc, e.getKey(), e.getValue(), skin, now, cam, part, color);
+        for (var e : BY_SECTION.entrySet()) draw(pose, vc, e.getKey(), e.getValue(), skin, time, cam, part, color);
         buf.endBatch(type);
     }
 
     private static void draw(PoseStack pose, VertexConsumer vc, long section, Cells cells,
-                             BridgeTiles.Skin skin, long now, Vec3 cam, Part part, int color) {
+                             BridgeTiles.Skin skin, double time, Vec3 cam, Part part, int color) {
         int ox = SectionPos.sectionToBlockCoord(SectionPos.x(section));
         int oy = SectionPos.sectionToBlockCoord(SectionPos.y(section));
         int oz = SectionPos.sectionToBlockCoord(SectionPos.z(section));
@@ -116,9 +118,9 @@ public final class OrphanTiles {
         pose.translate(ox - cam.x, oy - cam.y, oz - cam.z);
         double cx = cam.x - ox, cy = cam.y - oy, cz = cam.z - oz;
         switch (part) {
-            case FLOOR -> BridgeTiles.drawFloors(pose.last(), vc, cells.tiles(), skin, now, cx, cy, cz, color);
+            case FLOOR -> BridgeTiles.drawFloors(pose.last(), vc, cells.tiles(), skin, time, cx, cy, cz, color);
             case RIM -> BridgeTiles.drawRims(pose.last(), vc, cells.tiles(), cx, cy, cz);
-            case PANE -> BarrierPanes.draw(pose.last(), vc, cells.panes(), skin, now, cx, cy, cz, color);
+            case PANE -> BarrierPanes.draw(pose.last(), vc, cells.panes(), skin, time, cx, cy, cz, color);
         }
         pose.popPose();
     }

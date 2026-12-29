@@ -55,27 +55,28 @@ public class BridgeProjectorBER implements BlockEntityRenderer<BridgeProjectorBl
         double fx = facing.getStepX(), fy = facing.getStepY(), fz = facing.getStepZ();
         double frontX = 0.5 + fx * 0.54, frontY = 0.5 + fy * 0.54, frontZ = 0.5 + fz * 0.54;
         PoseStack.Pose p = pose.last();
-        VertexConsumer vc = buf.getBuffer(HardlightVfx.GLOW);
 
         BridgeProjectorBlockEntity.Status st = be.getStatus();
         if (st == BridgeProjectorBlockEntity.Status.ACTIVE && span == 0) {
             LightBeam.camera(be, p);
             LightBeam.colors(theme);
             LightBeam.line(frontX, frontY, frontZ, frontX + fx * 0.45, frontY + fy * 0.45, frontZ + fz * 0.45, 0.0);
-            LightBeam.body(p, vc, 0.5, 0.9f, time * theme.scanlineSpeed());
+            LightBeam.body(p, buf.getBuffer(HardlightVfx.GLOW), 0.5, 0.9f, time * theme.scanlineSpeed());
             LightBeam.halo(p, buf.getBuffer(SoftBeam.ADD), 0.5, 0.9f);
             return;
         }
 
         Direction side = be.getSideDir();
-        if (span > 0) drawWalkway(p, vc, facing, side, halfWidth, span, theme, time, sinceMove(slot, gameTime, partialTick));
-        if (span > 0) drawTiles(be, level, facing, side, halfWidth, span, theme, gameTime, pose, buf);
-        drawPanes(be, level, slot, theme, gameTime, pose, buf);
+        if (span > 0) drawTiles(be, level, facing, side, halfWidth, span, theme, gameTime, partialTick, pose, buf);
+        drawPanes(be, level, slot, theme, gameTime, partialTick, pose, buf);
+        // The glow pass offsets depth. Draw it after the pattern and rims so they cannot cut gaps in the rails.
+        if (span > 0) drawWalkway(p, buf.getBuffer(HardlightVfx.GLOW), facing, side, halfWidth, span, theme,
+                be.getBridgePattern() != BridgeTileStyle.CLASSIC, sinceMove(slot, gameTime, partialTick));
     }
 
     /** Tiles in the projector's own pattern and theme color. Unpainted ones, all of them in the plain look, show the block model. */
     private void drawTiles(BridgeProjectorBlockEntity be, Level level, Direction facing, Direction side, int halfWidth, int span,
-                           HardlightTheme theme, long gameTime, PoseStack pose, MultiBufferSource buf) {
+                           HardlightTheme theme, long gameTime, float partialTick, PoseStack pose, MultiBufferSource buf) {
         BridgeTileStyle style = be.getBridgePattern();
         if (style == BridgeTileStyle.CLASSIC && theme.id().equals(HardlightTheme.DEFAULT_ID)) {
             BridgeTiles.idle(HardlightSparks.slot(be).tiles);
@@ -89,35 +90,37 @@ public class BridgeProjectorBER implements BlockEntityRenderer<BridgeProjectorBl
         BlockPos pos = be.getBlockPos();
         // A guide scene is its own level with its own camera, so the player's camera says nothing about which faces show.
         boolean preview = level != Minecraft.getInstance().level;
+        double loopTime = BridgeTiles.loopTime(gameTime, partialTick);
         Vec3 cam = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
         double cx = preview ? BridgeTiles.NO_CAMERA : cam.x - pos.getX(), cy = cam.y - pos.getY(), cz = cam.z - pos.getZ();
         PoseStack.Pose p = pose.last();
         boolean late = !preview && style == BridgeTileStyle.CLASSIC;
-        if (late) LateFloors.add(pos, scratch, skin, gameTime);
-        BridgeTiles.drawFloors(p, buf.getBuffer(preview ? BridgeTiles.culled(skin.floor()) : TileLight.field(skin.floor())),
-                scratch, skin, gameTime, cx, cy, cz, late ? LateFloors.HALF : BridgeTiles.WHITE);
-        if (!preview && !late) BridgeTiles.drawFloors(p, buf.getBuffer(TileLight.lineDepth(skin.floor())), scratch, skin, gameTime, cx, cy, cz, TileLight.LINE_CUTOFF);
+        if (late) LateFloors.add(pos, scratch, skin, loopTime, facing);
+        if (!late || LateFloors.drawnEarly()) BridgeTiles.drawFloors(p, buf.getBuffer(preview ? BridgeTiles.culled(skin.floor()) : TileLight.field(skin.floor())),
+                scratch, skin, loopTime, cx, cy, cz, late ? LateFloors.HALF : BridgeTiles.WHITE);
+        if (!preview && !late) BridgeTiles.drawFloors(p, buf.getBuffer(TileLight.lineDepth(skin.floor())), scratch, skin, loopTime, cx, cy, cz, TileLight.LINE_CUTOFF);
         BridgeTiles.drawRims(p, buf.getBuffer(preview ? BridgeTiles.culled(skin.rim()) : RenderType.entityTranslucent(skin.rim())),
                 scratch, cx, cy, cz);
     }
 
     private void drawPanes(BridgeProjectorBlockEntity be, Level level, HardlightSparks.Slot slot, HardlightTheme theme,
-                           long gameTime, PoseStack pose, MultiBufferSource buf) {
+                           long gameTime, float partialTick, PoseStack pose, MultiBufferSource buf) {
         List<BarrierPanes.Pane> panes = BarrierPanes.cached(slot.panes, be, level, gameTime);
         BridgeTiles.Skin skin = panes.isEmpty() ? null : tiles.paneSkin(theme.id());
         if (skin == null) return;
         BlockPos pos = be.getBlockPos();
         boolean preview = level != Minecraft.getInstance().level;
+        double loopTime = BridgeTiles.loopTime(gameTime, partialTick);
         Vec3 cam = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
         double cx = preview ? BridgeTiles.NO_CAMERA : cam.x - pos.getX(), cy = cam.y - pos.getY(), cz = cam.z - pos.getZ();
         BarrierPanes.draw(pose.last(), buf.getBuffer(preview ? BridgeTiles.culled(skin.floor()) : TileLight.field(skin.floor())),
-                panes, skin, gameTime, cx, cy, cz, BridgeTiles.WHITE);
-        if (!preview) BarrierPanes.draw(pose.last(), buf.getBuffer(TileLight.lineDepth(skin.floor())), panes, skin, gameTime, cx, cy, cz, TileLight.LINE_CUTOFF);
+                panes, skin, loopTime, cx, cy, cz, BridgeTiles.WHITE);
+        if (!preview) BarrierPanes.draw(pose.last(), buf.getBuffer(TileLight.lineDepth(skin.floor())), panes, skin, loopTime, cx, cy, cz, TileLight.LINE_CUTOFF);
     }
 
     /** Edge rails along the projected walkway, a sweeping frame and an end frame. */
     private static void drawWalkway(PoseStack.Pose p, VertexConsumer vc, Direction facing, Direction sideDir, int halfWidth,
-                                    int span, HardlightTheme theme, double time, double sinceMove) {
+                                    int span, HardlightTheme theme, boolean patterned, double sinceMove) {
         double fx = facing.getStepX(), fy = facing.getStepY(), fz = facing.getStepZ();
         double sx = sideDir.getStepX(), sy = sideDir.getStepY(), sz = sideDir.getStepZ();
         // third axis completes the frame
@@ -126,7 +129,7 @@ public class BridgeProjectorBER implements BlockEntityRenderer<BridgeProjectorBl
         double hw = (halfWidth + 0.5) + out;
         double hu = 0.5 + out;
         double t = HardlightVfx.PX * 0.35;
-        int rail = HardlightVfx.rgba(HardlightVfx.whiten(theme.glowColor(), 0.4f), 0.85f);
+        int rail = patterned ? BridgeTiles.WHITE : HardlightVfx.rgba(HardlightVfx.whiten(theme.glowColor(), 0.4f), 0.85f);
 
         double startD = 0.5, endD = span + 0.5;
         double[] corner = {-hw, -hu, hw, -hu, hw, hu, -hw, hu};
@@ -140,7 +143,7 @@ public class BridgeProjectorBER implements BlockEntityRenderer<BridgeProjectorBl
         // While the bridge extends or retracts the frame waits on the tip; once it stops, the sweep starts again.
         double sweep = sinceMove < 0 ? endD : startD + ((sinceMove * 0.12 * theme.scanlineSpeed()) % (endD - startD));
         frame(p, vc, fx, fy, fz, sx, sy, sz, ux, uy, uz, sweep, hw, hu, t,
-                HardlightVfx.rgba(HardlightVfx.whiten(theme.coreColor(), 0.5f), 0.75f));
+                patterned ? BridgeTiles.WHITE : HardlightVfx.rgba(HardlightVfx.whiten(theme.coreColor(), 0.5f), 0.75f));
         frame(p, vc, fx, fy, fz, sx, sy, sz, ux, uy, uz, endD, hw, hu, t * 1.4,
                 HardlightVfx.rgba(HardlightVfx.whiten(theme.glowColor(), 0.3f), 0.95f));
     }

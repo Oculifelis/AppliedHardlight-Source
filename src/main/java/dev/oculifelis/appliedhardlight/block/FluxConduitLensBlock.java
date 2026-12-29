@@ -1,14 +1,21 @@
 package dev.oculifelis.appliedhardlight.block;
 
+import appeng.api.networking.IGridNode;
 import appeng.api.networking.IInWorldGridNodeHost;
 import dev.oculifelis.appliedhardlight.block.entity.FluxConduitLensBlockEntity;
+import java.util.Map;
+import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.PipeBlock;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.Rotation;
@@ -16,6 +23,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
@@ -24,6 +32,8 @@ import org.jetbrains.annotations.Nullable;
 
 public class FluxConduitLensBlock extends BaseEntityBlock {
     public static final EnumProperty<Direction.Axis> AXIS = BlockStateProperties.AXIS;
+    /** The sides that are connected right now. The model draws a short piece of glass cable from the frame to the block edge on each. */
+    public static final Map<Direction, BooleanProperty> CONNECTED = PipeBlock.PROPERTY_BY_DIRECTION;
 
     // Collar ring (walls 4..12, 4 px tall) plus the crystal spindle (8 px long), one shape per axis.
     private static final VoxelShape SHAPE_Y = Shapes.or(
@@ -35,12 +45,15 @@ public class FluxConduitLensBlock extends BaseEntityBlock {
 
     public FluxConduitLensBlock(Properties props) {
         super(props);
-        registerDefaultState(stateDefinition.any().setValue(AXIS, Direction.Axis.Y));
+        BlockState bare = stateDefinition.any().setValue(AXIS, Direction.Axis.Y);
+        for (BooleanProperty side : CONNECTED.values()) bare = bare.setValue(side, false);
+        registerDefaultState(bare);
     }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         builder.add(AXIS);
+        CONNECTED.values().forEach(builder::add);
     }
 
     @Override
@@ -68,7 +81,42 @@ public class FluxConduitLensBlock extends BaseEntityBlock {
 
     @Override
     public BlockState rotate(BlockState state, Rotation rotation) {
-        return RotatedPillarBlock.rotatePillar(state, rotation);
+        BlockState turned = RotatedPillarBlock.rotatePillar(state, rotation);
+        for (Direction side : Direction.values()) {
+            turned = turned.setValue(CONNECTED.get(rotation.rotate(side)), state.getValue(CONNECTED.get(side)));
+        }
+        return turned;
+    }
+
+    @Override
+    public BlockState mirror(BlockState state, Mirror mirror) {
+        BlockState turned = state;
+        for (Direction side : Direction.values()) {
+            turned = turned.setValue(CONNECTED.get(mirror.mirror(side)), state.getValue(CONNECTED.get(side)));
+        }
+        return turned;
+    }
+
+    /** A turned or replaced lens keeps its connections, so the sides are looked up again. */
+    @Override
+    public void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moving) {
+        super.onPlace(state, level, pos, old, moving);
+        if (old.is(this) && old != state) level.scheduleTick(pos, this, 1);
+    }
+
+    /**
+     * Asked for by the block entity after AE2 made or broke a connection. The sides come from the grid node, which is
+     * where AE2's own cables get theirs, so cable colors, cable anchors and facades count the same way.
+     */
+    @Override
+    public void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+        if (!(level.getBlockEntity(pos) instanceof FluxConduitLensBlockEntity lens)) return;
+        IGridNode node = lens.getMainNode().getNode();
+        if (node == null) return;
+        Set<Direction> sides = node.getConnectedSides();
+        BlockState now = state;
+        for (Direction side : Direction.values()) now = now.setValue(CONNECTED.get(side), sides.contains(side));
+        if (now != state) level.setBlock(pos, now, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
     }
 
     @Override

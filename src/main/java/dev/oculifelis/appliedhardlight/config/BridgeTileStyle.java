@@ -8,7 +8,7 @@ import java.util.Locale;
  * (and {@code <theme>_rim.png}), so resource packs can retexture any style or add one for a datapack theme.
  */
 public enum BridgeTileStyle {
-    /** The original striped field in the theme color. Fluix keeps its own cyan. */
+    /** The original striped field in the theme color. */
     CLASSIC,
     /** Hex cells in the theme color. */
     HEX,

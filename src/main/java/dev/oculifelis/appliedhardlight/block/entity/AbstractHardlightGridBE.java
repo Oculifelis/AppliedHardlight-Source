@@ -44,6 +44,11 @@ public abstract class AbstractHardlightGridBE extends BlockEntity implements IIn
         public void onStateChanged(AbstractHardlightGridBE host, IGridNode node, State state) {
             host.onGridStateChanged(state);
         }
+
+        @Override
+        public void onInWorldConnectionChanged(AbstractHardlightGridBE host, IGridNode node) {
+            host.onConnectionsChanged();
+        }
     };
 
     protected IManagedGridNode mainNode;
@@ -63,6 +68,9 @@ public abstract class AbstractHardlightGridBE extends BlockEntity implements IIn
                 .setIdlePowerUsage(idlePower)
                 .setVisualRepresentation(getBlockState().getBlock().asItem());
     }
+
+    /** A neighbor joined or left the network on one of the sides. */
+    protected void onConnectionsChanged() {}
 
     protected void onGridStateChanged(IGridNodeListener.State state) {
         syncToClient();
@@ -210,7 +218,7 @@ public abstract class AbstractHardlightGridBE extends BlockEntity implements IIn
         super.load(tag);
         mainNode.loadFromNBT(tag);
         if (tag.contains("ThemeId")) {
-            ResourceLocation parsed = ResourceLocation.tryParse(tag.getString("ThemeId"));
+            ResourceLocation parsed = AHDataReload.savedThemeId(ResourceLocation.tryParse(tag.getString("ThemeId")));
             if (parsed != null) {
                 themeId = parsed;
             }

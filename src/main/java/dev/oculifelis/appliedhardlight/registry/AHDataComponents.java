@@ -1,5 +1,6 @@
 package dev.oculifelis.appliedhardlight.registry;
 
+import dev.oculifelis.appliedhardlight.data.AHDataReload;
 import dev.oculifelis.appliedhardlight.data.PosTag;
 import java.util.function.BiFunction;
 import java.util.function.Function;
@@ -55,12 +56,27 @@ public final class AHDataComponents {
         }
     }
 
-    public static final Key<ResourceLocation> THEME_ID = new Key<>("theme_id", AHDataComponents::readId, id -> StringTag.valueOf(id.toString()));
+    public static final Key<ResourceLocation> THEME_ID = new Key<>("theme_id", AHDataComponents::readTheme, id -> StringTag.valueOf(id.toString()));
     public static final Key<BlockPos> BOUND_POS = new Key<>("bound_pos", PosTag::read, PosTag::write);
     public static final Key<GlobalPos> BOUND_ORIGIN = new Key<>("bound_origin",
             AHDataComponents::readOrigin, AHDataComponents::writeOrigin);
     /** The Prism theme a Memory Card carries from one Applied Hardlight block to another. */
-    public static final Key<ResourceLocation> EXPORTED_THEME = new Key<>("exported_theme", AHDataComponents::readId, id -> StringTag.valueOf(id.toString()));
+    public static final Key<ResourceLocation> EXPORTED_THEME = new Key<>("exported_theme", AHDataComponents::readTheme, id -> StringTag.valueOf(id.toString()));
+
+    public static CompoundTag migrateTheme(CompoundTag tag, Key<ResourceLocation> field) {
+        ResourceLocation old = readId(tag, field.name);
+        ResourceLocation id = AHDataReload.savedThemeId(old);
+        if (id == null || id.equals(old)) return tag;
+        var copy = tag.copy();
+        field.set(copy, id);
+        return copy;
+    }
+
+    /** Also handle settings pasted directly, without loading an item stack first. */
+    @Nullable
+    private static ResourceLocation readTheme(CompoundTag tag, String key) {
+        return AHDataReload.savedThemeId(readId(tag, key));
+    }
 
     /** An id, or null when the entry is empty, not text or not a valid id (an empty text would parse as "minecraft:"). */
     @Nullable

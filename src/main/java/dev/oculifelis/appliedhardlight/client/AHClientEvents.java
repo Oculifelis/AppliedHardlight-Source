@@ -78,6 +78,11 @@ public final class AHClientEvents {
     }
 
     @SubscribeEvent
+    public static void onModels(net.minecraftforge.client.event.ModelEvent.ModifyBakingResult event) {
+        if (AHFeatures.OPTICAL_NETWORK.on()) LensCables.onModels(event);
+    }
+
+    @SubscribeEvent
     public static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
         if (AHFeatures.OPTICAL_NETWORK.on()) {
             event.registerBlockEntityRenderer(AHBlockEntities.HARDLIGHT_EMITTER.get(), HardlightEmitterBER::new);
@@ -121,7 +126,7 @@ public final class AHClientEvents {
         // Joining a server with bridges switched off takes the tile out of the client's registry.
         boolean bridges = AHBlocks.HARDLIGHT_TILE.isPresent();
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES && bridges) {
-            OrphanTiles.render(event.getPoseStack(), mc.renderBuffers().bufferSource(), event.getCamera().getPosition());
+            OrphanTiles.render(event.getPoseStack(), mc.renderBuffers().bufferSource(), event.getCamera().getPosition(), event.getPartialTick());
             LateFloors.mark(event.getPoseStack(), mc.renderBuffers().bufferSource(), event.getCamera().getPosition());
         }
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) return;

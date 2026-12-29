@@ -16,11 +16,6 @@
     "light_blue": { "dark_color": "#628DCB", "glow_color": "#82ACE7", "packet_trail_color": "#D8F6FF" },
     "cyan": { "dark_color": "#2F9BA5", "glow_color": "#51AAC6", "packet_trail_color": "#AEDDF4" },
     "green": { "dark_color": "#45A021", "glow_color": "#60E32E", "packet_trail_color": "#E3F2E3" },
-    "fluix": { "dark_color": "#5A479E", "glow_color": "#7A5CFF", "packet_trail_color": "#B388FF", "core_color": "#E6FFFF", "scanline_speed": 1.0 },
-    "certus": { "dark_color": "#2481A6", "glow_color": "#38C6FF", "packet_trail_color": "#82E4FF", "core_color": "#F0FFFF", "scanline_speed": 1.1 },
-    "emerald": { "dark_color": "#1D9253", "glow_color": "#2CE07F", "packet_trail_color": "#7AFFB2", "core_color": "#E8FFF0", "scanline_speed": 0.95 },
-    "amber": { "dark_color": "#A6721E", "glow_color": "#FFB02E", "packet_trail_color": "#FFD478", "core_color": "#FFF7E0", "scanline_speed": 1.05 },
-    "crimson": { "dark_color": "#9C2139", "glow_color": "#F03258", "packet_trail_color": "#FF7A94", "core_color": "#FFE8EC", "scanline_speed": 1.25 },
-    "pearl": { "dark_color": "#828FA6", "glow_color": "#C8DCFF", "packet_trail_color": "#E8F2FF", "core_color": "#FFFFFF", "scanline_speed": 0.85 }
+    "fluix": { "dark_color": "#5A479E", "glow_color": "#7A5CFF", "packet_trail_color": "#B388FF", "core_color": "#E6FFFF", "scanline_speed": 1.0 }
   }
 }

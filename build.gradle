@@ -155,9 +155,11 @@ repositories {
     }
 }
 dependencies {
-    modRuntimeOnly "com.fundamentum:fundamentum-forge:${fundamentum_version}"
-    // Fundamentum needs Curios at runtime.
-    modRuntimeOnly "top.theillusivec4.curios:curios-forge:${curios_version}"
+    if (providers.gradleProperty('withFundamentum').getOrElse('false').toBoolean()) {
+        modRuntimeOnly "com.fundamentum:fundamentum-forge:${fundamentum_version}"
+        // Fundamentum needs Curios at runtime.
+        modRuntimeOnly "top.theillusivec4.curios:curios-forge:${curios_version}"
+    }
 }
 
 // Prints the compile classpath, for type checks without a full build.

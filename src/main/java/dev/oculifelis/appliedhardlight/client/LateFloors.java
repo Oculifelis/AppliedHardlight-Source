@@ -5,9 +5,11 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -17,7 +19,7 @@ import net.minecraft.world.phys.Vec3;
  * projector only.
  */
 public final class LateFloors {
-    private record Floor(List<BridgeTiles.Tile> tiles, BridgeTiles.Skin skin, long now) {}
+    private record Floor(List<BridgeTiles.Tile> tiles, BridgeTiles.Skin skin, double loopTime, Direction lens) {}
 
     private static final Map<BlockPos, Floor> FLOORS = new HashMap<>();
 
@@ -29,9 +31,14 @@ public final class LateFloors {
 
     private LateFloors() {}
 
+    /** Whether the floor is also drawn with the projector. Fabulous graphics draws it once, after water, into the water's own picture. */
+    public static boolean drawnEarly() {
+        return !Minecraft.useShaderTransparency();
+    }
+
     /** Keeps a floor for this frame. A shader pack's shadow pass asks a second time, which changes nothing. */
-    public static void add(BlockPos projector, List<BridgeTiles.Tile> tiles, BridgeTiles.Skin skin, long now) {
-        FLOORS.put(projector.immutable(), new Floor(tiles, skin, now));
+    public static void add(BlockPos projector, List<BridgeTiles.Tile> tiles, BridgeTiles.Skin skin, double loopTime, Direction lens) {
+        FLOORS.put(projector.immutable(), new Floor(tiles, skin, loopTime, lens));
     }
 
     /** Marks which floors are in sight. Runs before water, ice and stained glass. */
@@ -41,17 +48,22 @@ public final class LateFloors {
         buf.endLastBatch(); // lines still waiting to be drawn count as solid too
         every(FillMarks.CLEAR, pose, cam, BridgeTiles.WHITE);
         every(FillMarks.IN_SIGHT, pose, cam, BridgeTiles.WHITE);
+        FillMarks.LENS.draw(FillMarks.BLANK, vc -> FLOORS.forEach((pos, f) -> {
+            pose.pushPose();
+            pose.translate(pos.getX() - cam.x, pos.getY() - cam.y, pos.getZ() - cam.z);
+            BridgeTiles.lens(pose.last(), vc, f.lens());
+            pose.popPose();
+        }));
     }
 
     public static void render(PoseStack pose, MultiBufferSource.BufferSource buf, Vec3 cam) {
         for (var e : FLOORS.entrySet()) {
-            RenderType type = TileLight.field(e.getValue().skin().floor());
-            draw(pose, buf.getBuffer(type), e.getKey(), e.getValue(), cam, HALF);
+            RenderType type = lateType(e.getValue().skin());
+            draw(pose, buf.getBuffer(type), e.getKey(), e.getValue(), cam, lateColor());
             buf.endBatch(type);
         }
         if (marked) {
-            every(FillMarks.SHARPEN, pose, cam, BridgeTiles.WHITE);
-            every(FillMarks.SHARPEN, pose, cam, BridgeTiles.WHITE);
+            for (int i = 0; i < 8; i++) every(FillMarks.SHARPEN, pose, cam, BridgeTiles.WHITE);
             every(FillMarks.WEAKEN, pose, cam, FillMarks.KEEP);
             for (var e : FLOORS.entrySet()) {
                 FillMarks.BEHIND.draw(e.getValue().skin().floor(), vc -> draw(pose, vc, e.getKey(), e.getValue(), cam, BridgeTiles.WHITE));
@@ -62,6 +74,15 @@ public final class LateFloors {
             marked = false;
         }
         FLOORS.clear();
+    }
+
+    /** What the floors are drawn with after water. */
+    static RenderType lateType(BridgeTiles.Skin skin) {
+        return drawnEarly() ? TileLight.field(skin.floor()) : TileLight.fieldOverWater(skin.floor());
+    }
+
+    static int lateColor() {
+        return drawnEarly() ? HALF : BridgeTiles.WHITE;
     }
 
     /** One pass over every floor. A pass has to be done with all of them before the next one starts. */
@@ -75,7 +96,7 @@ public final class LateFloors {
     private static void draw(PoseStack pose, VertexConsumer vc, BlockPos pos, Floor f, Vec3 cam, int color) {
         pose.pushPose();
         pose.translate(pos.getX() - cam.x, pos.getY() - cam.y, pos.getZ() - cam.z);
-        BridgeTiles.drawFloors(pose.last(), vc, f.tiles(), f.skin(), f.now(),
+        BridgeTiles.drawFloors(pose.last(), vc, f.tiles(), f.skin(), f.loopTime(),
                 cam.x - pos.getX(), cam.y - pos.getY(), cam.z - pos.getZ(), color);
         pose.popPose();
     }

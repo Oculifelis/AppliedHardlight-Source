@@ -56,7 +56,7 @@ public final class AHBlocks {
 
     public static final RegistryObject<HardlightTileBlock> HARDLIGHT_TILE =
             block(AHFeatures.HARDLIGHT_BRIDGES, "hardlight_tile", () -> new HardlightTileBlock(BlockBehaviour.Properties.of()
-                    .mapColor(MapColor.COLOR_CYAN)
+                    .mapColor(MapColor.COLOR_PURPLE)
                     .strength(-1.0f, 24.0f)
                     .sound(SoundType.GLASS)
                     .lightLevel(s -> 7)
@@ -74,7 +74,7 @@ public final class AHBlocks {
     /** Shared properties of projected hardlight cells: unbreakable, glowing, no drops, never suffocating. */
     private static BlockBehaviour.Properties cellProps() {
         return BlockBehaviour.Properties.of()
-                .mapColor(MapColor.COLOR_CYAN)
+                .mapColor(MapColor.COLOR_PURPLE)
                 .strength(-1.0f, 24.0f)
                 .sound(SoundType.GLASS)
                 .lightLevel(s -> 7)

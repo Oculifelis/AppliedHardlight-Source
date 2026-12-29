@@ -3,6 +3,6 @@
   "minVersion": "0.8",
   "package": "dev.oculifelis.appliedhardlight.mixin",
   "compatibilityLevel": "JAVA_17",
-  "mixins": ["ColorApplicatorItemMixin"],
+  "mixins": ["ColorApplicatorItemMixin", "ItemStackMixin", "AEItemKeyMixin", "ExecutingCraftingJobMixin", "TaskProgressAccessor"],
   "injectors": { "defaultRequire": 0 }
 }

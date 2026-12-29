@@ -28,7 +28,9 @@ import org.lwjgl.opengl.GL14;
 enum FillMarks {
     CLEAR(SourceFactor.ONE, DestFactor.ZERO, GL11.GL_ALWAYS, false),
     IN_SIGHT(SourceFactor.ZERO, DestFactor.ZERO, GL11.GL_LEQUAL, false),
-    /** Squares the mark, which brings it back toward 0 behind water and glass and leaves 1 alone. */
+    /** Takes the projector's own face out again. The fill of its bridge starts right behind the lens. */
+    LENS(SourceFactor.ONE, DestFactor.ZERO, GL11.GL_LEQUAL, false),
+    /** Squares the mark, which brings it back toward 0 behind water and glass and leaves 1 alone. Each water surface on the way pushes it toward 1; eight times over, 0.99 falls to 0.08. */
     SHARPEN(SourceFactor.ZERO, DestFactor.DST_ALPHA, GL11.GL_GREATER, false),
     WEAKEN(SourceFactor.ONE, DestFactor.ONE_MINUS_SRC_ALPHA, GL11.GL_GREATER, false),
     /** The fill in its own color, as strong as the mark allows, only where water or glass is in front of it. */

@@ -1,9 +1,11 @@
 package dev.oculifelis.appliedhardlight.test;
 
 import appeng.api.config.CpuSelectionMode;
+import appeng.api.crafting.PatternDetailsHelper;
 import appeng.api.networking.crafting.CraftingJobStatus;
 import appeng.api.networking.crafting.ICraftingCPU;
 import appeng.api.stacks.AEItemKey;
+import appeng.api.stacks.AEKey;
 import appeng.api.stacks.GenericStack;
 import net.minecraft.network.chat.Component;
 import appeng.api.networking.IGrid;
@@ -22,12 +24,21 @@ import dev.oculifelis.appliedhardlight.block.entity.HoloPedestalBlockEntity;
 import dev.oculifelis.appliedhardlight.data.AHDataReload;
 import dev.oculifelis.appliedhardlight.data.CraftOverride;
 import dev.oculifelis.appliedhardlight.data.HardlightTheme;
+import dev.oculifelis.appliedhardlight.item.OpticLinkerItem;
+import dev.oculifelis.appliedhardlight.item.PrismDyeCardItem;
 import dev.oculifelis.appliedhardlight.network.AHNetwork;
 import dev.oculifelis.appliedhardlight.registry.AHBlocks;
+import dev.oculifelis.appliedhardlight.registry.AHDataComponents;
+import dev.oculifelis.appliedhardlight.registry.AHItems;
 import net.minecraft.network.FriendlyByteBuf;
 import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.item.ItemStack;
@@ -237,13 +248,13 @@ public class AppliedHardlightGameTests {
                 .setValue(BridgeProjectorBlock.FACING, Direction.SOUTH));
         net.minecraft.world.entity.player.Player player = HardlightTestCompat.mockPlayer(helper);
         player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, AEItems.CERTUS_QUARTZ_WRENCH.stack());
-        net.minecraft.resources.ResourceLocation amber = AppliedHardlightMod.id("amber");
+        ResourceLocation orange = AppliedHardlightMod.id("orange");
 
         helper.runAfterDelay(5, () -> {
             BridgeProjectorBlockEntity be = (BridgeProjectorBlockEntity) helper.getBlockEntity(pProj);
             helper.assertTrue(be.getUpgrades().insertItem(0, AEItems.CAPACITY_CARD.stack(), false).isEmpty(),
                     "The Capacity Card should fit");
-            be.setThemeId(amber);
+            be.setThemeId(orange);
         });
 
         helper.runAfterDelay(30, () -> {
@@ -261,7 +272,7 @@ public class AppliedHardlightGameTests {
             BridgeProjectorBlockEntity be = (BridgeProjectorBlockEntity) helper.getBlockEntity(pProj);
             helper.assertTrue(AEItems.CAPACITY_CARD.isSameAs(be.getUpgrades().getStackInSlot(0)),
                     "The Capacity Card should stay in the projector after turning");
-            helper.assertTrue(amber.equals(be.getThemeId()), "The theme should stay after turning");
+            helper.assertTrue(orange.equals(be.getThemeId()), "The theme should stay after turning");
             helper.assertTrue(be.getMainNode().getGrid() == before && before != null,
                     "The projector should stay on the same ME grid after turning");
             helper.assertTrue(be.getWallAxis() == Direction.Axis.Z,
@@ -511,11 +522,126 @@ public class AppliedHardlightGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 80)
+    public static void savedThemeColors(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos source = new BlockPos(2, 2, 2);
+        BlockPos target = new BlockPos(5, 2, 2);
+        helper.setBlock(source, AHBlocks.FLUIX_MIRROR.get().defaultBlockState());
+        helper.setBlock(target, AHBlocks.BRIDGE_PROJECTOR.get().defaultBlockState());
+        FluixMirrorBlockEntity mirror = (FluixMirrorBlockEntity) helper.getBlockEntity(source);
+        BridgeProjectorBlockEntity projector = (BridgeProjectorBlockEntity) helper.getBlockEntity(target);
+        var saved = projector.saveWithoutMetadata();
+        var origin = GlobalPos.of(level.dimension(), mirror.getBlockPos());
+
+        for (var pair : java.util.Map.of("certus", "light_blue", "emerald", "green", "amber", "orange",
+                "crimson", "red", "pearl", "white").entrySet()) {
+            ResourceLocation old = AppliedHardlightMod.id(pair.getKey());
+            ResourceLocation expected = AppliedHardlightMod.id(pair.getValue());
+            helper.assertTrue(!AHDataReload.getAllThemeIds().contains(old), "Unexpected built-in theme " + old);
+
+            saved.putString("ThemeId", old.toString());
+            var copy = new BridgeProjectorBlockEntity(projector.getBlockPos(), projector.getBlockState());
+            copy.load(saved);
+            helper.assertTrue(expected.equals(copy.getThemeId()), "Projector did not migrate " + old);
+            var tag = mirror.saveWithoutMetadata();
+            tag.putString("ThemeId", old.toString());
+            tag.putString("LitThemeId", old.toString());
+            mirror.load(tag);
+            helper.assertTrue(expected.equals(mirror.getThemeId())
+                    && expected.toString().equals(mirror.saveWithoutMetadata().getString("LitThemeId")),
+                    "Mirror or beam did not migrate " + old);
+
+            // The linker saves the binding and takes its color from the source block.
+            var linker = new ItemStack(AHItems.OPTIC_LINKER.get());
+            AHDataComponents.BOUND_ORIGIN.set(linker, origin);
+            AHDataComponents.THEME_ID.set(linker, old);
+            var loadedLinker = reload(linker);
+            var bound = AHDataComponents.BOUND_ORIGIN.get(loadedLinker);
+            helper.assertTrue(expected.toString().equals(loadedLinker.getTag().getString("appliedhardlight:theme_id")),
+                    "Linker tag lost " + old);
+            helper.assertTrue(origin.equals(bound) && OpticLinkerItem.applyLink(level, bound.pos(), projector.getBlockPos())
+                    == OpticLinkerItem.LinkResult.THEME_SYNCED && expected.equals(projector.getThemeId()), "Linker lost " + old);
+
+            var prism = new ItemStack(AHItems.PRISM_DYE_CARD.get());
+            PrismDyeCardItem.setThemeId(prism, old);
+            var painted = new ItemStack(AHItems.PRISM_DYE_CARD.get());
+            PrismDyeCardItem.setThemeId(painted, expected);
+            var expectedKey = AEItemKey.of(painted);
+            var oldKey = AEItemKey.of(prism);
+            helper.assertTrue(expectedKey.equals(AEItemKey.of(reload(prism))), "Prism tag did not migrate " + old);
+            var coded = ItemStack.CODEC.parse(NbtOps.INSTANCE, prism.save(new CompoundTag())).result().orElseThrow();
+            helper.assertTrue(expectedKey.equals(AEItemKey.of(coded)), "Stack codec did not migrate " + old);
+            helper.assertTrue(expectedKey.equals(AEItemKey.fromTag(oldKey.toTag()))
+                    && expectedKey.equals(AEKey.fromTagGeneric(oldKey.toTagGeneric())), "Item key did not migrate " + old);
+            var wrapped = reload(GenericStack.wrapInItemStack(oldKey, 4));
+            helper.assertTrue(AEItemKey.of(GenericStack.wrapInItemStack(expectedKey, 4)).matches(wrapped),
+                    "Wrapped card lost its theme or amount " + old);
+
+            var memory = AEItems.MEMORY_CARD.stack();
+            var data = new CompoundTag();
+            AHDataComponents.EXPORTED_THEME.set(data, old);
+            var card = AEItems.MEMORY_CARD.asItem();
+            card.setMemoryCardContents(memory, projector.getBlockState().getBlock().getDescriptionId(), data);
+            var settings = card.getData(reload(memory));
+            helper.assertTrue(expected.toString().equals(settings.getString("appliedhardlight:exported_theme")),
+                    "Memory Card did not migrate " + old);
+            projector.setThemeId(HardlightTheme.DEFAULT_ID);
+            projector.importSettings(data, null);
+            helper.assertTrue(expected.equals(projector.getThemeId()), "Pasted settings lost " + old);
+
+            var encoded = processingPattern(oldKey, AEItemKey.of(memory));
+            AHDataComponents.EXPORTED_THEME.set(data, expected);
+            card.setMemoryCardContents(memory, projector.getBlockState().getBlock().getDescriptionId(), data);
+            var updated = AEItemKey.of(processingPattern(expectedKey, AEItemKey.of(memory)));
+            var savedPattern = AEItemKey.of(encoded).toTag();
+            helper.assertTrue(updated.equals(AEItemKey.of(reload(encoded)))
+                    && updated.equals(AEItemKey.fromTag(savedPattern)), "Encoded input or output lost " + old);
+            helper.assertTrue(savedPattern.equals(AEItemKey.of(encoded).toTag()), "Changed the source pattern tag");
+
+            var custom = new ResourceLocation("example", pair.getKey());
+            PrismDyeCardItem.setThemeId(prism, custom);
+            helper.assertTrue(custom.equals(PrismDyeCardItem.getThemeId(reload(prism))), "Changed a pack color " + custom);
+        }
+        helper.succeed();
+    }
+
+    private static ItemStack reload(ItemStack stack) {
+        return ItemStack.of(stack.save(new CompoundTag()));
+    }
+
+    private static ItemStack processingPattern(AEItemKey in, AEItemKey out) {
+        return PatternDetailsHelper.encodeProcessingPattern(
+                new GenericStack[]{new GenericStack(in, 2)}, new GenericStack[]{new GenericStack(out, 1)});
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 80)
+    public static void savedThemeCellCounts(GameTestHelper helper) {
+        var prism = new ItemStack(AHItems.PRISM_DYE_CARD.get());
+        PrismDyeCardItem.setThemeId(prism, AppliedHardlightMod.id("orange"));
+        var orange = AEItemKey.of(prism);
+        PrismDyeCardItem.setThemeId(prism, AppliedHardlightMod.id("amber"));
+        var keys = new ListTag();
+        keys.add(orange.toTagGeneric());
+        keys.add(AEItemKey.of(prism).toTagGeneric());
+        keys.add(AEItemKey.of(Items.STONE).toTagGeneric());
+        var cell = AEItems.ITEM_CELL_1K.stack();
+        var tag = cell.getOrCreateTag();
+        tag.put("keys", keys);
+        tag.putLongArray("amts", new long[]{2, 3, 7});
+        tag.putLong("ic", 12);
+        var inventory = appeng.me.cells.BasicCellInventory.createInventory(reload(cell), null);
+        var stored = inventory.getAvailableStacks();
+        helper.assertTrue(stored.get(orange) == 5 && stored.get(AEItemKey.of(Items.STONE)) == 7,
+                "The cell should keep both stacks of cards and the stone");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 80)
     public static void datapackThemesAndCraftOverridesLoaded(GameTestHelper helper) {
         HardlightTheme fluix = AHDataReload.getTheme(AppliedHardlightMod.id("fluix"));
-        HardlightTheme certus = AHDataReload.getTheme(AppliedHardlightMod.id("certus"));
-        if (fluix.glowColor() == certus.glowColor()) {
-            helper.fail("Expected distinct Fluix and Certus hardlight themes");
+        HardlightTheme lightBlue = AHDataReload.getTheme(AppliedHardlightMod.id("light_blue"));
+        if (fluix.glowColor() == lightBlue.glowColor()) {
+            helper.fail("Expected distinct Fluix and light blue hardlight themes");
             return;
         }
         for (appeng.api.util.AEColor color : appeng.api.util.AEColor.values()) {
@@ -525,6 +651,7 @@ public class AppliedHardlightGameTests {
         HardlightTheme red = AHDataReload.getTheme(AppliedHardlightMod.id("red"));
         helper.assertTrue(red.darkColor() != red.glowColor(), "The color table should give red a dark shade of its own");
         CraftOverride star = AHDataReload.getCraftOverride(Items.NETHER_STAR);
+        helper.assertTrue(AppliedHardlightMod.id("orange").equals(star.themeId()), "The nether star should use orange");
         if (star.scale() <= 1.0f) {
             helper.fail("Expected datapack craft override for minecraft:nether_star with scale > 1.0");
             return;
@@ -543,8 +670,8 @@ public class AppliedHardlightGameTests {
             helper.fail("Data sync payload changed in transit: " + sent + " -> " + got);
             return;
         }
-        if (got.themes().stream().noneMatch(t -> t.id().equals(AppliedHardlightMod.id("certus")))) {
-            helper.fail("Data sync payload is missing the certus theme");
+        if (got.themes().stream().noneMatch(t -> t.id().equals(AppliedHardlightMod.id("light_blue")))) {
+            helper.fail("Data sync payload is missing the light blue theme");
             return;
         }
         if (got.overrides().stream().noneMatch(o -> o.itemId().getPath().equals("nether_star") && o.scale() > 1.0f)) {
