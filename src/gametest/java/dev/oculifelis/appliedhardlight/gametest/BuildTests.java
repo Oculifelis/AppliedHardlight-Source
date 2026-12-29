@@ -255,7 +255,7 @@ final class BuildTests {
         helper.setBlock(pA, AHBlocks.BRIDGE_PROJECTOR.get().defaultBlockState().setValue(BridgeProjectorBlock.FACING, Direction.SOUTH));
         helper.setBlock(pB, AHBlocks.BRIDGE_PROJECTOR.get().defaultBlockState().setValue(BridgeProjectorBlock.FACING, Direction.SOUTH));
         Player player = helper.makeMockPlayer(GameType.SURVIVAL);
-        var amber = dev.oculifelis.appliedhardlight.AppliedHardlightMod.id("amber");
+        var orange = dev.oculifelis.appliedhardlight.AppliedHardlightMod.id("orange");
         helper.runAfterDelay(5, () -> {
             helper.assertTrue(dev.oculifelis.appliedhardlight.menu.BridgeProjectorMenu.stepMode(BridgeProjectorBlockEntity.Mode.BRIDGE, false) == BridgeProjectorBlockEntity.Mode.BARRIER
                     && dev.oculifelis.appliedhardlight.menu.BridgeProjectorMenu.stepMode(BridgeProjectorBlockEntity.Mode.BRIDGE, true) == BridgeProjectorBlockEntity.Mode.ROOM_SEAL,
@@ -268,7 +268,7 @@ final class BuildTests {
             a.setMode(BridgeProjectorBlockEntity.Mode.BARRIER);
             helper.assertTrue(a.getUpgrades().insertItem(2, AEItems.REDSTONE_CARD.stack(), false).isEmpty(), "A Redstone Card should fit");
             a.setRedstoneMode(RedstoneMode.IGNORE);
-            a.setThemeId(amber);
+            a.setThemeId(orange);
             var card = AEItems.MEMORY_CARD.stack();
             player.setShiftKeyDown(true);
             dev.oculifelis.appliedhardlight.block.MemoryCards.use(helper.getLevel(), helper.absolutePos(pA), player, card);
@@ -280,7 +280,7 @@ final class BuildTests {
             BridgeProjectorBlockEntity b = projector(helper, pB);
             helper.assertTrue(b.getMode() == BridgeProjectorBlockEntity.Mode.BARRIER, "The card should paste the mode, got " + b.getMode());
             helper.assertTrue(b.getRedstoneMode() == RedstoneMode.IGNORE, "The card should paste the redstone mode, got " + b.getRedstoneMode());
-            helper.assertTrue(amber.equals(b.getThemeId()), "The card should paste the theme");
+            helper.assertTrue(orange.equals(b.getThemeId()), "The card should paste the theme");
             helper.assertTrue(b.getUpgrades().getInstalledUpgrades(AEItems.CAPACITY_CARD) == 2, "The card should fit two Capacity Cards from the inventory");
             helper.assertTrue(player.getInventory().countItem(AEItems.CAPACITY_CARD.asItem()) == 0, "The cards should come from the inventory");
             helper.assertTrue(b.hasRedstoneCard(), "The card should fit the Redstone Card from the inventory");

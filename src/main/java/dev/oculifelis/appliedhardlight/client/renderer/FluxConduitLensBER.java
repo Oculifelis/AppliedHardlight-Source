@@ -4,7 +4,6 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import dev.oculifelis.appliedhardlight.block.FluxConduitLensBlock;
 import dev.oculifelis.appliedhardlight.block.entity.FluxConduitLensBlockEntity;
 import dev.oculifelis.appliedhardlight.block.entity.HoloBounds;
-import dev.oculifelis.appliedhardlight.client.DisplayFx;
 import dev.oculifelis.appliedhardlight.client.HardlightGlow;
 import dev.oculifelis.appliedhardlight.client.HardlightVfx;
 import dev.oculifelis.appliedhardlight.data.HardlightTheme;
@@ -18,13 +17,12 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
+import java.util.List;
 
 public class FluxConduitLensBER implements BlockEntityRenderer<FluxConduitLensBlockEntity, FluxConduitLensBER.State> {
     public static final class State extends BlockEntityRenderState {
         HardlightTheme theme = HardlightTheme.DEFAULT;
-        float time;
-        float pulse;
-        int pulseColor;
+        List<FluxConduitLensBlockEntity.Pulse> pulses = List.of();
         Direction.Axis axis = Direction.Axis.Y;
     }
 
@@ -40,23 +38,16 @@ public class FluxConduitLensBER implements BlockEntityRenderer<FluxConduitLensBl
                                    ModelFeatureRenderer.@Nullable CrumblingOverlay breakProgress) {
         BlockEntityRenderer.super.extractRenderState(be, s, partialTick, camera, breakProgress);
         s.theme = be.getTheme();
-        s.time = be.getLevel() != null ? (be.getLevel().getGameTime() % 24000L) + partialTick : 0f;
-        s.pulse = be.getClientPulseStrength(partialTick);
-        s.pulseColor = be.getClientPulseColor();
+        s.pulses = be.getClientPulses(partialTick);
         s.axis = be.getBlockState().hasProperty(FluxConduitLensBlock.AXIS)
                 ? be.getBlockState().getValue(FluxConduitLensBlock.AXIS) : Direction.Axis.Y;
     }
 
     @Override
     public void submit(State s, PoseStack pose, SubmitNodeCollector collector, CameraRenderState camera) {
-        HardlightTheme theme = s.theme;
-        double time = s.time;
-        float idleBreath = 0.30f + 0.12f * (float) Math.sin(time * 0.15);
-        float pulse = s.pulse;
-        int c = s.pulseColor & 0xFFFFFF;
-        int core = HardlightVfx.whiten(theme.coreColor(), 0.3f);
-
-        int glow = theme.glowColor();
+        List<FluxConduitLensBlockEntity.Pulse> pulses = s.pulses;
+        if (pulses.isEmpty()) return;
+        int core = HardlightVfx.whiten(s.theme.coreColor(), 0.3f);
         pose.pushPose();
         pose.translate(0.5, 0.5, 0.5);
         switch (s.axis) {
@@ -66,21 +57,12 @@ public class FluxConduitLensBER implements BlockEntityRenderer<FluxConduitLensBl
         }
         pose.translate(-0.5, -0.5, -0.5);
         HardlightGlow.submit(collector, pose, (p, vc) -> {
-            // Idle halos are optional; when on they sit clear of the collar, past the spindle tips, and follow the lens axis
-            if (DisplayFx.rings()) {
-                DisplayFx.ring(p, vc, 0.5, 0.80, 0.5, 0.30, 16, 0.25f, 1.0f, time * 0.01, glow, idleBreath + 0.3f);
-                DisplayFx.ring(p, vc, 0.5, 0.20, 0.5, 0.30, 16, 0.25f, 1.0f, -time * 0.01, glow, idleBreath + 0.2f);
-            }
-            if (pulse <= 0.01f) return;
-            double radius = HoloBounds.LENS_RING_START + (1.0 - pulse) * HoloBounds.LENS_RING_GROWTH;
-            DisplayFx.ring(p, vc, 0.5, 0.5, 0.5, radius, 1, 0.0f, 1.0f, 0.0, c, pulse * 0.95f);
-            DisplayFx.ring(p, vc, 0.5, 0.80, 0.5, radius * 0.6, 1, 0.0f, 1.0f, 0.0, core, pulse * 0.85f);
-            DisplayFx.ring(p, vc, 0.5, 0.20, 0.5, radius * 0.6, 1, 0.0f, 1.0f, 0.0, core, pulse * 0.85f);
+            for (FluxConduitLensBlockEntity.Pulse pulse : pulses) LensPixels.draw(p, vc, pulse, core);
         });
         pose.popPose();
     }
 
-    /** The pulse ring spreads past the block. */
+    /** The pulse flies past the block. */
     @Override
     public AABB getRenderBoundingBox(FluxConduitLensBlockEntity be) {
         return HoloBounds.lens(be.getBlockPos());

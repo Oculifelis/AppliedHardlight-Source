@@ -46,7 +46,7 @@ public class BridgeProjectorBER implements BlockEntityRenderer<BridgeProjectorBl
         int halfWidth;
         int span;
         double sinceMove;
-        long gameTime;
+        double loopTime;
         BridgeTiles.@Nullable Skin skin;
         final List<BridgeTiles.Tile> tiles = new ArrayList<>();
         BridgeTiles.@Nullable Skin paneSkin;
@@ -87,7 +87,7 @@ public class BridgeProjectorBER implements BlockEntityRenderer<BridgeProjectorBl
         }
         s.span = Math.max(0, slot.span);
         s.sinceMove = sinceMove(slot, gameTime, partialTick);
-        s.gameTime = gameTime;
+        s.loopTime = BridgeTiles.loopTime(gameTime, partialTick);
         s.skin = null;
         s.tiles.clear();
         s.paneSkin = null;
@@ -133,21 +133,23 @@ public class BridgeProjectorBER implements BlockEntityRenderer<BridgeProjectorBl
             });
         }
         if (span > 0) {
-            HardlightGlow.submit(collector, pose,
-                    (p, vc) -> drawWalkway(p, vc, facing, s.side, halfWidth, span, theme, time, s.sinceMove));
+            // Pattern color draws at 0 and rims at 0 or 1. Finish the rails and sweep before line depth.
+            boolean white = !s.preview && !s.late && TileLight.needsDepth();
+            HardlightGlow.submit(collector, white ? 2 : 0, pose,
+                    (p, vc) -> drawWalkway(p, vc, facing, s.side, halfWidth, span, theme, time, s.sinceMove, white));
         }
 
         // Tiles in the projector's own pattern and theme color. Unpainted ones show the block model.
         BridgeTiles.Skin skin = s.skin;
         if (skin != null && !s.tiles.isEmpty()) {
             List<BridgeTiles.Tile> tiles = List.copyOf(s.tiles);
-            long gameTime = s.gameTime;
+            double loopTime = s.loopTime;
             double cx = s.camX, cy = s.camY, cz = s.camZ;
             boolean preview = s.preview;
-            SubmitNodeCollector.CustomGeometryRenderer floors = (p, vc) -> BridgeTiles.drawFloors(p, vc, tiles, skin, gameTime, cx, cy, cz, BridgeTiles.WHITE);
+            SubmitNodeCollector.CustomGeometryRenderer floors = (p, vc) -> BridgeTiles.drawFloors(p, vc, tiles, skin, loopTime, cx, cy, cz, BridgeTiles.WHITE);
             if (preview) collector.submitCustomGeometry(pose, BridgeTiles.culled(skin.floor()), floors);
-            else if (s.late) TileLight.submitEven(collector, pose, skin.floor(),
-                    (p, vc, color) -> BridgeTiles.drawFloors(p, vc, tiles, skin, gameTime, cx, cy, cz, color));
+            else if (s.late) TileLight.submitEven(collector, pose, skin.floor(), facing,
+                    (p, vc, color) -> BridgeTiles.drawFloors(p, vc, tiles, skin, loopTime, cx, cy, cz, color));
             else TileLight.submit(collector, pose, skin.floor(), floors);
             collector.submitCustomGeometry(pose, preview ? BridgeTiles.culled(skin.rim()) : RenderTypes.entityTranslucent(skin.rim()),
                     (p, vc) -> BridgeTiles.drawRims(p, vc, tiles, cx, cy, cz));
@@ -155,11 +157,11 @@ public class BridgeProjectorBER implements BlockEntityRenderer<BridgeProjectorBl
         BridgeTiles.Skin paneSkin = s.paneSkin;
         if (paneSkin != null) {
             List<BarrierPanes.Pane> panes = List.copyOf(s.panes);
-            long gameTime = s.gameTime;
+            double loopTime = s.loopTime;
             double cx = s.camX, cy = s.camY, cz = s.camZ;
-            SubmitNodeCollector.CustomGeometryRenderer faces = (p, vc) -> BarrierPanes.draw(p, vc, panes, paneSkin, gameTime, cx, cy, cz);
+            SubmitNodeCollector.CustomGeometryRenderer faces = (p, vc) -> BarrierPanes.draw(p, vc, panes, paneSkin, loopTime, cx, cy, cz);
             if (s.preview) collector.submitCustomGeometry(pose, BridgeTiles.culled(paneSkin.floor()), faces);
-            else TileLight.submit(collector, pose, paneSkin.floor(), faces);
+            else TileLight.submitPane(collector, pose, paneSkin.floor(), faces);
         }
     }
 
@@ -174,7 +176,7 @@ public class BridgeProjectorBER implements BlockEntityRenderer<BridgeProjectorBl
 
     /** Edge rails along the projected walkway, a sweeping frame and an end frame. */
     private static void drawWalkway(PoseStack.Pose p, VertexConsumer vc, Direction facing, Direction sideDir, int halfWidth,
-                                    int span, HardlightTheme theme, double time, double sinceMove) {
+                                    int span, HardlightTheme theme, double time, double sinceMove, boolean white) {
         double fx = facing.getStepX(), fy = facing.getStepY(), fz = facing.getStepZ();
         double sx = sideDir.getStepX(), sy = sideDir.getStepY(), sz = sideDir.getStepZ();
         // third axis completes the frame
@@ -183,7 +185,7 @@ public class BridgeProjectorBER implements BlockEntityRenderer<BridgeProjectorBl
         double hw = (halfWidth + 0.5) + out;
         double hu = 0.5 + out;
         double t = HardlightVfx.PX * 0.35;
-        int rail = HardlightVfx.rgba(HardlightVfx.whiten(theme.glowColor(), 0.4f), 0.85f);
+        int rail = white ? 0xFFFFFFFF : HardlightVfx.rgba(HardlightVfx.whiten(theme.glowColor(), 0.4f), 0.85f);
 
         double startD = 0.5, endD = span + 0.5;
         double[] corner = {-hw, -hu, hw, -hu, hw, hu, -hw, hu};
@@ -197,7 +199,7 @@ public class BridgeProjectorBER implements BlockEntityRenderer<BridgeProjectorBl
         // While the bridge extends or retracts the frame waits on the tip; once it stops, the sweep starts again.
         double sweep = sinceMove < 0 ? endD : startD + ((sinceMove * 0.12 * theme.scanlineSpeed()) % (endD - startD));
         frame(p, vc, fx, fy, fz, sx, sy, sz, ux, uy, uz, sweep, hw, hu, t,
-                HardlightVfx.rgba(HardlightVfx.whiten(theme.coreColor(), 0.5f), 0.75f));
+                white ? 0xFFFFFFFF : HardlightVfx.rgba(HardlightVfx.whiten(theme.coreColor(), 0.5f), 0.75f));
         frame(p, vc, fx, fy, fz, sx, sy, sz, ux, uy, uz, endD, hw, hu, t * 1.4,
                 HardlightVfx.rgba(HardlightVfx.whiten(theme.glowColor(), 0.3f), 0.95f));
     }

@@ -1,0 +1,36 @@
+{
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "particle": "appliedhardlight:block/flux_conduit_lens",
+    "cable": "ae2:part/cable/glass/transparent"
+  },
+  "elements": [
+    {
+      "name": "cable",
+      "from": [
+        6,
+        10,
+        6
+      ],
+      "to": [
+        10,
+        16,
+        10
+      ],
+      "faces": {
+        "north": {
+          "texture": "#cable"
+        },
+        "south": {
+          "texture": "#cable"
+        },
+        "east": {
+          "texture": "#cable"
+        },
+        "west": {
+          "texture": "#cable"
+        }
+      }
+    }
+  ]
+}

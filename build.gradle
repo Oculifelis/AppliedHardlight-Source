@@ -190,5 +190,7 @@ repositories {
     }
 }
 dependencies {
-    runtimeOnly "com.fundamentum:fundamentum-neoforge:${providers.gradleProperty('fundamentumRun').getOrElse('26.3-2.8.0.3')}"
+    if (providers.gradleProperty('withFundamentum').getOrElse('false').toBoolean()) {
+        runtimeOnly "com.fundamentum:fundamentum-neoforge:${providers.gradleProperty('fundamentumRun').getOrElse('26.3-2.8.0.3')}"
+    }
 }

@@ -19,10 +19,13 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.SubmitNodeCollection;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.feature.CustomFeatureRenderer;
+import net.minecraft.client.renderer.oit.OitPipelineSet;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Util;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The two passes of a hardlight tile or pane. Water, ice and stained glass are drawn after them, so the faint field
@@ -53,7 +56,7 @@ public final class TileLight {
             .withDepthStencilState(PUSHED_BACK)
             .build();
 
-    /** All depth goes after all color, so one light never cuts away another light behind it. */
+    /** Bridge and glow depth follows color. Pane lines have their own earlier pass. */
     static final int DEPTH_ORDER = 100;
 
     private static final Function<Identifier, RenderType> FIELD = Util.memoize(texture ->
@@ -64,6 +67,26 @@ public final class TileLight {
                     .useOverlay()
                     .sortOnUpload()
                     .createRenderSetup()));
+    /**
+     * The even fill with Improved Transparency. The game weighs every see-through layer by how much of it the layers in
+     * front let through, so behind water almost nothing of the faint fill is left. This one stage gives a covered fill
+     * more weight. Its other stages, and with them the depth test against solid blocks, are the game's own.
+     */
+    static final RenderPipeline EVEN_WEIGHT_PIPELINE = RenderPipelines.OIT_ENTITY.accumulatePipeline().toBuilder()
+            .withLocation(Identifier.fromNamespaceAndPath(AppliedHardlightMod.MOD_ID, "pipeline/oit_accumulate_tile_even"))
+            .withFragmentShader(Identifier.fromNamespaceAndPath(AppliedHardlightMod.MOD_ID, "core/tile_even_fill"))
+            .build();
+
+    private static final Function<Identifier, RenderType> EVEN_FIELD = Util.memoize(texture ->
+            RenderType.create("appliedhardlight_tile_even_field", RenderSetup.builder(FIELD_PIPELINE)
+                    .setOitPipelines(new OitPipelineSet(RenderPipelines.OIT_ENTITY.depthBoundsPipeline(),
+                            RenderPipelines.OIT_ENTITY.transmittancePipeline(), EVEN_WEIGHT_PIPELINE))
+                    .withTexture("Sampler0", texture)
+                    .useLightmap()
+                    .useOverlay()
+                    .sortOnUpload()
+                    .createRenderSetup()));
+
     private static final Function<Identifier, RenderType> LINE_DEPTH = Util.memoize(texture ->
             RenderType.create("appliedhardlight_tile_line_depth", RenderSetup.builder(LINE_DEPTH_PIPELINE)
                     .withTexture("Sampler0", texture)
@@ -73,8 +96,22 @@ public final class TileLight {
     private TileLight() {}
 
     /** The Improved Transparency setting mixes light, water and glass by itself and needs no depth. */
-    static boolean needsDepth() {
+    public static boolean needsDepth() {
         return !Minecraft.getInstance().gameRenderer.useImprovedTransparency();
+    }
+
+    /**
+     * In normal graphics, protect bright pane pixels before a bridge behind them can paint over them.
+     * The gaps stay translucent. Improved Transparency retains its own ordering and depth handling.
+     */
+    public static void submitPane(SubmitNodeCollector collector, PoseStack pose, Identifier texture,
+                                  SubmitNodeCollector.CustomGeometryRenderer faces) {
+        if (needsDepth()) {
+            collector.order(-2).submitCustomGeometry(pose, FIELD.apply(texture), faces);
+            collector.order(-1).submitCustomGeometry(pose, LINE_DEPTH.apply(texture), faces);
+        } else {
+            submit(collector, pose, texture, faces);
+        }
     }
 
     /** Sends the faces twice: their color, then the depth of their bright lines. */
@@ -105,6 +142,7 @@ public final class TileLight {
      */
     private static final RenderPipeline CLEAR = mark("clear", BlendFactor.ONE, BlendFactor.ZERO, CompareOp.ALWAYS_PASS);
     private static final RenderPipeline IN_SIGHT = mark("in_sight", BlendFactor.ZERO, BlendFactor.ZERO, CompareOp.GREATER_THAN_OR_EQUAL);
+    private static final RenderPipeline LENS = mark("lens", BlendFactor.ONE, BlendFactor.ZERO, CompareOp.GREATER_THAN_OR_EQUAL);
     /** Squares the mark, which brings it back toward 0 behind water and glass and leaves 1 alone. */
     private static final RenderPipeline SHARPEN = mark("sharpen", BlendFactor.ZERO, BlendFactor.DST_ALPHA, CompareOp.LESS_THAN);
     private static final RenderPipeline WEAKEN = mark("weaken", BlendFactor.ONE, BlendFactor.ONE_MINUS_SRC_ALPHA, CompareOp.LESS_THAN);
@@ -113,11 +151,12 @@ public final class TileLight {
             Optional.of(new BlendFunction(BlendFactor.ONE_MINUS_DST_ALPHA, BlendFactor.DST_ALPHA)), GpuFormat.RGBA8_UNORM,
             ColorTargetState.WRITE_COLOR), CompareOp.LESS_THAN);
 
-    static final List<RenderPipeline> EVEN_PIPELINES = List.of(CLEAR, IN_SIGHT, SHARPEN, WEAKEN, BEHIND);
+    static final List<RenderPipeline> EVEN_PIPELINES = List.of(CLEAR, IN_SIGHT, LENS, SHARPEN, WEAKEN, BEHIND);
 
     private static final Identifier BLANK = Identifier.fromNamespaceAndPath(AppliedHardlightMod.MOD_ID, "textures/effect/hardlight_white.png");
     private static final RenderType CLEAR_TYPE = type("clear", CLEAR, BLANK);
     private static final RenderType IN_SIGHT_TYPE = type("in_sight", IN_SIGHT, BLANK);
+    private static final RenderType LENS_TYPE = type("lens", LENS, BLANK);
     private static final RenderType SHARPEN_TYPE = type("sharpen", SHARPEN, BLANK);
     private static final RenderType WEAKEN_TYPE = type("weaken", WEAKEN, BLANK);
     private static final Function<Identifier, RenderType> BEHIND_TYPE = Util.memoize(texture -> type("behind", BEHIND, texture));
@@ -151,9 +190,11 @@ public final class TileLight {
      * color out. It is drawn twice: before water, ice and stained glass, and again after them. Where they are in front
      * of the fill, the marked passes add its color back.
      */
-    public static void submitEven(SubmitNodeCollector collector, PoseStack pose, Identifier texture, Tinted faces) {
+    public static void submitEven(SubmitNodeCollector collector, PoseStack pose, Identifier texture,
+                                  @Nullable Direction projectorFace, Tinted faces) {
         if (!needsDepth() || !(collector.order(0) instanceof SubmitNodeCollection)) {
-            collector.submitCustomGeometry(pose, FIELD.apply(texture), (p, vc) -> faces.draw(p, vc, BridgeTiles.WHITE));
+            Function<Identifier, RenderType> field = HardlightGlow.shaderPackOn() ? FIELD : EVEN_FIELD;
+            collector.submitCustomGeometry(pose, field.apply(texture), (p, vc) -> faces.draw(p, vc, BridgeTiles.WHITE));
             return;
         }
         SubmitNodeCollector.CustomGeometryRenderer half = (p, vc) -> faces.draw(p, vc, HALF);
@@ -165,11 +206,22 @@ public final class TileLight {
         // after the depth of every line, so lines in front of a fill count as solid
         collector.order(DEPTH_ORDER + 1).submitCustomGeometry(pose, CLEAR_TYPE, full);
         collector.order(DEPTH_ORDER + 2).submitCustomGeometry(pose, IN_SIGHT_TYPE, full);
-        late(collector, DEPTH_ORDER + 1, pose, SHARPEN_TYPE, full);
-        late(collector, DEPTH_ORDER + 2, pose, SHARPEN_TYPE, full);
-        late(collector, DEPTH_ORDER + 3, pose, WEAKEN_TYPE, (p, vc) -> faces.draw(p, vc, KEEP));
-        late(collector, DEPTH_ORDER + 4, pose, BEHIND_TYPE.apply(texture), full);
-        late(collector, DEPTH_ORDER + 5, pose, CLEAR_TYPE, full);
+        // The first tile projects across the recessed lens. Keep the ordinary tint there, but exclude
+        // the visible face from the extra color behind water. Leftover tiles have no projector.
+        if (projectorFace != null) {
+            collector.order(DEPTH_ORDER + 3).submitCustomGeometry(pose, LENS_TYPE, (p, vc) -> {
+                float[] c = BridgeTiles.corners(projectorFace, 0, 0, 0, 1, 1, 1);
+                HardlightVfx.quad(p, vc, c[0], c[1], c[2], c[3], c[4], c[5],
+                        c[6], c[7], c[8], c[9], c[10], c[11], 0xFFFFFFFF);
+            });
+        }
+        // Multiple water surfaces near the bank can leave the mark near 1. Eight squarings bring
+        // 0.99 down to 0.08, while walls and the lens stay at exactly 1.
+        int order = DEPTH_ORDER;
+        for (int i = 0; i < 8; i++) late(collector, ++order, pose, SHARPEN_TYPE, full);
+        late(collector, ++order, pose, WEAKEN_TYPE, (p, vc) -> faces.draw(p, vc, KEEP));
+        late(collector, ++order, pose, BEHIND_TYPE.apply(texture), full);
+        late(collector, ++order, pose, CLEAR_TYPE, full);
     }
 
     /** Draws after water, ice and stained glass. */
