@@ -6,7 +6,6 @@ import dev.oculifelis.appliedhardlight.block.entity.FluixMirrorBlockEntity;
 import dev.oculifelis.appliedhardlight.block.entity.HoloBounds;
 import dev.oculifelis.appliedhardlight.client.DisplayFx;
 import dev.oculifelis.appliedhardlight.client.HardlightGlow;
-import dev.oculifelis.appliedhardlight.client.HardlightVfx;
 import dev.oculifelis.appliedhardlight.data.HardlightTheme;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
@@ -18,6 +17,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
+/** Draws the optional halo ring above a Fluix Mirror. It faces the linked target and turns slowly without one. */
 public class FluixMirrorBER implements BlockEntityRenderer<FluixMirrorBlockEntity, FluixMirrorBER.State> {
     public static final class State extends BlockEntityRenderState {
         HardlightTheme theme = HardlightTheme.DEFAULT;
@@ -47,11 +47,12 @@ public class FluixMirrorBER implements BlockEntityRenderer<FluixMirrorBlockEntit
 
     @Override
     public void submit(State s, PoseStack pose, SubmitNodeCollector collector, CameraRenderState camera) {
+        if (!DisplayFx.rings()) return;
         HardlightTheme theme = s.theme;
         boolean linked = s.linked;
 
         pose.pushPose();
-        pose.translate(0.5, HoloBounds.MIRROR_CRYSTAL_Y + Math.sin(s.time * 0.08) * HoloBounds.BOB, 0.5);
+        pose.translate(0.5, HoloBounds.MIRROR_RING_Y + Math.sin(s.time * 0.08) * HoloBounds.BOB, 0.5);
         if (linked) {
             pose.mulPose(Axis.YP.rotationDegrees(-s.yaw));
             pose.mulPose(Axis.XP.rotationDegrees(s.pitch));
@@ -59,16 +60,12 @@ public class FluixMirrorBER implements BlockEntityRenderer<FluixMirrorBlockEntit
             pose.mulPose(Axis.YP.rotationDegrees(s.time * 1.8f % 360.0f));
         }
         HardlightGlow.submit(collector, 0, pose, (p, vc) -> {
-            HardlightVfx.octahedron(p, vc, 0, 0, 0, 0.13, HoloBounds.MIRROR_CRYSTAL_HALF,
-                    HardlightVfx.rgba(HardlightVfx.whiten(theme.glowColor(), 0.2f), linked ? 0.9f : 0.65f));
-            if (DisplayFx.rings()) {
-                DisplayFx.ring(p, vc, 0, 0, 0, linked ? HoloBounds.MIRROR_RING : 0.22, 6, 0.18f, 1.0f, 0.0, theme.coreColor(), linked ? 0.92f : 0.55f);
-            }
+            DisplayFx.ring(p, vc, 0, 0, 0, linked ? HoloBounds.MIRROR_RING : 0.22, 6, 0.18f, 1.0f, 0.0, theme.coreColor(), linked ? 0.92f : 0.55f);
         });
         pose.popPose();
     }
 
-    /** The crystal floats above the mirror. */
+    /** The optional ring floats above the mirror. */
     @Override
     public AABB getRenderBoundingBox(FluixMirrorBlockEntity be) {
         return HoloBounds.mirror(be.getBlockPos());

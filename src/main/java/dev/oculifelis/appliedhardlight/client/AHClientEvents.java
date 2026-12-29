@@ -92,6 +92,11 @@ public final class AHClientEvents {
     }
 
     @SubscribeEvent
+    public static void onModels(net.neoforged.neoforge.client.event.ModelEvent.ModifyBakingResult event) {
+        if (AHFeatures.OPTICAL_NETWORK.on()) LensCables.onModels(event);
+    }
+
+    @SubscribeEvent
     public static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
         if (AHFeatures.OPTICAL_NETWORK.on()) {
             event.registerBlockEntityRenderer(AHBlockEntities.HARDLIGHT_EMITTER.get(), HardlightEmitterBER::new);
@@ -127,7 +132,8 @@ public final class AHClientEvents {
     @SubscribeEvent
     public static void onSubmitGeometry(SubmitCustomGeometryEvent event) {
         if (!AHFeatures.HARDLIGHT_BRIDGES.on()) return;
-        OrphanTiles.render(event.getPoseStack(), event.getSubmitNodeCollector(), event.getLevelRenderState().cameraRenderState.pos);
+        OrphanTiles.render(event.getPoseStack(), event.getSubmitNodeCollector(), event.getLevelRenderState().cameraRenderState.pos,
+                Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false));
     }
 
     @SubscribeEvent

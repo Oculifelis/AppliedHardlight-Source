@@ -79,7 +79,9 @@ public final class DisplayFx {
     /** Three twinkles around an item centred at the given point, each fading in and out in turn. */
     public static void sparkles(PoseStack.Pose p, VertexConsumer vc, double cx, double cy, double cz,
                                 double spread, int rgb, double time) {
-        for (int i = 0; i < SPARKS.length; i += 4) {
+        // One of the three with fewer particles, none with the fewest
+        int shown = (int) (SPARKS.length / 4 * HardlightSparks.share());
+        for (int i = 0; i < shown * 4; i += 4) {
             double w = Math.sin(time * 0.07 + SPARKS[i + 3]);
             if (w <= 0.15) continue;
             float tw = (float) ((w - 0.15) / 0.85);

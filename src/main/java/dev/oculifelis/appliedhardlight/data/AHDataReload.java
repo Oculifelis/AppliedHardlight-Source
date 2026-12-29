@@ -130,6 +130,19 @@ public final class AHDataReload {
         }
     }
 
+    /** Migrate only retired built-ins. A pack can still supply a theme under its original id. */
+    public static Identifier savedThemeId(Identifier id) {
+        if (id == null || !AppliedHardlightMod.MOD_ID.equals(id.getNamespace()) || THEME_MAP.containsKey(id)) return id;
+        return switch (id.getPath()) {
+            case "certus" -> AppliedHardlightMod.id("light_blue");
+            case "emerald" -> AppliedHardlightMod.id("green");
+            case "amber" -> AppliedHardlightMod.id("orange");
+            case "crimson" -> AppliedHardlightMod.id("red");
+            case "pearl" -> AppliedHardlightMod.id("white");
+            default -> id;
+        };
+    }
+
     public static HardlightTheme getTheme(Identifier id) {
         return id == null ? HardlightTheme.FLUIX : THEME_MAP.getOrDefault(id, HardlightTheme.FLUIX);
     }

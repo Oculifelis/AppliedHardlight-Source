@@ -118,10 +118,10 @@ public final class BarrierPanes {
     }
 
     /** Camera is relative to the block the offsets count from, as in {@link BridgeTiles#drawFloors}. */
-    public static void draw(PoseStack.Pose pose, VertexConsumer vc, List<Pane> panes, BridgeTiles.Skin skin, long gameTime,
+    public static void draw(PoseStack.Pose pose, VertexConsumer vc, List<Pane> panes, BridgeTiles.Skin skin, double loopTime,
                             double camX, double camY, double camZ) {
         float vs = 1.0f / Math.max(1, skin.frames());
-        float top = BridgeTiles.frame(skin, gameTime) * vs;
+        float top = BridgeTiles.frame(skin, loopTime) * vs;
         for (Pane p : panes) {
             for (Direction dir : Direction.values()) {
                 Direction out = turned(dir, p.axis());

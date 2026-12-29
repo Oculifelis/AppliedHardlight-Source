@@ -4,7 +4,9 @@ import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.ColorTargetState;
 import com.mojang.blaze3d.pipeline.DepthStencilState;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.platform.CompareOp;
+import com.mojang.blaze3d.textures.GpuTextureView;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.oculifelis.appliedhardlight.AppliedHardlightMod;
 import java.util.Optional;
@@ -24,7 +26,7 @@ import net.minecraft.util.Util;
  * them does not cover them. Pipelines are registered in {@link AHClientEvents}.
  */
 public final class TileLight {
-    /** The depth of the lines goes last, after every other light of the frame, so it cuts nothing out of that light. */
+    /** Bridge and glow depth follows color. Pane lines have their own earlier pass. */
     static final int DEPTH_ORDER = 3;
 
     /** The game's see-through entity pipeline, color only. */
@@ -51,6 +53,25 @@ public final class TileLight {
     private static final OutputTarget WATER_LAYER = new OutputTarget("appliedhardlight_water_layer",
             () -> Minecraft.getInstance().levelRenderer.getTranslucentTarget());
 
+    /**
+     * Only for the late color pass. Water and glass have already written their depth, so testing against
+     * that attachment would reject the submerged part of the floor. Blend into their color but test against
+     * the main depth (walls, rims and bright lines). In normal graphics both views come from the main target.
+     * Borrow the views at draw time: the frame graph owns both attachments and can replace them on resize.
+     */
+    private static final RenderTarget FLOOR_VIEW = new RenderTarget("Hardlight floor", true) {
+        @Override
+        public GpuTextureView getColorTextureView() {
+            return WATER_LAYER.getRenderTarget().getColorTextureView();
+        }
+
+        @Override
+        public GpuTextureView getDepthTextureView() {
+            return OutputTarget.MAIN_TARGET.getRenderTarget().getDepthTextureView();
+        }
+    };
+    static final OutputTarget LATE_FLOOR = new OutputTarget("appliedhardlight_late_floor", () -> FLOOR_VIEW);
+
     private static final Function<Identifier, RenderType> FIELD = Util.memoize(texture ->
             RenderType.create("appliedhardlight_tile_field", RenderSetup.builder(FIELD_PIPELINE)
                     .withTexture("Sampler0", texture)
@@ -65,7 +86,7 @@ public final class TileLight {
                     .useLightmap()
                     .useOverlay()
                     .sortOnUpload()
-                    .setOutputTarget(WATER_LAYER)
+                    .setOutputTarget(LATE_FLOOR)
                     .createRenderSetup()));
 
     private static final Function<Identifier, RenderType> LINE_DEPTH = Util.memoize(texture ->
@@ -82,6 +103,20 @@ public final class TileLight {
     /** The whole tile, color only, for drawing after water. */
     public static RenderType lateField(Identifier texture) {
         return LATE_FIELD.apply(texture);
+    }
+
+    /**
+     * In normal graphics, protect bright pane pixels before a bridge behind them can paint over them.
+     * The gaps stay translucent. Improved Transparency retains its own ordering and depth handling.
+     */
+    public static void submitPane(SubmitNodeCollector collector, PoseStack pose, Identifier texture,
+                                  SubmitNodeCollector.CustomGeometryRenderer faces) {
+        if (Minecraft.getInstance().levelRenderer.getTranslucentTarget() == null) {
+            collector.order(-2).submitCustomGeometry(pose, FIELD.apply(texture), faces);
+            collector.order(-1).submitCustomGeometry(pose, LINE_DEPTH.apply(texture), faces);
+        } else {
+            submit(collector, 0, pose, texture, faces);
+        }
     }
 
     /** Draws tiles or panes: their color at {@code order}, then the depth of their lines. */

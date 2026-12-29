@@ -21,7 +21,7 @@ The Optic Linker also copies colors. Bind any Applied Hardlight block, such as a
 
 Beams are two thin lines with light running along them, in the color of the block that sends them. The server config can change the look of beams for everyone on the server.
 
-Chain **Fluix Relay Mirrors** around corners and through skylights at zero channel cost. Place a **Flux Conduit Lens** along the network to pulse a ring of light whenever the contents of ME storage change.
+Chain **Fluix Relay Mirrors** around corners and through skylights at zero channel cost. Place a **Flux Conduit Lens** along the network to see pixels of light fly off it whenever the contents of ME storage change.
 
 {{multiblock appliedhardlight:guide/conduit_lens}}
 

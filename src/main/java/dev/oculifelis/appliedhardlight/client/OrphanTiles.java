@@ -44,7 +44,7 @@ public final class OrphanTiles {
     private OrphanTiles() {}
 
     /** Drawn before water and glass, like the tiles of a projector, so they stay in sight behind both. */
-    public static void render(PoseStack pose, SubmitNodeCollector collector, Vec3 cam) {
+    public static void render(PoseStack pose, SubmitNodeCollector collector, Vec3 cam, float partialTick) {
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
         if (level == null || mc.player == null) {
@@ -63,6 +63,7 @@ public final class OrphanTiles {
         BridgeTiles.Skin paneSkin = SKINS.paneSkin(HardlightTheme.DEFAULT_ID);
         if (skin == null || paneSkin == null) return;
 
+        double loopTime = BridgeTiles.loopTime(now, partialTick);
         for (var e : BY_SECTION.entrySet()) {
             BlockPos origin = SectionPos.of(e.getKey()).origin();
             List<BridgeTiles.Tile> tiles = e.getValue().tiles();
@@ -71,12 +72,12 @@ public final class OrphanTiles {
             pose.pushPose();
             pose.translate(-cx, -cy, -cz);
             if (!tiles.isEmpty()) {
-                LateFloors.submit(collector, pose, origin, true, tiles, skin, now, cx, cy, cz);
+                LateFloors.submit(collector, pose, origin, null, tiles, skin, loopTime, cx, cy, cz);
                 TileLight.submit(collector, 1, pose, skin.rim(), (p, vc) -> BridgeTiles.drawRims(p, vc, tiles, cx, cy, cz));
             }
             if (!panes.isEmpty()) {
-                TileLight.submit(collector, 0, pose, paneSkin.floor(),
-                        (p, vc) -> BarrierPanes.draw(p, vc, panes, paneSkin, now, cx, cy, cz));
+                TileLight.submitPane(collector, pose, paneSkin.floor(),
+                        (p, vc) -> BarrierPanes.draw(p, vc, panes, paneSkin, loopTime, cx, cy, cz));
             }
             pose.popPose();
         }
