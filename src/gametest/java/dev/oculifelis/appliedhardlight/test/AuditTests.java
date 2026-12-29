@@ -143,7 +143,11 @@ public class AuditTests {
         BlockPos base = helper.absolutePos(BlockPos.ZERO).above(60);
         int size = 25;
         List<ChunkPos> chunks = ChunkPos.rangeClosed(new ChunkPos(base.offset(-2, 0, -2)), new ChunkPos(base.offset(size + 1, 0, size + 1))).toList();
-        for (ChunkPos c : chunks) level.setChunkForced(c.x, c.z, true);
+        // GameTest already forces chunks for nearby structures. Only release the ones this test added.
+        List<ChunkPos> added = new ArrayList<>();
+        for (ChunkPos c : chunks) {
+            if (level.setChunkForced(c.x, c.z, true)) added.add(c);
+        }
         helper.runAfterDelay(40, () -> {
             try {
                 // Forge runs these tests in a normal world here, so the room can lie in solid rock. Clear the air around it,
@@ -172,7 +176,7 @@ public class AuditTests {
                 for (BlockPos p : BlockPos.betweenClosed(base, base.offset(size - 1, size - 1, size - 1))) {
                     level.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
                 }
-                for (ChunkPos c : chunks) level.setChunkForced(c.x, c.z, false);
+                for (ChunkPos c : added) level.setChunkForced(c.x, c.z, false);
             }
             helper.succeed();
         });

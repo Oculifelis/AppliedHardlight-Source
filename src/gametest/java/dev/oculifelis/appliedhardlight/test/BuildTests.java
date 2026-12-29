@@ -101,6 +101,73 @@ public class BuildTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 240)
+    public static void placedBlockCutsBarrierAndBridge(GameTestHelper helper) {
+        // A block put into standing light must leave the same cells as light that grew with the block already there.
+        // Each wall is 3 wide along X and 3 high under a stone cap: barriers at z 2, bridges at z 8.
+        BlockPos[] late = {new BlockPos(3, 2, 2), new BlockPos(3, 2, 8)};
+        BlockPos[] fresh = {new BlockPos(8, 2, 2), new BlockPos(8, 2, 8)};
+        BlockState stone = Blocks.STONE.defaultBlockState();
+        for (int i = 0; i < 2; i++) {
+            for (BlockPos p : List.of(late[i], fresh[i])) {
+                helper.setBlock(p.below(), AEBlocks.CREATIVE_ENERGY_CELL.block().defaultBlockState());
+                helper.setBlock(p, AHBlocks.BRIDGE_PROJECTOR.get().defaultBlockState().setValue(BridgeProjectorBlock.FACING, Direction.UP));
+                helper.setBlock(p.above(4), stone);
+            }
+            helper.setBlock(fresh[i].offset(1, 1, 0), stone);
+            helper.setBlock(fresh[i].above(2), stone);
+        }
+        helper.runAfterDelay(5, () -> {
+            for (int i = 0; i < 2; i++) {
+                for (BlockPos p : List.of(late[i], fresh[i])) {
+                    BridgeProjectorBlockEntity be = projector(helper, p);
+                    helper.assertTrue(be.getUpgrades().insertItem(0, AEItems.CAPACITY_CARD.stack(), false).isEmpty(), "A Capacity Card should fit");
+                    if (i == 0) be.setMode(BridgeProjectorBlockEntity.Mode.BARRIER);
+                }
+            }
+        });
+        helper.runAfterDelay(50, () -> {
+            for (BlockPos p : late) {
+                BridgeProjectorBlockEntity be = projector(helper, p);
+                helper.assertTrue(be.getProjectedCount() == 9, be.getMode() + ": expected 9 cells, got " + be.getProjectedCells());
+                helper.setBlock(p.offset(1, 1, 0), stone);
+            }
+        });
+        helper.runAfterDelay(80, () -> {
+            for (BlockPos p : late) {
+                BridgeProjectorBlockEntity be = projector(helper, p);
+                helper.assertTrue(be.getProjectedCount() == 8, be.getMode() + ": a block at the side should take only its own cell, left "
+                        + be.getProjectedCells());
+                helper.setBlock(p.above(2), stone);
+            }
+        });
+        helper.runAfterDelay(110, () -> {
+            for (int i = 0; i < 2; i++) {
+                BridgeProjectorBlockEntity cut = projector(helper, late[i]), grown = projector(helper, fresh[i]);
+                String what = cut.getMode() + " cut by a block";
+                helper.assertTrue(cut.getProjectedCount() == 2 && grown.getProjectedCount() == 2, what + ": expected 2 cells, got "
+                        + cut.getProjectedCells() + ", and " + grown.getProjectedCells() + " with the block there first");
+                helper.assertTrue(cut.getStatus() == grown.getStatus(), what + ": status " + cut.getStatus() + ", not " + grown.getStatus());
+                for (int x = -1; x <= 1; x++) {
+                    for (int y = 1; y <= 4; y++) {
+                        BlockState have = helper.getBlockState(late[i].offset(x, y, 0)), want = helper.getBlockState(fresh[i].offset(x, y, 0));
+                        helper.assertTrue(have == want, what + ": found " + have + " at " + x + "," + y + ", not " + want);
+                    }
+                }
+                helper.setBlock(late[i].offset(1, 1, 0), Blocks.AIR.defaultBlockState());
+                helper.setBlock(late[i].above(2), Blocks.AIR.defaultBlockState());
+            }
+        });
+        helper.runAfterDelay(150, () -> {
+            for (BlockPos p : late) {
+                BridgeProjectorBlockEntity be = projector(helper, p);
+                helper.assertTrue(be.getProjectedCount() == 9, be.getMode() + ": the light should grow back once the blocks are gone, got "
+                        + be.getProjectedCells());
+            }
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 240)
     public static void projectorBarrierStandingWall(GameTestHelper helper) {
         // Facing up, one Capacity Card: a wall 3 wide along X and 3 high (a stone cap stops it), panes facing Z.
         BlockPos pProj = new BlockPos(5, 2, 5);
@@ -323,6 +390,30 @@ public class BuildTests {
         helper.setBlock(new BlockPos(7, 3, 4), Blocks.AIR.defaultBlockState());
         // A lamp hanging from the roof is no door lintel.
         helper.setBlock(new BlockPos(2, 4, 4), Blocks.LANTERN.defaultBlockState().setValue(net.minecraft.world.level.block.LanternBlock.HANGING, true));
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 200)
+    public static void paintedRoomSealSendsItsPanes(GameTestHelper helper) {
+        buildRoom(helper, true);
+        BlockPos pProj = new BlockPos(3, 2, 3);
+        helper.setBlock(new BlockPos(3, 2, 4), AEBlocks.CREATIVE_ENERGY_CELL.block().defaultBlockState());
+        helper.setBlock(pProj, AHBlocks.BRIDGE_PROJECTOR.get().defaultBlockState().setValue(BridgeProjectorBlock.FACING, Direction.UP));
+        helper.runAfterDelay(5, () -> {
+            BridgeProjectorBlockEntity be = projector(helper, pProj);
+            be.setMode(BridgeProjectorBlockEntity.Mode.ROOM_SEAL);
+            be.setThemeId(dev.oculifelis.appliedhardlight.AppliedHardlightMod.id("red"));
+        });
+        helper.runAfterDelay(60, () -> {
+            BridgeProjectorBlockEntity be = projector(helper, pProj);
+            helper.assertTrue(be.getStatus() == BridgeProjectorBlockEntity.Status.ACTIVE, "A closed room should be active, got " + be.getStatus());
+            helper.assertTrue(be.fieldCells().size() == 3, "The renderer needs all 3 panes, got " + be.fieldCells());
+            for (BlockPos p : be.fieldCells()) {
+                BlockState st = helper.getLevel().getBlockState(p);
+                helper.assertTrue(st.is(AHBlocks.HARDLIGHT_BARRIER.get()) && st.getValue(dev.oculifelis.appliedhardlight.block.HardlightTileBlock.PAINTED),
+                        "The pane at " + p + " should be painted, got " + st);
+            }
+            helper.succeed();
+        });
     }
 
     @GameTest(template = "empty", timeoutTicks = 200)

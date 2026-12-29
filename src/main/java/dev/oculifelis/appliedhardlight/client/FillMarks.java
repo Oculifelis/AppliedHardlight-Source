@@ -59,7 +59,11 @@ enum FillMarks {
 
     /** Not in Fabulous graphics, where water has a picture of its own, nor with a shader pack, which keeps its own data in the alpha. */
     static boolean usable() {
-        return !Minecraft.useShaderTransparency() && !SHADER_PACK.getAsBoolean();
+        return !Minecraft.useShaderTransparency() && !shaderPackOn();
+    }
+
+    static boolean shaderPackOn() {
+        return SHADER_PACK.getAsBoolean();
     }
 
     void draw(ResourceLocation texture, Consumer<VertexConsumer> faces) {
